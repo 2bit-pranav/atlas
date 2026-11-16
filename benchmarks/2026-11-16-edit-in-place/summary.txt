@@ -1,0 +1,4 @@
+all           A  passed 18/18  complete 100%  errors/run 0.00  avg  10.5s
+docs          A  passed 18/18  complete 100%  errors/run 0.00  avg  10.5s
+edit          A  passed 18/18  complete 100%  errors/run 0.00  avg  10.5s
+xlsx          A  passed 6/6  complete 100%  errors/run 0.00  avg   8.1s

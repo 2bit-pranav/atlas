@@ -100,7 +100,9 @@ def _tool_sources(builtin: list[str], skills: list[str], extra: list[Any]) -> st
         lines.append("- Read files with read_pdf, read_docx, read_xlsx, read_text or read_image; no skill "
                      "is needed to read. To create or change a .docx, .xlsx or .pdf, load its skill "
                      "(docx, xlsx or pdf): that adds create_document, edit_docx and set_cell, and extract_table "
-                     "(one row per file), write_summary and compare_documents.")
+                     "(one row per file), write_summary and compare_documents. To change words in documents "
+                     "that exist (a name, a number), use replace_text: it keeps their layout and pictures. "
+                     "Never read a document and create it again to change it.")
     if "find_files" in builtin:
         lines.append("- Find files with find_files (by words) and list_folder (a folder's tree), not with shell "
                      "commands. Copy, move or rename with copy_file and move_file, delete with delete_file.")

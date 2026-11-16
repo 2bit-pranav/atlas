@@ -167,7 +167,9 @@ extension's side panel keeps the chat layout, so nothing there changed.
 ## Working with files
 
 - **Download chips** under an answer list the files that turn created or
-  changed, to download and open in the user's own apps. There is no in-app
+  changed, to download and open in the user's own apps. Several files in one
+  folder (the changed copies `replace_text` makes) are one chip that downloads
+  the folder as a zip. There is no in-app
   preview (removed 2026-10-22): desktop apps view and edit documents better,
   and the extension's viewer covers PDFs. Older turns still show their quoted
   passages (`refs`), which only the preview could create.

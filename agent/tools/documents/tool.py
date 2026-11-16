@@ -1,4 +1,4 @@
-"""Writing documents: create one from Markdown, or change one block or cell.
+"""Writing documents: create one from Markdown, change words inside one, or change one block or cell.
 
 These tools are not in the agent's list until a skill that writes is loaded
 (`SKILL_TOOLS`, registered by `runtime/skill_tools.py`): reading is global,
@@ -20,6 +20,9 @@ Guarantees:
    (decisions.md, 2026-11-03).
 3. **Edits by address.** `edit_docx` and `set_cell` take the block or cell the
    reader printed, and only for a version of the file this chat attached or read.
+   **Words changed in place.** `replace_text` changes words inside a copy of a PDF,
+   Word, Excel or PowerPoint file and nothing else (`replace.py`): an existing
+   document is never read and made again to change it.
 4. **One precise error,** in words the model can act on, not a traceback.
 5. **Binary files are only written through these tools.** The tool policy
    (`policy.py`) refuses the plain `write`/`edit` tools and shell text writes
@@ -28,6 +31,7 @@ Guarantees:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -40,19 +44,37 @@ from agent.tools.documents.blocks import edit_docx_block, set_xlsx_cell
 from agent.tools.documents.create import create
 from agent.tools.documents.docx import _check_docx
 from agent.tools.documents.references import expand
+from agent.tools.documents.replace import SUPPORTED, Ambiguous, Outcome, page_set, pairs, replace_in
 from agent.tools.documents.xlsx import _check_xlsx
 
 #: Which writing tools each bundled skill brings with it.
 SKILL_TOOLS: dict[str, tuple[str, ...]] = {
-    "pdf": ("create_document", "write_summary", "compare_documents"),
-    "docx": ("create_document", "edit_docx", "write_summary", "compare_documents", "fill_template"),
-    "xlsx": ("create_document", "set_cell", "extract_table"),
+    "pdf": ("create_document", "replace_text", "write_summary", "compare_documents"),
+    "docx": ("create_document", "edit_docx", "replace_text", "write_summary", "compare_documents", "fill_template"),
+    "xlsx": ("create_document", "set_cell", "replace_text", "extract_table"),
 }
+#: Files one replace_text call may change.
+MAX_REPLACE_FILES = 60
+#: Where a turn's changed copies go: one folder in the workspace, each copy under its own name.
+#: Not a file beside each original: asked for six PDFs twice, the chat had 17 (2026-11-15).
+BATCH_FOLDER = "edited"
+#: Gemma's tool-call format marks a string with these; llama.cpp left them in an argument
+#: (every key of a dictionary argument, 2026-11-16), and the text was then never found.
+_MARKS = re.compile(r'<\|"\|>')
+
+
+def _plain(text: Any) -> str:
+    return _MARKS.sub("", str(text)).strip()
 
 
 def skill_of(tool_name: str) -> str | None:
     """The first skill that brings `tool_name`, for "load the docx skill first"."""
     return next((s for s, names in SKILL_TOOLS.items() if tool_name in names), None)
+
+
+def skill_of_suffix(path: Path) -> str:
+    """The skill whose requirements a file of this kind needs."""
+    return {".pdf": "pdf", ".xlsx": "xlsx", ".xlsm": "xlsx"}.get(path.suffix.lower(), "docx")
 
 
 def _failed(message: str) -> dict[str, Any]:
@@ -74,10 +96,38 @@ def _free(target: Path, drafts: set[Path] | None = None) -> Path:
     return out
 
 
+def _own_words(value: str, said: str) -> bool:
+    """Whether `value` is in what the user wrote, compared loosely (case, spacing, punctuation)."""
+    def squash(text: str) -> str:
+        return re.sub(r"[^0-9a-z]", "", text.lower())
+
+    return not squash(value) or squash(value) in squash(said)
+
+
+def _as_the_user_said(old: str, said: str) -> list[str]:
+    """`old` with the word or two the user wrote before it ("33" -> "roll no 33", "no 33"), longest first.
+    Asked to change "roll no 33", the model passed "33", which a report also has as a room number."""
+    words = [w.strip(".,;:!?()\"'") for w in said.split()]
+    found: list[str] = []
+    for i, w in enumerate(words):
+        if w.lower() == old.lower():
+            found += [" ".join(words[max(0, i - n):i + 1]) for n in (2, 1) if i - n >= 0]
+    return list(dict.fromkeys(f for f in found if len(f.split()) > 1))
+
+
 def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Callable[[str], Path],
-                   store: Store, chat: str, drafts: set[Path] | None = None, place_new: Callable[[str], Path] | None = None) -> dict[str, Any]:
+                   store: Store, chat: str, drafts: set[Path] | None = None, place_new: Callable[[str], Path] | None = None,
+                   said: Callable[[], str] | None = None) -> dict[str, Any]:
     """The writing tools for one chat, by name. `resolve` places a path as every
-    file tool does (`placement.locate`)."""
+    file tool does (`placement.locate`). `said` gives the user's own words in the chat:
+    what `replace_text` may write (None: not checked)."""
+    #: What replace_text made this turn, by source: its copy, and the replacements and pages that
+    #: made it. Called again for a file, it makes that copy again from the original with these and
+    #: the new ones together: a second call adds to the first, or corrects it, and never leaves
+    #: two half-changed copies. One folder holds the turn's copies, whether the files came in one
+    #: call or one call each.
+    replaced: dict[Path, tuple[Path, dict[str, str], set[int] | None, dict[str, str]]] = {}
+    batch: list[Path] = []
 
     def _current(target: Path) -> str | None:
         """Why the file cannot be edited by address, or None. It must be a version
@@ -105,8 +155,9 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
         line and the data is copied in exactly: {{report.docx#t1}} (a Word table),
         {{sales.xlsx!North!A1:C41}} (cells), {{sales.xlsx sql: SELECT ...}} or
         {{orders.csv sql: SELECT region, SUM(total) FROM orders GROUP BY region}}.
-        An existing file is never replaced: the new one gets a new name. To change
-        an existing document use edit_docx or set_cell.
+        An existing file is never replaced: the new one gets a new name. To change words
+        in a document that exists, use replace_text: never read a document and create it again
+        to change it. For one paragraph or cell, edit_docx or set_cell.
 
         Args:
             path: File name (saved in your workspace) or a full path, ending in .docx, .pdf or .xlsx.
@@ -139,6 +190,9 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
     def edit_docx(path: str, block: str, text: str) -> Any:
         """Change one paragraph or one table cell of a Word document, keeping everything else.
 
+        For a name or a word to change wherever it appears, use replace_text instead: one call
+        changes every place, headers included, and keeps the formatting inside each paragraph.
+
         `block` is an id read_docx printed: a paragraph like b12, or a table cell like t1.r3.c2
         (table 1, row 3, column 2). `text` is the block's whole new text,
         e.g. block="t1.r3.c3", text="18 days".
@@ -167,6 +221,9 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
     def set_cell(path: str, cell: str, value: str) -> Any:
         """Set one cell of an Excel workbook, keeping everything else.
 
+        For a name or a word to change wherever it appears, use replace_text instead: one call
+        changes every cell that has it.
+
         `cell` is like B2, or Mar!B2 for a sheet other than the first; read_xlsx shows the
         row numbers and column letters. Numbers are stored as numbers,
         e.g. cell="Mar!B2", value="5000".
@@ -192,7 +249,127 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
         store.submit(target, chat)
         return f"Set {shown(target)}, {sheet}!{ref}: {old!r} is now {value!r}."
 
-    return {"create_document": create_document, "edit_docx": edit_docx, "set_cell": set_cell}
+    @tool(name="replace_text")
+    def replace_text(files: list[str], old: list[str], new: list[str], pages: str = "") -> Any:
+        """Change words inside existing PDF, Word, Excel or PowerPoint files; everything else stays exactly as it is.
+
+        Use it whenever the user wants the same document with some text changed: a name, a
+        number, a date, in one file or many. The layout, fonts, pictures and tables are kept,
+        each file gets a changed copy and the originals are left alone. Do not read the files
+        first, and never re-create a document to change it. Give every file in one call.
+
+        Args:
+            files: Every file to change, by name, or a folder to change every document in it.
+            old: The texts to find, e.g. ["Acme Ltd", "Invoice no 104"]. For a short value include
+                the word before it ("Invoice no 104", not "104"), so only that one is changed.
+            new: What each becomes, in the same order, e.g. ["Apex Ltd", "Invoice no 105"].
+                It must be the user's own words.
+            pages: Optional, PDFs only: the pages to change, e.g. "1" or "1-2". Empty is every page.
+        """
+        old, new = [_plain(t) for t in old], [_plain(t) for t in new]
+        if len(old) != len(new):
+            return _failed(f"old has {len(old)} texts and new has {len(new)}: give one new text for each old one, "
+                           "in the same order")
+        replacements = dict(zip(old, new, strict=True))
+        try:
+            pairs(replacements)
+            only = page_set(pages)
+        except DocumentError as exc:
+            return _failed(str(exc))
+        targets: list[Path] = []
+        for name in files:
+            p = resolve(str(name))
+            targets += (sorted(f for f in p.iterdir() if f.is_file() and f.suffix.lower() in SUPPORTED
+                               and not f.name.startswith((".", "~$"))) if p.is_dir() else [p])
+        targets = list(dict.fromkeys(targets))
+        if not targets:
+            return _failed("no PDF, Word, Excel or PowerPoint file was given")
+        if len(targets) > MAX_REPLACE_FILES:
+            return _failed(f"{len(targets)} files; at most {MAX_REPLACE_FILES} at once")
+        if (absent := [t.name for t in targets if not t.is_file()]):
+            names = sorted(p.name for p in workspace.glob("*") if p.is_file() and not p.name.startswith("."))
+            return _failed(f"no file {', '.join(absent)}. Files in your workspace: {', '.join(names) or 'none'}.")
+        words = said() if said is not None else ""
+        if said is not None:
+            if (invented := [p.becomes for p in pairs(replacements) if not _own_words(p.becomes, words)]):
+                return _failed(f'the new text "{invented[0]}" is not in anything the user wrote. Ask the user '
+                               "to confirm the exact new text, then call again.")
+        if not batch:
+            batch.append(_free(workspace / BATCH_FOLDER))
+        done: list[tuple[Path, Path, Outcome]] = []
+        failed: list[str] = []
+        for src in targets:
+            target, earlier, earlier_pages, meant = replaced.get(src) or (None, {}, only, {})
+            if target is None:
+                target = _free(batch[0] / src.name)
+            # With this turn's earlier replacements in this file (the same old text: the new one wins).
+            together = {**{o: n for o, n in earlier.items() if o not in replacements}, **replacements}
+            scope = None if only is None or earlier_pages is None else only | earlier_pages
+
+            def change(meant: dict[str, str], src: Path = src, target: Path = target,
+                       together: dict[str, str] = together, scope: set[int] | None = scope) -> Outcome:
+                # A short value goes in as the user wrote it: "33" as "roll no 33" -> "roll no 43".
+                wanted = pairs({meant.get(o, o): (f"{meant[o].rsplit(None, 1)[0]} {n}" if o in meant else n)
+                                for o, n in together.items()})
+                return _atomic(target, lambda tmp: {"made": replace_in(src, tmp, wanted, scope)},
+                               lambda _tmp: None)["made"]
+
+            try:
+                try:
+                    made = change(meant)
+                except Ambiguous as unclear:
+                    # The user's own words say which one: "33" was "roll no 33" in their message.
+                    given = next(o for o in together if o.strip() == unclear.old)
+                    for said_as in (_as_the_user_said(unclear.old, words) if said is not None else []):
+                        try:
+                            made = change({**meant, given: said_as})
+                        except DocumentError:
+                            continue
+                        meant = {**meant, given: said_as}
+                        break
+                    else:
+                        raise
+            except DocumentError as exc:
+                failed.append(f"{src.name}: {exc}")
+                continue
+            except ImportError as exc:
+                failed.append(f"{src.name}: the {skill_of_suffix(src)} skill's requirements are not installed "
+                              f"({exc.name}); the user can install them on the Skills page")
+                continue
+            except Exception as exc:  # noqa: BLE001 - the model needs words, not a traceback
+                # Without the folders of any path in it: the model is never shown where the workspace is.
+                said_plainly = re.sub(r"[A-Za-z]:[\\/](?:[^\\/'\"\n]+[\\/])*", "", str(exc))[:160]
+                failed.append(f"{src.name}: could not be changed ({type(exc).__name__}: {said_plainly})")
+                continue
+            replaced[src] = (target, together, scope, meant)
+            if drafts is not None:
+                drafts.add(target)
+            store.submit(target, chat)
+            done.append((src, target, made))
+        if batch and batch[0].is_dir() and not any(batch[0].iterdir()):
+            batch.pop().rmdir()                              # nothing was changed: no empty folder left
+        if not done:
+            return _failed("no file was changed.\n" + "\n".join(f"- {f}" for f in failed))
+        where = (f"the copies are in {shown(batch[0])}/" if len(targets) > 1 else f"the copy is {shown(done[0][1])}")
+        lines = [f"Changed {len(done)} of {len(targets)} file{'s' if len(targets) > 1 else ''}; {where}. "
+                 "The originals are untouched."]
+        same = len({made.line() for _s, _t, made in done}) == 1
+        if same and len(done) > 1:
+            lines.append(f"In each: {done[0][2].line()}.")
+        else:
+            lines += [f"- {src.name}: {made.line()}" for src, _t, made in done]
+        lines.append("Checked by code: each copy opens, and nothing but the replaced words changed "
+                     "(the same pages, pictures and layout).")
+        if (notes := list(dict.fromkeys(n for _s, _t, made in done for n in made.notes))):
+            lines += ["Tell the user:", *(f"- {n}" for n in notes)]
+        if failed:
+            lines += ["NOT changed (tell the user which and why; call again for these if the words can be fixed):",
+                      *(f"- {f}" for f in failed)]
+        lines.append("The user sees the copies as a download in the chat.")
+        return "\n".join(lines)
+
+    return {"create_document": create_document, "edit_docx": edit_docx, "set_cell": set_cell,
+            "replace_text": replace_text}
 
 
 __all__ = ["SKILL_TOOLS", "document_tools", "skill_of"]

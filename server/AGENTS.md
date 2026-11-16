@@ -88,7 +88,7 @@ one); `events.py` translates only the raw one. Translating both is what put
 | `PATCH /chats/{id}` | rename |
 | `DELETE /chats/{id}` | the chat, its snapshots, its files, and parsed documents no other chat owns |
 | `GET /chats/{id}/export`, `POST /chats/import` | a chat with every version and its Strands snapshots; an import can be continued |
-| `POST /chats/{id}/files`, `GET /chats/{id}/files/{path}` | upload into the chat's workspace (a pdf/docx/xlsx is queued for ingest); a file as a download (raster images inline) |
+| `POST /chats/{id}/files`, `GET /chats/{id}/files/{path}` | upload into the chat's workspace (a pdf/docx/xlsx is queued for ingest); a file as a download (raster images inline), a folder of the workspace as one zip |
 | `GET /chats/{id}/ingest?names=a.pdf,b.docx` | how far each attachment's parsing has got: `{name: {status, done, total}}` (the composer's chips; not open to the extension) |
 | `GET /chats/{id}/workspace` | every file in the workspace, newest first. Outlives edits |
 | `POST /traces/{run}/replay?call=N` | a run's model call N sent again as saved; then and now (`atlas replay`). 409 during a run. Not open to the extension |

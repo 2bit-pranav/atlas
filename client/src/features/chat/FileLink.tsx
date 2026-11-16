@@ -9,8 +9,8 @@ import { useEffect, useState, type ReactNode } from "react"
 
 import { fetchFile, fileUrl, needsToken } from "@/api/client"
 
-export function FileLink({ chatId, name, download = false, className, title, children }: {
-  chatId: string; name: string; download?: boolean; className?: string; title?: string; children: ReactNode
+export function FileLink({ chatId, name, download = false, saveAs, className, title, children }: {
+  chatId: string; name: string; download?: boolean; saveAs?: string; className?: string; title?: string; children: ReactNode
 }) {
   if (!needsToken())
     return download
@@ -21,7 +21,7 @@ export function FileLink({ chatId, name, download = false, className, title, chi
     if (download) {
       const a = document.createElement("a")
       a.href = url
-      a.download = name.split("/").pop() ?? name
+      a.download = saveAs ?? name.split("/").pop() ?? name
       a.click()
     } else {
       window.open(url, "_blank", "noopener")

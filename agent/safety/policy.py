@@ -453,6 +453,8 @@ def _describe(tool: str, effect: Effect) -> str:
         return effect.what or tool
     verb = {"read": "read", "create": "create", "change": "change", "delete": "delete (to the Recycle Bin)",
             "run": "run"}[effect.action]
+    if tool == "replace_text" and effect.what:
+        return effect.what            # the words it will write: what the user is agreeing to
     return f"{verb} {_absolute(effect.path)}" + (f"   ({effect.what})" if effect.what and tool == "shell" else "")
 
 

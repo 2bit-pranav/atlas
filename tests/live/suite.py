@@ -42,6 +42,7 @@ from typing import Any
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import editing  # noqa: E402
 import fixtures as fx  # noqa: E402
 import harder  # noqa: E402
 
@@ -73,7 +74,10 @@ class Run:
         return [p for p in self.parts if p["kind"] == "tool" and (name is None or p["name"] == name)]
 
     def newest(self, suffix: str) -> Path | None:
-        found = sorted(self.workspace.glob(f"*{suffix}"), key=lambda p: p.stat().st_mtime)
+        # In a folder too: replace_text puts its changed copies in edited/.
+        found = sorted((p for p in self.workspace.rglob(f"*{suffix}")
+                        if not any(part.startswith(".") for part in p.relative_to(self.workspace).parts)),
+                       key=lambda p: p.stat().st_mtime)
         return found[-1] if found else None
 
 
@@ -549,6 +553,9 @@ TASKS = [Task(*t[:4], **(t[4] if len(t) > 4 else {})) for t in [
 # The harder document tasks (harder.py): graded by opening the file, not by matching strings.
 TASKS += [Task(name, tags, prompt, (lambda g: lambda run: result(g(run)))(grade), uploads=uploads)
           for name, tags, prompt, grade, uploads in harder.TASKS]
+# Words changed in documents that exist (editing.py): graded on what must not change.
+TASKS += [Task(name, tags, prompt, (lambda g: lambda run: result(g(run)))(grade), uploads=uploads)
+          for name, tags, prompt, grade, uploads in editing.TASKS]
 
 
 def g_long_chat(run: Run) -> Grade:

@@ -77,6 +77,14 @@ def untrusted(text: str, source: str) -> str:
     return f'{_OPEN} source="{label}">\n{body}\n{_CLOSE}'
 
 
+_FENCED = re.compile(r"<untrusted\b[^>]*>.*?</untrusted>", re.S | re.I)
+
+
+def own_words(text: str) -> str:
+    """`text` without what is fenced inside it: a page sent with a message is not the user's words."""
+    return _FENCED.sub(" ", text)
+
+
 def unfenced(text: str) -> str:
     """The text inside a fence, as the tool returned it (for the UI and the trace)."""
     return FENCE.sub("", text)
@@ -164,5 +172,5 @@ class InputFence:
                                            "and will ask before anything risky in this chat."})
 
 
-__all__ = ["FENCE", "OWN_WORDS", "PASS", "InputFence", "Rail", "Stage", "Verdict", "run_rails", "unfenced",
-           "untrusted"]
+__all__ = ["FENCE", "OWN_WORDS", "PASS", "InputFence", "Rail", "Stage", "Verdict", "own_words", "run_rails",
+           "unfenced", "untrusted"]

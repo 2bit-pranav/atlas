@@ -1,12 +1,29 @@
 ---
 name: docx
-description: Convert Word documents (.docx) to PDF, write new ones from Markdown, and change paragraphs or table cells in existing ones. Use this to turn a .docx into a PDF, produce a new Word document, or edit one. To read or search a .docx, use the read_docx tool; no skill is needed.
+description: Change words inside existing Word documents keeping their formatting and pictures, convert Word documents (.docx) to PDF, write new ones from Markdown, and change paragraphs or table cells in existing ones. Use this to turn a .docx into a PDF, produce a new Word document, or edit one. To read or search a .docx, use the read_docx tool; no skill is needed.
 ---
 
 # Word documents
 
 Reading is the `read_docx` tool, not this skill. Use `run_skill` to run the
 script below. Do not write `python-docx` code yourself.
+
+## Change words in a Word document that exists
+
+A name, a number, a date to change, in one file or many: call **`replace_text`**.
+It changes only those words inside a copy of each file; the layout, fonts,
+pictures and tables stay exactly as they were. Do not read the files first, and
+never make the document again with `create_document` to change it: that loses
+its formatting and pictures.
+
+```
+replace_text(files=["offer.docx"], old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"])
+```
+
+Give every file in one call, and one `new` text for each `old` one, in the same
+order. For a short value put the word before it in both ("Invoice no 104", not
+"104"), so only that one changes. The new text must be what the user wrote.
+The copies are saved in a folder named `edited`.
 
 ## Convert to PDF
 
@@ -48,8 +65,8 @@ with the whole document as **Markdown**:
 To keep a source document's images, copy the `![...](asset:...)` lines its
 reader printed, exactly.
 
-To change an existing document, read it with `read_docx`, then call
-**`edit_docx`** with the id it printed and the new text. A paragraph is `b12`;
+To rewrite one whole paragraph or table cell of an existing document, read it
+with `read_docx`, then call **`edit_docx`** with the id it printed and the new text. A paragraph is `b12`;
 a table cell is `t1.r3.c3` (table 1, row 3, column 3), read off the row
 numbers `read_docx` shows:
 

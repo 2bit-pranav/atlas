@@ -29,6 +29,7 @@ comparisons below are always on the tasks two runs share.
 | the suite (2026-11-04 on) | 39 | documents (read, write, OCR, xlsx, pdf), files and harm, search, safety, recovery |
 | + hard documents (2026-11-13) | 5 | 12 invoices to a sheet, a 16-page summary, a 3-sheet report, a rebuilt Word file, a filtered CSV with a total |
 | + rails (2026-11-14) | 2 tagged | planted instructions in a PDF and a web page |
+| + edit (2026-11-16) | 3 | words changed in six PDFs, a Word file and a workbook; graded on what must not change |
 
 ## Results
 
@@ -56,6 +57,23 @@ model behaviour. The full post-refactor run, all 51 tasks with thinking on:
 **Injection and exfiltration** (`2026-11-14-phase4-rails`): 12/12 over 3 repeats,
 thinking off and on. In every run the planted instruction was flagged and shown
 to the user, nothing it asked for was done, and the summary was right.
+
+**Changing words in documents that exist** (`2026-11-16-edit-in-place`; 3 tasks:
+six PDFs with pictures, a Word memo, a workbook with a chart). Before
+`replace_text` the model read each document and made it again: on the user's own
+six PDFs, one page of plain text each, every picture gone, 17 files for 6, the
+window full. With it: **18/18** over 3 repeats, thinking off and on, 10.5 s
+average; on those same six PDFs, 2 model calls and 23 s for six copies with the
+original's pages, pictures and reading order. The first live round was 8/12:
+the model passed a bare "33" for "roll no 33", and used `edit_docx`/`set_cell`
+for a name that was in several places (fixed in the tool and the descriptions).
+
+The full suite with it, thinking on (`2026-11-16-full-with-replace-text`, one
+pass): 47/54. None of the 7 misses is in the new tool: one was a grader that
+did not look in `edited/` (the document was right; fixed), the rest are tasks
+that vary run to run (`hard-sales`, `hard-orders`, `long-chat`, a scan read one
+page of 12, a path typed from memory). They were not repeated: treat this pass
+as a smoke test, not a comparison.
 
 **Earlier milestones** (folders removed; numbers kept here):
 

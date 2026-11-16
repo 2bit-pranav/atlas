@@ -41,7 +41,9 @@ agent/
                 reading.py       read_text, read_image (capped; copy hints for CSV)
                 doc_reading.py   read_pdf, read_docx, read_xlsx from the ingest store; sealed DuckDB SQL
                 documents/       create_document (markdown.py parses, references.py fills {{...}},
-                                 docx/pdf/xlsx write, base.py atomic), edit_docx, set_cell (blocks.py)
+                                 docx/pdf/xlsx write, base.py atomic), edit_docx, set_cell (blocks.py),
+                                 replace_text: words changed inside an existing file (replace.py finds a
+                                 phrase; pdf_edit.py + pdf_stream.py for PDFs, ooxml.py for Office files)
                 pipelines.py     extract_table, write_summary, compare_documents, fill_template
                 skills_run.py    run_skill: a skill's script as an argv list, no shell
                 files.py         delete_file (Recycle Bin), copy_file, move_file (never over a file)
@@ -119,6 +121,12 @@ harness's `write`, `edit` and `shell` (off).
 - **`enable_thinking` must be sent on every request**; llama-server defaults to on.
 - **`callback_handler=None`**: Strands' printer failed runs on a cp1252 console.
 
+**Tools for a 2B model**
+- **No dictionary argument with free keys**: Gemma's string marks (`<|"|>`) stay on the
+  keys. Use strings and lists of strings (`replace_text(old=[...], new=[...])`).
+- **A tool that takes many files is called once per file as often as once for all**:
+  the result must be the same either way (one output folder per turn, not per call).
+
 **Hooks**
 - **Order matters, and after-hooks run in reverse.** `InputFence` is registered
   first so it wraps results last (the done check reads raw results); `EgressGuard`
@@ -138,6 +146,14 @@ harness's `write`, `edit` and `shell` (off).
   (`Scope.place`). The tools and the policy must use the same one for the same call.
 - **Every binary document is written atomically and reopened before it is moved
   into place** (`documents/base._atomic`); a failure leaves the old file.
+- **A document that exists is changed in place, never read and made again**
+  (`replace_text`). Its copies go into the turn's one folder (`edited/`), under the
+  originals' names; called again for a file in the same turn it re-makes that copy
+  from the original with the earlier replacements too (`tool.replaced`).
+- **pypdfium belongs to the ingest worker's thread.** Anything else that opens a PDF
+  uses PyMuPDF: two threads in pypdfium is an access violation that poisons the process.
+- **A PDF's new text must be spliced into the page's stream** (`pdf_edit._reorder`), not
+  left appended: readers return text in drawing order.
 - **DuckDB is sealed** (`_seal`) after loading a sheet or CSV: its own readers
   could open any file on the disk.
 - **The model never sees the workspace path**; workspace files are named bare and

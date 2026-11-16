@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import mimetypes
+import zipfile
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from fastapi import HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from agent.config import paths
 from agent.ingest.store import PENDING, store_for
@@ -25,6 +27,20 @@ from skills._shared import LinkError, save_link  # the one document-link resolve
 
 #: The largest file one upload may hold.
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+#: The most a folder may hold to be downloaded as one zip (it is built in memory).
+MAX_ZIP_BYTES = 500 * 1024 * 1024
+
+
+def zip_folder(folder: Path) -> bytes:
+    """A workspace folder as a zip, named as in the folder. Dot-files are Atlas's own and left out."""
+    files = _scan(folder)
+    if sum(size for size, _mtime in files.values()) > MAX_ZIP_BYTES:
+        raise HTTPException(413, "the folder is too large to download as one zip")
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in sorted(files):
+            z.write(folder / name, f"{folder.name}/{name}")
+    return out.getvalue()
 
 
 def register(api: Any, state: Any) -> None:
@@ -166,10 +182,19 @@ def register(api: Any, state: Any) -> None:
         return sorted(entries, key=lambda e: e["modified"], reverse=True)
 
     @api.get("/chats/{chat_id}/files/{name:path}")
-    async def download(chat_id: str, name: str, download: bool = False) -> FileResponse:
+    async def download(chat_id: str, name: str, download: bool = False) -> Response:
         """A workspace file, downloaded. Raster images are shown inline (attachment
         thumbnails); nothing else is, so a file the agent wrote (HTML, SVG) never
-        runs as a page on Atlas's own origin."""
+        runs as a page on Atlas's own origin. A folder (the changed copies of several
+        files, documents/tool.py) comes as one zip."""
+        state.require_chat(chat_id)
+        root = paths.chat_dir(state.settings, chat_id).resolve()
+        folder = (root / name).resolve()
+        if root in folder.parents and folder.is_dir():
+            data = await asyncio.to_thread(zip_folder, folder)
+            return Response(data, media_type="application/zip", headers={
+                "Content-Disposition": f'attachment; filename="{safe_name(folder.name)}.zip"',
+                "X-Content-Type-Options": "nosniff"})
         target = workspace_file(chat_id, name)
         kind = mimetypes.guess_type(target.name)[0] or ""
         if download or not kind.startswith("image/") or kind == "image/svg+xml":

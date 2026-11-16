@@ -37,7 +37,7 @@ from agent.safety.limits import RunLimits
 from agent.safety.policy import TaintTracker, ToolPolicy
 from agent.safety.protected import Protected
 from agent.safety.provenance import Provenance
-from agent.safety.rails import InputFence
+from agent.safety.rails import InputFence, own_words
 from agent.safety.scope import Scope, upload_key
 from agent.store.snapshots import SessionManager
 from agent.tools.doc_reading import doc_read_tools
@@ -147,8 +147,18 @@ def build_agent(
     ask = ModelCall(settings, observer=observer, limits=limits, cancelled=cancelled)
     # Files the writing tools made this turn: the turn may make them again (documents/tool._free).
     drafts: set[Path] = set()
+
+    def said() -> str:
+        """The user's own words in this chat, and their saved details: all replace_text may write."""
+        texts = [request]
+        for m in (built["agent"].messages if "agent" in built else []):
+            if m.get("role") == "user":
+                texts += [str(b["text"]) for b in m.get("content") or []
+                          if isinstance(b, dict) and "text" in b and not str(b["text"]).startswith("[Atlas]")]
+        return own_words("\n".join(texts)) + "\n" + read_profile(settings)
+
     skill_tools = SkillTools(preload=set(writes), tools={name: t for name, t in {
-        **document_tools(workspace_dir, shown, resolve, store, chat_id, drafts, place_new=scope.place_new),
+        **document_tools(workspace_dir, shown, resolve, store, chat_id, drafts, place_new=scope.place_new, said=said),
         **pipeline_tools(store, chat_id, workspace_dir, resolve, shown, ask, drafts,
                          profile=lambda: read_profile(settings), place_new=scope.place_new)}.items() if name in enabled})
     instructions = _compose_instructions(settings, chat_id, _tool_sources(

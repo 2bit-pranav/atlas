@@ -20,7 +20,8 @@ Documents are *read* with Atlas's own tools (`read_pdf`, `read_docx`,
 `read_xlsx`), from what was parsed at upload; no skill is loaded to read.
 The bundled skills are for what reading is not: merging, splitting,
 converting and writing. Loading one adds its writing tools: `create_document`
-(Markdown in), `edit_docx` (a paragraph or cell by id), `set_cell`, and the pipelines
+(Markdown in), `replace_text` (words changed inside an existing PDF or Office file, the
+layout and pictures kept), `edit_docx` (a paragraph or cell by id), `set_cell`, and the pipelines
 `extract_table`, `write_summary`, `compare_documents` and `fill_template` (agent/tools/pipelines.py).
 What a skill needs is listed on the Skills page with an install button.
 
@@ -92,5 +93,6 @@ Switch a skill off instead of deleting it to keep it around; the switch is
 - **Option names starting with `--out` are treated as written folders** by the
   policy (`skills_run.path_args`). Name an output-folder option that way, or the
   policy will check it as a read.
-- `pdf2docx` brings in PyMuPDF, which is AGPL-3.0: replace it before Atlas is
-  distributed.
+- PyMuPDF is AGPL-3.0. `pdf2docx` brings it in, and `replace_text` edits PDFs with it
+  (`agent/tools/documents/pdf_edit.py`): before Atlas is distributed as anything but
+  AGPL-compatible source, it needs a commercial licence or another PDF engine.

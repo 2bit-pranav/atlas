@@ -1,6 +1,6 @@
 ---
 name: xlsx
-description: Combine Excel workbooks or sheets, export sheets as CSV, create spreadsheets from Markdown tables, and change cells in existing ones. To read a workbook or compute totals, use the read_xlsx tool (its sql argument); no skill is needed.
+description: Change words inside existing workbooks keeping their formatting and charts, combine Excel workbooks or sheets, export sheets as CSV, create spreadsheets from Markdown tables, and change cells in existing ones. To read a workbook or compute totals, use the read_xlsx tool (its sql argument); no skill is needed.
 ---
 
 # Spreadsheets
@@ -11,6 +11,25 @@ below with `run_skill`.
 `python` is already the right interpreter -- do not look for another one, and
 do not run `pip install` to fix a complaint about a missing library. That is
 a setup problem to report to the user.
+
+## Change words in a workbook that exists
+
+A name, a number, a date to change, in one file or many: call **`replace_text`**.
+It changes only those words inside a copy of each file; the layout, fonts,
+pictures and tables stay exactly as they were. Do not read the files first, and
+never make the document again with `create_document` to change it: that loses
+its formatting and pictures.
+
+```
+replace_text(files=["marks.xlsx"], old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"])
+```
+
+Give every file in one call, and one `new` text for each `old` one, in the same
+order. For a short value put the word before it in both ("Invoice no 104", not
+"104"), so only that one changes. The new text must be what the user wrote.
+The copies are saved in a folder named `edited`.
+
+Only text cells change this way; set a number with `set_cell`.
 
 ## Combine and export
 

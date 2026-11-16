@@ -1,4 +1,6 @@
 pypdfium2
 pdf2docx
+pymupdf
+fonttools
 rapidocr
 onnxruntime

@@ -108,6 +108,15 @@ def verdict(mode: str, where: str, action: str) -> str:
     return GRID.get(mode, GRID["ask"])[where][ACTIONS.index(action)]
 
 
+def replace_card(args: dict[str, Any]) -> str:
+    """What a replace_text call does, for its approval card."""
+    files, old, new = args.get("files"), args.get("old"), args.get("new")
+    names = ", ".join(Path(str(f)).name for f in files[:6]) if isinstance(files, list) else str(files)
+    words = ("; ".join(f'"{a}" -> "{b}"' for a, b in list(zip(old, new, strict=False))[:6])
+             if isinstance(old, list) and isinstance(new, list) else f"{old} -> {new}")
+    return f"change words in {names}: {words}"[:400]
+
+
 def effects(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[Effect]:
     """What a call does, wherever it can be seen. Tools with no file effect
     (calculate, page tools, skills) have none."""
@@ -133,6 +142,11 @@ def _effects(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[E
         target = scope.place(raw)
         out.append(Effect("change" if target.exists() else "create", target))
     out += [Effect("read", scope.place(f)) for f in pipeline_inputs(name, args)]
+    if name == "replace_text":
+        # It makes documents that look like the originals with other words in them. In the workspace
+        # that runs unasked; after outside content every change asks, and the card shows the words.
+        # Placed in the workspace, where the copies go: with no path it was "elsewhere" and asked every time.
+        out.append(Effect("change", scope.workspace / "edited", what=replace_card(args)))
     if name == "run_skill" and isinstance(args.get("args"), list):
         from agent.tools.skills_run import skill_effects
 

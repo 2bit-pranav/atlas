@@ -88,6 +88,14 @@ Markdown into docx, pdf or xlsx, filling `{{file#t1}}`, `{{file!A1:C9}}` and
 to a temp path, reopened to prove it parses, then moved, and never over an
 existing one. `edit_docx` and `set_cell` change one block or cell by address.
 
+**Changing words in a document that exists** is `replace_text(files, old, new, pages)`
+(`agent/tools/documents/replace.py`): no model, and the document never enters
+the context. A PDF is edited through PyMuPDF (`pdf_edit.py`, with `pdf_stream.py`
+to keep the page's reading order); a Word, Excel or PowerPoint file as a zip of
+XML (`ooxml.py`), where only the text nodes change. Each copy is checked against
+its original before it is kept, and a turn's copies go into one `edited/` folder
+that downloads as a zip.
+
 **Deterministic pipelines** (`agent/tools/pipelines.py`), for work with a known
 shape. Code loops; the model answers one schema-constrained question per unit
 through `ModelCall` (`agent/runtime/model_call.py`, which honours Stop, the

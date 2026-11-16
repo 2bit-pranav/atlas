@@ -177,6 +177,46 @@ a file the same turn created may be made again.
 **Edits are by address, on a version the chat read.** `edit_docx` takes a block
 id (`b12`, `t1.r3.c3`), `set_cell` a cell (`Mar!B2`).
 
+**A document that exists is never retyped: its words are changed in place.**
+Asked to put another name on six PDFs, the model read each and made it again
+with `create_document`: one page of plain text for six formatted pages, every
+picture gone, 17 files for 6, the window full (2026-11-15). `replace_text`
+takes the old and new words and code changes them inside a copy: a PDF through
+PyMuPDF (old words removed, new ones drawn in the same font, size and place,
+the rest of the line moved along), a Word, Excel or PowerPoint file as the zip
+of XML it is (only the text nodes that held the words change; every other part
+is copied byte for byte). No model inside it, and nothing of the document
+passes through the context. On the same request the real model now takes 2
+calls and 23 s for 6 correct files; the three editing tasks pass 18/18. A file
+is written only if every pair was found and nothing was ambiguous; the copies
+of a turn go into one folder (`edited/`), downloaded as one zip.
+
+**A PDF's new words are drawn where the old ones were drawn, not last.** A
+reader gives text back in drawing order, and text added to a page is drawn
+last: after a value in a table was changed, `read_pdf` gave every label, then
+the new values at the foot of the page. The commands are spliced into the
+page's stream after the text that preceded the old words, in a place whose clip
+shows them (put after a label in another table cell, the value was clipped
+away). Checked on every copy: the same pages and pictures, the new words
+visible and read back in order, and every page rendered before and after and
+compared outside the changed spots.
+
+**A short value is taken as the user wrote it.** Asked to change "roll no 33",
+the model passed "33", which the report also had as a room number. A lone value
+under four characters that is found twice is never guessed: the tool looks for
+it in the user's own message and uses the words before it ("roll no 33"), and
+says so plainly when the message does not settle it.
+
+**Tool arguments are strings and lists of strings, never a dictionary with
+free keys.** Gemma's tool-call format marks strings with `<|"|>`, and llama.cpp
+left the marks on every key of a dictionary argument: the old text was then
+never found (2026-11-16). `replace_text` takes `old` and `new` as two lists.
+
+**pypdfium is used by the ingest worker only.** It is not safe from two
+threads: a check that read a PDF back in the tool's thread while the worker was
+parsing another gave an access violation, and every later call failed
+(2026-11-15). Tools that open a PDF themselves use PyMuPDF.
+
 **Writing tools come with their skill.** A chat that only reads never carries
 them; a message naming a document type starts with them. The tool order is
 fixed (it is part of the cached prefix).
@@ -210,6 +250,12 @@ for the rest of the chat. A delete goes to the Recycle Bin through
 **The floor is a data file.** `rules.toml` lists commands refused in every mode;
 each rule's examples are checked at load, so a rule that stops matching fails
 the start.
+
+**`replace_text` writes only the user's words, and asks after outside content.**
+It makes documents that look like the originals with other words in them, so
+each new text must be in the user's own messages or saved details (text fenced
+as outside content does not count), and once a chat is tainted the call asks
+first, on a card that shows the words.
 
 **Grants are narrow.** "Allow for this chat" is never offered for a delete, a
 command or an install, and stops counting after outside content. Allowing a

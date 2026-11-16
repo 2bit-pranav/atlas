@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -35,7 +36,16 @@ def _atomic(path: Path, build: Callable[[Path], dict[str, Any]], check: Callable
     try:
         info = build(tmp)
         check(tmp)
-        os.replace(tmp, path)
+        for attempt in range(40):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                # Windows refuses while the file is open: the ingest worker is reading the
+                # version this replaces (a draft made again a moment after it was made).
+                if attempt == 39:
+                    raise
+                time.sleep(0.1)
         return info
     finally:
         tmp.unlink(missing_ok=True)

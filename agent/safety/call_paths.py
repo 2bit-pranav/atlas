@@ -25,7 +25,10 @@ TOOL_ACTIONS = {
 }
 #: The pipelines' input arguments: every file they name is read.
 PIPELINE_INPUTS = {"extract_table": ("files",), "write_summary": ("file",), "compare_documents": ("old", "new"),
-                   "fill_template": ("template",)}
+                   "fill_template": ("template",),
+                   # replace_text reads `files` and writes changed copies into the workspace only
+                   # (documents/tool.py); grid.py adds its "change", so a tainted chat asks first.
+                   "replace_text": ("files",)}
 
 
 def pipeline_inputs(name: str, args: dict[str, Any]) -> list[str]:

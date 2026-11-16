@@ -1,6 +1,6 @@
 ---
 name: pdf
-description: Merge, split and convert PDF documents, and create PDFs from Markdown. Use this to combine PDFs or chosen pages, split one into parts, turn one into a Word document, or write a new PDF. To read or search a PDF, use the read_pdf tool; no skill is needed.
+description: Change words inside existing PDFs (a name, a number) keeping their layout and pictures, merge, split and convert PDF documents, and create PDFs from Markdown. Use this to edit text in a PDF, combine PDFs or chosen pages, split one into parts, turn one into a Word document, or write a new PDF. To read or search a PDF, use the read_pdf tool; no skill is needed.
 ---
 
 # PDFs
@@ -11,6 +11,25 @@ scripts below. Do not write PDF code yourself.
 Facts from many PDFs into a spreadsheet (invoices, receipts): `extract_table`
 on the PDFs as they are. A summary of a long PDF: `write_summary`. Never merge
 or split for those.
+
+## Change words in a PDF that exists
+
+A name, a number, a date to change, in one file or many: call **`replace_text`**.
+It changes only those words inside a copy of each file; the layout, fonts,
+pictures and tables stay exactly as they were. Do not read the files first, and
+never make the document again with `create_document` to change it: that loses
+its formatting and pictures.
+
+```
+replace_text(files=["a.pdf", "b.pdf"], old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"], pages="1")
+```
+
+Give every file in one call, and one `new` text for each `old` one, in the same
+order. For a short value put the word before it in both ("Invoice no 104", not
+"104"), so only that one changes. The new text must be what the user wrote.
+The copies are saved in a folder named `edited`.
+
+`pages` is optional: the pages to change ("1", "1-2"); leave it out for every page.
 
 ## Merge, split, convert
 
@@ -59,5 +78,5 @@ with the whole document as **Markdown**:
 ```
 
 To keep a source document's images, copy the `![...](asset:...)` lines
-`read_pdf` printed into the Markdown, exactly. A PDF cannot be edited in
-place: create it again with the change.
+`read_pdf` printed into the Markdown, exactly. This is for a new PDF: to change
+words in one that exists, use `replace_text` (above).

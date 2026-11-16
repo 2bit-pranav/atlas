@@ -142,3 +142,22 @@ def test_importing_atlas_own_data_as_a_pdf_is_refused(client, tmp_path) -> None:
     r = client.post(f"/api/chats/{client.chat}/files/import", json={"url": mine.as_uri()})
     assert r.status_code == 200 and r.json()["name"] == "paper.pdf"
     assert not client.get(f"/api/chats/{client.chat}").json().get("tainted")   # a local file is not outside content
+
+
+def test_a_folder_downloads_as_one_zip_and_never_one_outside_the_chat(client) -> None:
+    """The changed copies of several files sit in one folder (replace_text): one chip, one zip."""
+    import io
+    import zipfile
+
+    folder = client.workspace / "edited"
+    folder.mkdir(parents=True)
+    (folder / "a.pdf").write_bytes(b"%PDF-a")
+    (folder / "b.pdf").write_bytes(b"%PDF-b")
+    (folder / ".atlas-tmp.pdf").write_bytes(b"half-written")
+    r = client.get(f"/api/chats/{client.chat}/files/edited?download=1")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert 'filename="edited.zip"' in r.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert sorted(z.namelist()) == ["edited/a.pdf", "edited/b.pdf"] and z.read("edited/a.pdf") == b"%PDF-a"
+    assert client.get(f"/api/chats/{client.chat}/files/..%2F..?download=1").status_code in (400, 404)
+    assert client.get(f"/api/chats/{client.chat}/files/nothing?download=1").status_code == 404

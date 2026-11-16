@@ -75,6 +75,8 @@ export const SECTIONS: Section[] = [
             help: "Change one paragraph or table cell of a Word file. Comes with the docx skill." },
           { key: "tools.atlas.set_cell", label: "set_cell", control: toggle,
             help: "Change one cell of an Excel file. Comes with the xlsx skill." },
+          { key: "tools.atlas.replace_text", label: "replace_text", control: toggle,
+            help: "Change words inside existing PDF, Word, Excel or PowerPoint files, keeping the layout, fonts and pictures. Comes with the pdf, docx and xlsx skills." },
           { key: "tools.atlas.extract_table", label: "extract_table", control: toggle,
             help: "A spreadsheet with one row per file (invoices, receipts), each value checked against its file. Comes with the xlsx skill." },
           { key: "tools.atlas.write_summary", label: "write_summary", control: toggle,
