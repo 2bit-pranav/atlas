@@ -17,15 +17,18 @@ by word, case and edge punctuation ignored, so "john smith" finds
 common at their ends are context, not change: {"Roll no 33": "Roll no 43"}
 changes the 33 after "Roll no" and leaves every other 33 alone.
 
-A file is written only when every pair was found in it and nothing was
-ambiguous: a copy with the new name and the old number is worse than none.
+What can be changed is changed, and what cannot is said, pair by pair: a value
+not found, ambiguous or too long to fit is left out and named in the result
+(`Outcome.skipped`). One missing pair used to block the file: a semester that
+was right waited behind a name the matcher could not find (2026-11-16). A file
+with nothing to change is not written.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -184,6 +187,8 @@ class Outcome:
     places: dict[str, list[str]] = field(default_factory=dict)
     #: What the user should know: a font that had to be substituted, a signature now invalid.
     notes: list[str] = field(default_factory=list)
+    #: The pairs left out, by their old text, and why.
+    skipped: list[tuple[str, DocumentError]] = field(default_factory=list)
 
     def add(self, p: Pair, where: str) -> None:
         self.done[p.label] = self.done.get(p.label, 0) + 1
@@ -205,10 +210,11 @@ class Ambiguous(DocumentError):
         self.old = old
 
 
-def unresolved(found: dict[Pair, list[tuple[str, str]]], everywhere: Finder | None = None,
-               covered: set[Pair] | frozenset[Pair] = frozenset()) -> DocumentError | None:
-    """Why the file cannot be changed, or None. `found` has, per pair, each hit as
-    (the word before it, its neighbouring words); `covered`, the pairs another pair did the work of."""
+def problems(found: dict[Pair, list[tuple[str, str]]], everywhere: Finder | None = None,
+             covered: set[Pair] | frozenset[Pair] = frozenset()) -> dict[Pair, DocumentError]:
+    """Per pair that cannot be applied, why. `found` has, per pair, each hit as (the word before
+    it, its neighbouring words); `covered`, the pairs another pair did the work of."""
+    out: dict[Pair, DocumentError] = {}
     for p, places in found.items():
         if not places and p in covered:
             continue
@@ -219,18 +225,41 @@ def unresolved(found: dict[Pair, list[tuple[str, str]]], everywhere: Finder | No
                 if alone:
                     near = "; ".join(f'"{everywhere.around(h.start, h.end)}"' for h in alone[:3])
                     hint = f' "{" ".join(p.core)}" alone is at: {near}. Use the words the document has.'
-            return DocumentError(f'"{" ".join(p.old)}" was not found.{hint}')
-        if p.bare and len(places) > 1:
+            out[p] = DocumentError(f'"{" ".join(p.old)}" was not found.{hint}')
+        elif p.bare and len(places) > 1:
             listed = "; ".join(f'"{near}"' for _before, near in places[:4])
             before = next((b for b, _near in places if b), "No.")
-            return Ambiguous(f'"{p.old[0]}" is at {len(places)} places ({listed}). Say which one: give the word '
-                             f'before it in both lists, e.g. old=["{before} {p.old[0]}"], new=["{before} {p.becomes}"], '
-                             'or pages="1" for a PDF.', p.old[0])
-    return None
+            out[p] = Ambiguous(f'"{p.old[0]}" is at {len(places)} places ({listed}). Say which one: give the word '
+                               f'before it in both lists, e.g. old=["{before} {p.old[0]}"], new=["{before} {p.becomes}"], '
+                               'or pages="1" for a PDF.', p.old[0])
+    return out
+
+
+def unresolved(found: dict[Pair, list[tuple[str, str]]], everywhere: Finder | None = None,
+               covered: set[Pair] | frozenset[Pair] = frozenset()) -> DocumentError | None:
+    """Why the file cannot be changed as asked, or None: the first of `problems`."""
+    return next(iter(problems(found, everywhere, covered).values()), None)
+
+
+def settle[T](wanted: list[Pair], attempt: Callable[[list[Pair]], tuple[T, dict[Pair, DocumentError]]]
+              ) -> tuple[T, list[tuple[str, DocumentError]]]:
+    """`attempt` with every pair, or again with only the pairs that had no problem. Returns its
+    result and the pairs left out; raises the first problem when no pair is left."""
+    result, bad = attempt(wanted)
+    if not bad:
+        return result, []
+    good = [p for p in wanted if p not in bad]
+    if not good:
+        raise next(iter(bad.values()))
+    result, again = attempt(good)
+    if again:                      # left out, another pair failed: nothing is guessed further
+        raise next(iter(again.values()))
+    return result, [(" ".join(p.old), e) for p, e in bad.items()]
 
 
 def replace_in(src: Path, dst: Path, wanted: list[Pair], pages: set[int] | None = None) -> Outcome:
-    """`src` with every pair applied, written to `dst`. DocumentError says why nothing was written."""
+    """`src` with every pair that can be applied, written to `dst` (the rest in `Outcome.skipped`).
+    DocumentError says why nothing was written."""
     suffix = src.suffix.lower()
     if suffix in PDF:
         from agent.tools.documents.pdf_edit import replace_pdf
@@ -261,4 +290,4 @@ def page_set(pages: str, total: int | None = None) -> set[int] | None:
 
 
 __all__ = ["GAP", "OOXML", "PDF", "SUPPORTED", "Ambiguous", "Finder", "Hit", "Outcome", "Pair", "page_set", "pair", "pairs",
-           "replace_in", "unresolved"]
+           "problems", "replace_in", "settle", "unresolved"]

@@ -5,7 +5,11 @@ for a report, a total row added wrong, an order left out (2026-11-14). Every
 such number appears in no tool result. So:
 
 - sources are every number in the user's messages and in every tool result
-  in the chat's history (a file read, a query, a `calculate`, a web page);
+  in the chat's history (a file read, a query, a `calculate`, a web page), and
+  in every document the chat has read (the ingest store). The history alone is
+  not enough: near the window old results become stubs, and the port numbers
+  of five PDFs read a turn earlier were then "in no file", which sent a
+  finished turn back to make six documents again (2026-11-15);
 - checked are the numbers the model typed into a document (`create_document`
   content without its {{references}}, which code fills from the files;
   `edit_docx` and `set_cell` values), and its answer when the turn used a tool;
@@ -101,8 +105,11 @@ def _texts(messages: list[dict[str, Any]]) -> list[str]:
 
 
 class Provenance(HookProvider):
-    def __init__(self, notify: Callable[[dict[str, Any]], None] | None = None) -> None:
+    def __init__(self, notify: Callable[[dict[str, Any]], None] | None = None,
+                 documents: Callable[[], list[str]] | None = None) -> None:
         self._notify = notify
+        #: The text of every document the chat has read, asked for only when a figure has no other source.
+        self._documents = documents
         self._typed: list[tuple[str, str]] = []     # (where, the text the model typed)
         self._tools = 0
         self._resumed = self._resuming = False
@@ -137,6 +144,9 @@ class Provenance(HookProvider):
             return
         sources = source_values(_texts(getattr(event.agent, "messages", None) or []))
         docs = {w: bad for w, t in self._typed if (bad := unsourced(t, sources))}
+        if docs and self._documents is not None:
+            sources |= source_values(self._documents())
+            docs = {w: bad for w, t in self._typed if (bad := unsourced(t, sources))}
         if docs and not self._resumed and not event.resume:
             self._resumed = self._resuming = True
             listed = "; ".join(f"{w}: {', '.join(b[:8])}" for w, b in docs.items())

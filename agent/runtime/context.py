@@ -5,13 +5,21 @@ PDF read, a workbook, a search. The answers built from them stay; the raw
 results are rarely needed again, and the model can call the tool again if it
 needs one. So when the history passes `prune_trigger_ratio` of the window, the
 oldest earlier turns' results are replaced by a stub, oldest first, until it is
-under `prune_target_ratio`. The current turn's results are never touched, and
-nothing else is: no message is dropped, nothing is summarised by the model.
+under `prune_target_ratio`. If that is not enough, the long text a finished
+call was given goes the same way (a whole document's Markdown passed to
+`create_document`: the file is on disk, the call's result says so), earlier
+turns first, then this turn's. The current turn's results are never touched,
+and nothing else is: no message is dropped, nothing is summarised by the model.
+
+It is checked before every model call, not only when a turn ends. Strands asks
+its conversation manager once, after the run: a turn that re-made six documents
+grew from 65k to 108k characters, the whole window, with nothing trimmed, six
+copies of document text among it (2026-11-15).
 
 It changes the history only when the trigger is crossed, so llama.cpp's cached
 prompt prefix survives every ordinary turn. The trimmed history is what the
-next snapshot saves: the chat goes on from it. A context overflow trims every
-earlier result at once; if that is not enough the error stands.
+next snapshot saves: the chat goes on from it. A context overflow trims
+everything it may at once; if that is not enough the error stands.
 """
 
 from __future__ import annotations
@@ -21,6 +29,7 @@ import logging
 from typing import Any
 
 from strands.agent.conversation_manager import ConversationManager
+from strands.hooks import BeforeModelCallEvent, HookRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +37,9 @@ logger = logging.getLogger(__name__)
 CHARS_PER_TOKEN = 3.5
 #: A result this short is left as it is: the stub would save nothing.
 MIN_RESULT = 400
+#: An argument shorter than this is left: a path, a query, a cell's value.
+MIN_ARGUMENT = 1500
+_RESULT_STUB, _ARGUMENT_STUB = "[Earlier result", "[Earlier text"
 
 
 def _size(messages: list[dict[str, Any]]) -> int:
@@ -35,24 +47,24 @@ def _size(messages: list[dict[str, Any]]) -> int:
 
 
 def _current_start(messages: list[dict[str, Any]]) -> int:
-    """Where the current turn begins: the last user message with text (not a tool result)."""
+    """Where the current turn begins: the last message the user wrote. Not a tool result, and not
+    Atlas sending the turn back ("[Atlas] Not done yet ..."): taken for the user, that made
+    everything the turn had read so far an "earlier turn"."""
     for i in range(len(messages) - 1, -1, -1):
         m = messages[i]
-        if m.get("role") == "user" and any("text" in b for b in m.get("content") or []):
+        if m.get("role") == "user" and any("text" in b and not str(b["text"]).startswith("[Atlas]")
+                                           for b in m.get("content") or []):
             return i
     return len(messages)
 
 
 def _stub(result: dict[str, Any], name: str) -> dict[str, Any]:
     size = sum(len(str(b.get("text", ""))) for b in result.get("content") or [] if isinstance(b, dict))
-    return {**result, "content": [{"text": f"[Earlier result of {name}, {size:,} characters, removed to save "
+    return {**result, "content": [{"text": f"{_RESULT_STUB} of {name}, {size:,} characters, removed to save "
                                            "space. Call the tool again if you need it.]"}]}
 
 
-def trim(messages: list[dict[str, Any]], limit_chars: int) -> int:
-    """Stub earlier turns' tool results, oldest first, until the history is under `limit_chars`.
-    Changes `messages` in place; returns how many results were stubbed."""
-    end = _current_start(messages)
+def _stub_results(messages: list[dict[str, Any]], end: int, limit_chars: int) -> int:
     names: dict[str, str] = {}
     done = 0
     for i in range(end):
@@ -63,12 +75,43 @@ def trim(messages: list[dict[str, Any]], limit_chars: int) -> int:
             if "toolUse" in block:
                 names[block["toolUse"].get("toolUseId", "")] = block["toolUse"].get("name", "a tool")
             result = block.get("toolResult")
-            if not result or (result.get("content") and str(result["content"][0].get("text", "")).startswith("[Earlier result")):
+            if not result or (result.get("content") and str(result["content"][0].get("text", "")).startswith(_RESULT_STUB)):
                 continue
             if sum(len(str(b.get("text", ""))) for b in result.get("content") or [] if isinstance(b, dict)) < MIN_RESULT:
                 continue
             content[k] = {**block, "toolResult": _stub(result, names.get(result.get("toolUseId", ""), "a tool"))}
             done += 1
+    return done
+
+
+def _stub_arguments(messages: list[dict[str, Any]], limit_chars: int) -> int:
+    """The long text finished calls were given, oldest first. A call still waiting for its result is left."""
+    finished = {b["toolResult"].get("toolUseId") for m in messages for b in m.get("content") or [] if "toolResult" in b}
+    done = 0
+    for m in messages:
+        if _size(messages) <= limit_chars:
+            break
+        content = m.get("content") or []
+        for k, block in enumerate(content):
+            use = block.get("toolUse")
+            if not use or use.get("toolUseId") not in finished or not isinstance(use.get("input"), dict):
+                continue
+            given = {key: (f"{_ARGUMENT_STUB} given to {use.get('name', 'a tool')}, {len(v):,} characters, removed "
+                           "to save space. The call ran: its result is below.]"
+                           if isinstance(v, str) and len(v) >= MIN_ARGUMENT and not v.startswith(_ARGUMENT_STUB) else v)
+                     for key, v in use["input"].items()}
+            if given != use["input"]:
+                content[k] = {**block, "toolUse": {**use, "input": given}}
+                done += 1
+    return done
+
+
+def trim(messages: list[dict[str, Any]], limit_chars: int) -> int:
+    """Stub earlier turns' tool results, then finished calls' long arguments, oldest first, until
+    the history is under `limit_chars`. Changes `messages` in place; returns how many were stubbed."""
+    done = _stub_results(messages, _current_start(messages), limit_chars)
+    if _size(messages) > limit_chars:
+        done += _stub_arguments(messages, limit_chars)
     return done
 
 
@@ -78,10 +121,14 @@ class TrimToolResults(ConversationManager):
         self.trigger_chars = int(window_tokens * trigger * CHARS_PER_TOKEN)
         self.target_chars = int(window_tokens * target * CHARS_PER_TOKEN)
 
+    def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
+        super().register_hooks(registry, **kwargs)
+        registry.add_callback(BeforeModelCallEvent, lambda event: self.apply_management(event.agent))
+
     def apply_management(self, agent: Any, **kwargs: Any) -> None:
         if _size(agent.messages) > self.trigger_chars:
             n = trim(agent.messages, self.target_chars)
-            logger.info("context near the window: %d earlier tool results shortened", n)
+            logger.info("context near the window: %d earlier tool results and arguments shortened", n)
 
     def reduce_context(self, agent: Any, e: Exception | None = None, **kwargs: Any) -> None:
         if not trim(agent.messages, 0 if e is not None else self.target_chars) and e is not None:
@@ -89,3 +136,4 @@ class TrimToolResults(ConversationManager):
 
 
 __all__ = ["TrimToolResults", "trim"]
+

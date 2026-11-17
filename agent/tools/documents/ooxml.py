@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from agent.tools.documents.base import DocumentError
-from agent.tools.documents.replace import GAP, Finder, Outcome, Pair, unresolved
+from agent.tools.documents.replace import GAP, Finder, Outcome, Pair, problems, settle
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 A = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -158,7 +158,7 @@ def _where(name: str) -> str:
 
 
 def _change(root: Any, name: str, wanted: list[Pair], out: Outcome, found: dict[Pair, list[tuple[str, str]]],
-            everything: list[str], covered: set[Pair]) -> bool:
+            everything: list[str], covered: set[Pair], bad: dict[Pair, DocumentError]) -> bool:
     """Apply the pairs to one part; returns whether it changed."""
     units = _units(root, name)
     words: list[str] = []
@@ -179,8 +179,9 @@ def _change(root: Any, name: str, wanted: list[Pair], out: Outcome, found: dict[
         for h in finder.hits(p):
             spots = [at[k] for k in range(h.start, h.end)]
             if any(s is None for s in spots) or len({s[0] for s in spots if s}) != 1:
-                raise DocumentError(f'"{" ".join(words[h.start:h.end])}" runs across two paragraphs; '
-                                    "it cannot be changed there")
+                bad.setdefault(p, DocumentError(f'"{" ".join(words[h.start:h.end])}" runs across two paragraphs; '
+                                                "it cannot be changed there"))
+                continue
             first, final = spots[0], spots[-1]
             assert first is not None and final is not None
             # The punctuation at its ends stays in the runs it is in, with their formatting.
@@ -200,7 +201,8 @@ def _shape(root: Any) -> list[str]:
     return [el.tag for el in root.iter() if isinstance(el.tag, str)]
 
 
-def replace_ooxml(src: Path, dst: Path, wanted: list[Pair]) -> Outcome:
+def _pass(zin: zipfile.ZipFile, wanted: list[Pair]) -> tuple[tuple[Outcome, dict[str, bytes]], dict[Pair, DocumentError]]:
+    """Every part with the pairs applied, in memory: ((the outcome, the changed parts), the problems)."""
     import lxml.etree as etree
 
     parser = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False)
@@ -208,33 +210,38 @@ def replace_ooxml(src: Path, dst: Path, wanted: list[Pair]) -> Outcome:
     found: dict[Pair, list[tuple[str, str]]] = {p: [] for p in wanted}
     everything: list[str] = []
     covered: set[Pair] = set()
+    bad: dict[Pair, DocumentError] = {}
     changed: dict[str, bytes] = {}
+    for info in zin.infolist():
+        name = info.filename
+        if not name.endswith(".xml") or _NOT_TEXT.search(name):
+            continue
+        data = zin.read(name)
+        if name.startswith("xl/worksheets/") and b"inlineStr" not in data:
+            continue                             # a sheet's text is in the shared strings
+        try:
+            root = etree.fromstring(data, parser)
+        except etree.XMLSyntaxError:
+            continue
+        before = _shape(root)
+        if not _change(root, name, wanted, out, found, everything, covered, bad):
+            continue
+        if _shape(root) != before:
+            raise DocumentError(f"changing {name} would alter the file's structure")
+        standalone = True if b'standalone="yes"' in data[:200] else None
+        changed[name] = etree.tostring(root.getroottree(), xml_declaration=True, encoding="UTF-8",
+                                       standalone=standalone)
+    return (out, changed), {**problems(found, Finder(everything), covered), **bad}
+
+
+def replace_ooxml(src: Path, dst: Path, wanted: list[Pair]) -> Outcome:
     try:
         with zipfile.ZipFile(src) as zin:
             infos = zin.infolist()
             if sum(i.file_size for i in infos) > MAX_BYTES:
                 raise DocumentError("it is too large to change in place")
-            for info in infos:
-                name = info.filename
-                if not name.endswith(".xml") or _NOT_TEXT.search(name):
-                    continue
-                data = zin.read(name)
-                if name.startswith("xl/worksheets/") and b"inlineStr" not in data:
-                    continue                             # a sheet's text is in the shared strings
-                try:
-                    root = etree.fromstring(data, parser)
-                except etree.XMLSyntaxError:
-                    continue
-                before = _shape(root)
-                if not _change(root, name, wanted, out, found, everything, covered):
-                    continue
-                if _shape(root) != before:
-                    raise DocumentError(f"changing {name} would alter the file's structure")
-                standalone = True if b'standalone="yes"' in data[:200] else None
-                changed[name] = etree.tostring(root.getroottree(), xml_declaration=True, encoding="UTF-8",
-                                               standalone=standalone)
-            if (why := unresolved(found, Finder(everything), covered)) is not None:
-                raise why
+            (out, changed), out_skipped = settle(wanted, lambda pairs: _pass(zin, pairs))
+            out.skipped = out_skipped
             with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
                 for info in infos:                       # the same parts in the same order
                     zout.writestr(info, changed.get(info.filename) or zin.read(info.filename))

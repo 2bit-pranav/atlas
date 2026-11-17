@@ -266,7 +266,7 @@ def test_a_file_at_a_drive_root_or_home_grants_only_itself(tmp_path, monkeypatch
 def test_shell_text_writes_into_binary_documents_are_refused(tmp_path, command) -> None:
     """The model ran `sed -i` on a .docx after edit_document failed, and destroyed it."""
     event = _run(_policy(tmp_path, approver=Asked()), _event("shell", {"command": command}))
-    assert event.cancel_tool and "would corrupt it" in event.cancel_tool and "edit_docx" in event.cancel_tool
+    assert event.cancel_tool and "would corrupt it" in event.cancel_tool and "replace_text" in event.cancel_tool
 
 
 @pytest.mark.parametrize("command", [

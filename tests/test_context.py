@@ -48,3 +48,52 @@ def test_an_overflow_with_nothing_left_to_trim_is_raised() -> None:
     with pytest.raises(ValueError):
         TrimToolResults(32768, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
 
+
+
+def _writing_turn(n: int) -> list[dict]:
+    """This turn so far: documents written with their whole text as an argument."""
+    out = [{"role": "user", "content": [{"text": "make them again"}]}]
+    for i in range(n):
+        out += [{"role": "assistant", "content": [{"toolUse": {"toolUseId": f"w{i}", "name": "create_document",
+                                                                "input": {"path": f"r{i}.pdf", "content": "y" * 5000}}}]},
+                {"role": "user", "content": [{"toolResult": {"toolUseId": f"w{i}", "status": "success",
+                                                             "content": [{"text": f"Created r{i}.pdf"}]}}]}]
+    return out
+
+
+def test_what_a_finished_call_was_given_goes_when_results_are_not_enough() -> None:
+    """Six documents re-made in one turn filled the window with their own text (2026-11-15)."""
+    messages = _turn(0, 2000) + _writing_turn(6)
+    messages.append({"role": "assistant", "content": [{"toolUse": {"toolUseId": "w9", "name": "create_document",
+                                                                    "input": {"path": "r9.pdf", "content": "z" * 5000}}}]})
+    assert trim(messages, 12_000) >= 4
+    given = [b["toolUse"]["input"] for m in messages for b in m["content"]
+             if "toolUse" in b and b["toolUse"]["name"] == "create_document"]
+    assert given[0]["content"].startswith("[Earlier text given to create_document, 5,000 characters")
+    assert given[0]["path"] == "r0.pdf"                              # what it made is still said
+    assert given[-1]["content"] == "z" * 5000                        # a call without its result yet is left
+
+
+def test_atlas_sending_the_turn_back_does_not_start_a_new_turn() -> None:
+    messages = (_turn(0, 30_000)
+                + [{"role": "user", "content": [{"text": "read it and make the report"}]},
+                   {"role": "assistant", "content": [{"toolUse": {"toolUseId": "r", "name": "read_pdf", "input": {}}}]},
+                   {"role": "user", "content": [{"toolResult": {"toolUseId": "r", "status": "success",
+                                                                "content": [{"text": "p" * 30_000}]}}]},
+                   {"role": "assistant", "content": [{"text": "Done."}]},
+                   {"role": "user", "content": [{"text": "[Atlas] Not done yet: report.docx does not exist."}]}])
+    assert trim(messages, 0) == 1
+    assert messages[6]["content"][0]["toolResult"]["content"][0]["text"] == "p" * 30_000      # this turn's read stays
+
+
+def test_the_history_is_checked_before_every_model_call() -> None:
+    """Strands asks once, after the run: a long turn reached the window with nothing trimmed."""
+    from strands.hooks import BeforeModelCallEvent
+
+    manager, seen = TrimToolResults(32768, 0.75, 0.5), []
+    manager.register_hooks(SimpleNamespace(add_callback=lambda event, callback: seen.append((event, callback))))
+    agent = SimpleNamespace(messages=_turn(0, 60_000) + _turn(1, 60_000) + _turn(2, 100))
+    for event, callback in seen:
+        if event is BeforeModelCallEvent and callback.__name__ == "<lambda>":
+            callback(SimpleNamespace(agent=agent))
+    assert _result(agent.messages, 0).startswith("[Earlier result")

@@ -12,9 +12,16 @@ with the installed font of the same name (looked up in Windows' own font list,
 never built from the name in the file), embedded as a subset. With no such
 font a standard one is used and the result says so.
 
+A phrase is looked for in the order a person reads the page (rows, left to
+right), then in the order the page draws its text, which keeps a table cell's
+lines together: a name wrapped onto a second line of its cell had another
+cell's words between its halves in reading order, and was "not found"
+(2026-11-16).
+
 What it will not do, and says instead: text that would not fit where the old
 text was, rotated text, a scanned page (its words are a picture), scripts that
-need shaping, a password-protected file.
+need shaping, a password-protected file. Each is said for the pair it stops;
+the other pairs are still made.
 
 The new words are also put where the old ones were in the page's drawing
 order (`pdf_stream.py`), because that is the order a reader gives text back in:
@@ -37,7 +44,7 @@ from typing import Any
 
 from agent.tools.documents.base import DocumentError
 from agent.tools.documents.pdf_stream import IDENTITY, Matrix, TextObject, splice, text_objects
-from agent.tools.documents.replace import Ambiguous, Finder, Outcome, Pair, key, unresolved
+from agent.tools.documents.replace import Ambiguous, Finder, Outcome, Pair, key, problems, settle
 
 #: The smallest a new text is set, as a share of the old size, to fit its space.
 MIN_SCALE = 0.8
@@ -101,6 +108,8 @@ class _Word:
     rect: Any
     line: tuple[int, int]
     row: int = 0
+    #: Its place in the order the page draws its text.
+    drawn: int = 0
 
 
 @dataclass
@@ -202,7 +211,8 @@ def _words(page: Any, tp: Any) -> list[_Word]:
     """The page's words in the order a person reads them: rows top to bottom, each left to right."""
     import pymupdf
 
-    raw = sorted(page.get_text("words", textpage=tp), key=lambda w: ((w[1] + w[3]) / 2, w[0]))
+    drawn = [(*w[:8], n) for n, w in enumerate(page.get_text("words", textpage=tp, sort=False))]
+    raw = sorted(drawn, key=lambda w: ((w[1] + w[3]) / 2, w[0]))
     rows: list[list[Any]] = []
     band = (0.0, -1.0)
     for w in raw:
@@ -211,7 +221,7 @@ def _words(page: Any, tp: Any) -> list[_Word]:
         else:
             rows.append([w])
             band = (w[1], w[3])
-    return [_Word(str(w[4]), pymupdf.Rect(w[:4]), (int(w[5]), int(w[6])), r)
+    return [_Word(str(w[4]), pymupdf.Rect(w[:4]), (int(w[5]), int(w[6])), r, int(w[8]))
             for r, row in enumerate(rows) for w in sorted(row, key=lambda w: w[0])]
 
 
@@ -370,18 +380,25 @@ def _segment(pg: _Page, p: Pair, first: int, last: int, text: str, squeeze: bool
     return edit, ((moved, last + len(tail)) if tail else (0.0, -1))
 
 
-def _place(pg: _Page, p: Pair, start: int, end: int, text: str, notes: list[str]) -> list[_Edit]:
-    """The edits that turn words `start` to `end` into `text`: one per line the words are on."""
-    core = pg.words[start:end]
-    breaks = [k for k in range(start + 1, end) if pg.words[k].row != pg.words[k - 1].row]
-    if len(breaks) > 1:
-        raise DocumentError(f'"{" ".join(w.text for w in core)}" is split over three lines on page '
-                            f"{pg.number}; it cannot be changed there")
-    lines = [pg.words[start].line, pg.words[end - 1].line]
+def _place(pg: _Page, p: Pair, indices: list[int], text: str, notes: list[str]) -> list[_Edit]:
+    """The edits that turn the words at `indices` (reading order) into `text`: one per line they are on."""
+    runs: list[list[int]] = [[indices[0]]]
+    for k in indices[1:]:
+        if k == runs[-1][-1] + 1 and pg.words[k].row == pg.words[k - 1].row:
+            runs[-1].append(k)
+        else:
+            runs.append([k])
+    said = " ".join(pg.words[k].text for k in indices)
+    if len(runs) > 2:
+        raise DocumentError(f'"{said}" is split over three lines on page {pg.number}; it cannot be changed there')
+    if len(runs) == 2 and pg.words[runs[1][0]].row <= pg.words[runs[0][0]].row:
+        raise DocumentError(f'the words of "{said}" are not together on page {pg.number}')
+    spans = [(r[0], r[-1] + 1) for r in runs]
+    lines = [pg.words[a].line for a, _b in spans]
     made: list[_Edit] = []
     shifts: list[tuple[float, int]] = []
-    if not breaks:
-        edit, moved = _segment(pg, p, start, end, text, True, notes)
+    if len(spans) == 1:
+        edit, moved = _segment(pg, p, *spans[0], text, True, notes)
         made, shifts = [edit], [moved]
     else:
         # Wrapped onto a second line: as many of the new words as fit stay on the first.
@@ -390,8 +407,8 @@ def _place(pg: _Page, p: Pair, start: int, end: int, text: str, notes: list[str]
             for k in range(len(new), -1, -1):
                 tried: list[str] = []
                 try:
-                    one, a = _segment(pg, p, start, breaks[0], " ".join(new[:k]), squeeze, tried)
-                    two, b = _segment(pg, p, breaks[0], end, " ".join(new[k:]), squeeze, tried)
+                    one, a = _segment(pg, p, *spans[0], " ".join(new[:k]), squeeze, tried)
+                    two, b = _segment(pg, p, *spans[1], " ".join(new[k:]), squeeze, tried)
                 except DocumentError as exc:
                     error = error or exc
                     continue
@@ -409,32 +426,52 @@ def _place(pg: _Page, p: Pair, start: int, end: int, text: str, notes: list[str]
 
 
 def _plan(page: Any, number: int, wanted: list[Pair], faces: _Faces, found: dict[Pair, list[tuple[str, str]]],
-          notes: list[str], covered: set[Pair]) -> list[_Edit]:
-    """The edits for one page, or DocumentError for a place that cannot be changed."""
+          notes: list[str], covered: set[Pair], bad: dict[Pair, DocumentError]) -> list[_Edit]:
+    """The edits for one page. A place that cannot be changed goes into `bad`, for its pair."""
     import pymupdf
 
     tp = page.get_textpage(flags=pymupdf.TEXTFLAGS_WORDS & ~pymupdf.TEXT_PRESERVE_LIGATURES)
     words = _words(page, tp)
     if not words:
         return []
-    finder = Finder([w.text for w in words])
-    hits = sorted(((h, p) for p in wanted for h in finder.hits(p)), key=lambda hp: hp[0].start)
-    covered |= finder.covered
+    # Reading order first; then drawing order, where a table cell's lines stay together.
+    orders = [list(range(len(words))), sorted(range(len(words)), key=lambda k: words[k].drawn)]
+    finders = [Finder([words[k].text for k in order]) for order in orders]
+    hits: list[tuple[list[int], str, Pair]] = []
+    claimed: set[int] = set()
+    for p in wanted:
+        for order, finder in zip(orders, finders, strict=True):
+            got = [(sorted(order[j] for j in range(h.start, h.end)), h) for h in finder.hits(p)]
+            got = [(ix, h) for ix, h in got if not claimed.intersection(ix)]
+            for ix, h in got:
+                hits.append((ix, h.text, p))
+                claimed.update(ix)
+                found[p].append(finder.place(h))
+            # shortcut: a phrase found in reading order anywhere on the page is not looked for in drawing
+            # order elsewhere on it; look in both and merge if a page has it once whole and once split.
+            if got or p in finders[0].covered:
+                break
+    covered |= finders[0].covered
     if not hits:
         return []
-    for h, p in hits:
-        found[p].append(finder.place(h))
-        if any(unicodedata.bidirectional(c) in ("R", "AL") or unicodedata.category(c) in ("Mn", "Mc") for c in h.text):
-            raise DocumentError(f'"{h.text}" is in a script that cannot be placed in a PDF yet')
-    if _is_scan(page):
-        raise DocumentError(f"page {number} is a scanned picture: its words cannot be changed")
-    pg = _Page(page, number, words, _spans(page, tp), faces,
-               claimed={k for h, _p in hits for k in range(h.start, h.end)})
+    scan = _is_scan(page)
+    pg = _Page(page, number, words, _spans(page, tp), faces, claimed=claimed)
     edits: list[_Edit] = []
     said: list[str] = []
-    for h, p in hits:                      # in reading order: one on a line moves the next along
-        edits += _place(pg, p, h.start, h.end, h.text, said)
+    for ix, text, p in sorted(hits, key=lambda hit: hit[0][0]):     # in reading order: one on a line moves the next
+        if p in bad:
+            continue
+        if scan:
+            bad[p] = DocumentError(f"page {number} is a scanned picture: its words cannot be changed")
+        elif any(unicodedata.bidirectional(c) in ("R", "AL") or unicodedata.category(c) in ("Mn", "Mc") for c in text):
+            bad[p] = DocumentError(f'"{text}" is in a script that cannot be placed in a PDF yet')
+        else:
+            try:
+                edits += _place(pg, p, ix, text, said)
+            except DocumentError as exc:
+                bad[p] = exc
     notes += [n for n in dict.fromkeys(said) if n not in notes]
+    edits = [e for e in edits if e.pair not in bad]
     _anchor(page, edits)
     return edits
 
@@ -626,15 +663,23 @@ def _replace(src: Path, dst: Path, wanted: list[Pair], pages: set[int] | None, i
         if not scope:
             raise DocumentError(f"it has {doc.page_count} pages; none of the pages asked for")
         out, faces = Outcome(), _Faces()
-        found: dict[Pair, list[tuple[str, str]]] = {p: [] for p in wanted}
-        covered: set[Pair] = set()
-        plan = {i: edits for i in scope if (edits := _plan(doc[i], i + 1, wanted, faces, found, out.notes, covered))}
         everywhere = Finder([w for i in scope for w in str(doc[i].get_text("text")).split()])
-        if (why := unresolved(found, everywhere, covered)) is not None:
-            if pages is None or isinstance(why, Ambiguous):
-                raise why
-            where = f" on page{'s' if len(scope) > 1 else ''} " + ", ".join(str(i + 1) for i in scope)
-            raise DocumentError(str(why).replace(" was not found.", f" was not found{where}.", 1))
+        where = "" if pages is None else f" on page{'s' if len(scope) > 1 else ''} " + ", ".join(str(i + 1) for i in scope)
+
+        def attempt(pairs: list[Pair]) -> tuple[dict[int, list[_Edit]], dict[Pair, DocumentError]]:
+            """The edits for these pairs, nothing applied yet, and the pairs that cannot be made."""
+            found: dict[Pair, list[tuple[str, str]]] = {p: [] for p in pairs}
+            covered: set[Pair] = set()
+            bad: dict[Pair, DocumentError] = {}
+            out.notes.clear()
+            plan = {i: edits for i in scope
+                    if (edits := _plan(doc[i], i + 1, pairs, faces, found, out.notes, covered, bad))}
+            for p, why in problems(found, everywhere, covered).items():
+                bad.setdefault(p, why if isinstance(why, Ambiguous) or not where else
+                               DocumentError(str(why).replace(" was not found.", f" was not found{where}.", 1)))
+            return plan, bad
+
+        plan, out.skipped = settle(wanted, attempt)
         drawn: dict[int, dict[str, int]] = {}
         for i, edits in plan.items():
             _apply(doc[i], edits, faces, in_order)
@@ -649,7 +694,7 @@ def _replace(src: Path, dst: Path, wanted: list[Pair], pages: set[int] | None, i
                              "text too; pictures are not changed")
         if doc.get_sigflags() in (1, 3):
             out.notes.append("the original is digitally signed; the copy's signature is no longer valid")
-        _info(doc, wanted, out)
+        _info(doc, [p for p in wanted if " ".join(p.old) not in dict(out.skipped)], out)
         doc.save(str(dst), garbage=4, deflate=True)
     finally:
         doc.close()

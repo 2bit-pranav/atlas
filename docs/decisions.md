@@ -78,6 +78,15 @@ earlier turns' tool results are replaced by a one-line stub, oldest first; the
 answers stay. Strands' summarizing manager had the model rewrite history.
 History changes only when the trigger is crossed, so the cached prefix holds.
 
+**Near the window, finished calls' long arguments go too, and it is checked
+before every model call.** Strands asks its conversation manager only after the
+run, so a turn grew to the whole window untrimmed; most of it was six
+documents' text passed to `create_document` (2026-11-15). The current turn
+starts at the user's last message, not at Atlas sending the turn back. The
+figures check also takes its sources from the documents the chat read, since a
+trimmed result no longer holds them, and a draft asked for again by the name it
+was first asked under is made again, not saved as one more file.
+
 **8192 output tokens per call.** With 2048, a rewritten document ran out mid
 tool call and the truncated arguments ran `create_document` with `{}`.
 
@@ -200,6 +209,27 @@ shows them (put after a label in another table cell, the value was clipped
 away). Checked on every copy: the same pages and pictures, the new words
 visible and read back in order, and every page rendered before and after and
 compared outside the changed spots.
+
+**A PDF phrase is looked for in reading order, then in drawing order.** A name
+wrapped onto a second line of its table cell had another cell's words between
+its halves in reading order (rows, left to right), so "Prof. Charusheela
+Nehete" was not found and the model gave up after three calls (2026-11-16). In
+the order the page draws its text a cell's lines stay together.
+
+**What can be changed is changed; the rest is named.** One pair that could not
+be found used to block the whole file, so a semester that was right waited
+behind a name that was not. Now each pair is applied or left out with its
+reason, and a file with nothing to change is not written.
+
+**A document the chat read is never retyped into a new one.** Given no way to
+fill an empty cell, the model typed the page out again with `create_document`:
+plain text, the logo and table gone (2026-11-16). `create_document` refuses
+content with 12 words in a row, or half its five-word phrases, from a document
+the chat has read, and names `replace_text`, the conversion scripts and
+references. The user asking to convert or export lets it through; Atlas's own
+note on an attachment ("to merge, split, combine or convert it") does not (it
+did, once). A `write` refused on a PDF that exists now names `replace_text`,
+not `create_document`.
 
 **A short value is taken as the user wrote it.** Asked to change "roll no 33",
 the model passed "33", which the report also had as a room number. A lone value

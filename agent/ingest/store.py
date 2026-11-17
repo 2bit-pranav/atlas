@@ -155,6 +155,14 @@ class Store:
                 "WHERE fts MATCH ? AND fts.sha=? ORDER BY bm25(fts) LIMIT ?", (match, sha, limit)).fetchall()
         return [_block(r) for r in rows]
 
+    def texts(self, chat: str) -> list[tuple[str, str]]:
+        """(name, whole text) of every document this chat owns."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT f.name, group_concat(b.text, ' ') AS text FROM blocks b JOIN owners o ON o.sha=b.sha "
+                "JOIN files f ON f.sha=b.sha WHERE o.chat=? GROUP BY b.sha", (chat,)).fetchall()
+        return [(r["name"] or "a document", r["text"] or "") for r in rows]
+
     def holds_phrase(self, chat: str, words: list[str]) -> bool:
         """Whether a document this chat owns has these words in a row (the egress gate)."""
         clean = [w for w in (re.sub(r"\W", "", x) for x in words) if w]

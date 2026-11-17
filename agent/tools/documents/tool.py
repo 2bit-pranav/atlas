@@ -43,7 +43,7 @@ from agent.tools.documents.base import DocumentError, _atomic
 from agent.tools.documents.blocks import edit_docx_block, set_xlsx_cell
 from agent.tools.documents.create import create
 from agent.tools.documents.docx import _check_docx
-from agent.tools.documents.references import expand
+from agent.tools.documents.references import REFERENCE, expand
 from agent.tools.documents.replace import SUPPORTED, Ambiguous, Outcome, page_set, pairs, replace_in
 from agent.tools.documents.xlsx import _check_xlsx
 
@@ -82,18 +82,63 @@ def _failed(message: str) -> dict[str, Any]:
     return {"status": "error", "content": [{"text": f"Error: {message}"}]}
 
 
+class Drafts(set[Path]):
+    """The files the writing tools made this turn, and the name each was asked for."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        #: The name asked for -> the free name it was saved under.
+        self.asked: dict[Path, Path] = {}
+
+
 def _free(target: Path, drafts: set[Path] | None = None) -> Path:
     """`target`, or the first `name-2.ext`, `name-3.ext` ... that does not exist.
 
     A file this same turn created (`drafts`) is the turn's own draft and may be
     made again: sent back by the done check, the model wrote its full summary as
-    `summary-2.docx` beside its one-bullet `summary.docx` (2026-11-14)."""
+    `summary-2.docx` beside its one-bullet `summary.docx` (2026-11-14). So is the
+    draft saved under another name because the name asked for was taken: told to
+    make six documents again "under the same name", the model gave the names of
+    the six originals and got six more files (2026-11-15)."""
     if drafts is not None and target in drafts:
         return target
+    asked = drafts.asked if isinstance(drafts, Drafts) else {}
+    if asked.get(target) in (drafts or ()):
+        return asked[target]
     n, out = 2, target
     while out.exists():
         out, n = target.with_name(f"{target.stem}-{n}{target.suffix}"), n + 1
+    if out != target:
+        asked[target] = out
     return out
+
+
+#: Words in a row that, copied from a document the chat read, make a new document a retyped one.
+RETYPED_RUN = 12
+#: ... or this share of a longer document's five-word phrases.
+RETYPED_SHARE = 0.5
+_CONVERT = re.compile(r"\b(?:convert|export|save (?:it |this |them )?as|turn (?:it|this|them) into)\b", re.I)
+_IMAGE_LINE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+
+
+def _grams(words: list[str], n: int) -> set[tuple[str, ...]]:
+    return {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
+
+
+def retyped(content: str, documents: list[tuple[str, str]]) -> str | None:
+    """The document `content` retypes, or None. Asked to change two cells of a PDF, the model
+    typed the page out again as a new PDF, its pictures and layout gone (2026-11-16)."""
+    mine = re.findall(r"\w+", _IMAGE_LINE.sub(" ", REFERENCE.sub(" ", content)).lower())
+    if len(mine) < RETYPED_RUN:
+        return None
+    runs, fives = _grams(mine, RETYPED_RUN), _grams(mine, 5)
+    for name, text in documents:
+        theirs = re.findall(r"\w+", text.lower())
+        if runs & _grams(theirs, RETYPED_RUN):
+            return name
+        if len(mine) >= 40 and len(fives & _grams(theirs, 5)) >= RETYPED_SHARE * len(fives):
+            return name
+    return None
 
 
 def _own_words(value: str, said: str) -> bool:
@@ -166,6 +211,12 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
         """
         asked = (place_new or resolve)(path)   # a new file: a bare name is the workspace's
         target = _free(asked, drafts)
+        if not (said is not None and _CONVERT.search(said())) and (copied := retyped(content, store.texts(chat))):
+            return _failed(f"this retypes {copied}, and a document made again by hand loses its layout and "
+                           "pictures. To change words in it, use replace_text: it keeps everything else. To make "
+                           "it another format, use its skill's conversion script. To reuse a table from it in a "
+                           "new document, put a reference on its own line. A new document may quote a few words "
+                           "of it, not copy it.")
         try:
             content = expand(content, resolve)
             info = create(target, content, title or None, base=workspace,
@@ -314,21 +365,32 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
                 return _atomic(target, lambda tmp: {"made": replace_in(src, tmp, wanted, scope)},
                                lambda _tmp: None)["made"]
 
+            def unclear_in(made: Outcome) -> Ambiguous | None:
+                return next((e for _o, e in made.skipped if isinstance(e, Ambiguous)), None)
+
             try:
+                made: Outcome | None
                 try:
                     made = change(meant)
-                except Ambiguous as unclear:
+                    unclear = unclear_in(made)
+                except Ambiguous as exc:
+                    made, unclear = None, exc
+                if unclear is not None:
                     # The user's own words say which one: "33" was "roll no 33" in their message.
                     given = next(o for o in together if o.strip() == unclear.old)
                     for said_as in (_as_the_user_said(unclear.old, words) if said is not None else []):
                         try:
-                            made = change({**meant, given: said_as})
+                            trial = change({**meant, given: said_as})
                         except DocumentError:
                             continue
-                        meant = {**meant, given: said_as}
-                        break
+                        if all(o != said_as for o, _e in trial.skipped):
+                            made, meant = trial, {**meant, given: said_as}
+                            break
                     else:
-                        raise
+                        if made is None:
+                            raise unclear
+                        made = change(meant)          # the copy on disk is the one reported, not a trial
+                assert made is not None
             except DocumentError as exc:
                 failed.append(f"{src.name}: {exc}")
                 continue
@@ -358,10 +420,14 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
             lines.append(f"In each: {done[0][2].line()}.")
         else:
             lines += [f"- {src.name}: {made.line()}" for src, _t, made in done]
-        lines.append("Checked by code: each copy opens, and nothing but the replaced words changed "
-                     "(the same pages, pictures and layout).")
+        if any(made.done for _s, _t, made in done):
+            lines.append("Checked by code: each copy opens, and nothing but the replaced words changed "
+                         "(the same pages, pictures and layout).")
         if (notes := list(dict.fromkeys(n for _s, _t, made in done for n in made.notes))):
             lines += ["Tell the user:", *(f"- {n}" for n in notes)]
+        if (left := [f"{src.name}: {e}" for src, _t, made in done for _o, e in made.skipped]):
+            lines += ["Left out of these copies (tell the user; call again with words the document has, and the "
+                      "changes above are kept):", *(f"- {f}" for f in left)]
         if failed:
             lines += ["NOT changed (tell the user which and why; call again for these if the words can be fixed):",
                       *(f"- {f}" for f in failed)]
@@ -372,4 +438,4 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
             "replace_text": replace_text}
 
 
-__all__ = ["SKILL_TOOLS", "document_tools", "skill_of"]
+__all__ = ["SKILL_TOOLS", "Drafts", "document_tools", "skill_of"]

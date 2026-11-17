@@ -418,8 +418,8 @@ class ToolPolicy(HookProvider):
                 if hit is not None:
                     return Decision(refuse=(f"{Path(hit).name} is a binary {Path(hit).suffix.lower()} file; "
                                             f"writing text into it with `{effect.program}` would corrupt it. Use "
-                                            "`edit_docx` or `set_cell` to change it (they come with the docx and xlsx skills), "
-                                            "or `create_document` to write a new one."))
+                                            "`replace_text` to change words in it, keeping its layout (it comes with "
+                                            "the pdf, docx and xlsx skills), or `create_document` to write a new one."))
             return None
         if name not in ("write", "edit"):
             return None
@@ -432,7 +432,11 @@ class ToolPolicy(HookProvider):
             # The model called `edit` with edit_docx's arguments, was refused, and gave up.
             return Decision(refuse=(f"`edit` is for text files. Call edit_docx(path=\"{Path(path).name}\", "
                                     f"block=\"{args.get('block')}\", text=...) instead, with the same arguments."))
-        what = ("`edit_docx` or `set_cell` (with the docx or xlsx skill)" if name == "edit"
+        # An existing document is changed in place; only a new one is created. Told "use create_document"
+        # for a PDF that existed, the model typed it out again (2026-11-17).
+        existing = name == "edit" or self.scope.place(path).exists()
+        what = ("`replace_text` (it changes words inside the file and keeps its layout and pictures; it "
+                "comes with the pdf, docx and xlsx skills)" if existing
                 else "the `create_document` tool")
         return Decision(refuse=(f"{Path(path).name} is a binary {ext} file; writing text into it would "
                                 f"corrupt it. Use {what} instead."))

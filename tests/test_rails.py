@@ -206,3 +206,15 @@ def test_a_turn_the_done_check_sent_back_is_left_to_it(resume) -> None:
 def test_csv_fields_count_as_sources() -> None:
     """Fields right after a comma were not read as sources, so copied rows were flagged (2026-11-14)."""
     assert unsourced("| O1036 | 110.42 | 1,340 |", source_values(["O1036,North,seal,11,110.42", "trout 1,340"])) == []
+
+
+def test_a_figure_in_a_document_the_chat_read_is_sourced_even_after_its_result_was_trimmed() -> None:
+    """Old results become stubs near the window; the figures they held were then "in no file" and a
+    finished turn was sent back to make six documents again (2026-11-15)."""
+    stub = ["[Earlier result of read_pdf, 5,140 characters, removed to save space. Call the tool again if you need it.]"]
+    prov = Provenance()
+    prov._before(None)
+    assert _turn(prov, "The service listens on ports 443 and 8080.", stub).resume
+    prov = Provenance(documents=lambda: ["Open ports 22, 80 and 443 in the security group.", "The app uses 8080."])
+    prov._before(None)
+    assert not _turn(prov, "The service listens on ports 443 and 8080.", stub).resume

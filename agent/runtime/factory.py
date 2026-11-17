@@ -8,6 +8,7 @@ the next message. It needs no server.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
@@ -41,7 +42,7 @@ from agent.safety.rails import InputFence, own_words
 from agent.safety.scope import Scope, upload_key
 from agent.store.snapshots import SessionManager
 from agent.tools.doc_reading import doc_read_tools
-from agent.tools.documents.tool import document_tools
+from agent.tools.documents.tool import Drafts, document_tools
 from agent.tools.files import file_tools
 from agent.tools.finding import finding_tools
 from agent.tools.manager import ToolManager
@@ -50,6 +51,9 @@ from agent.tools.pipelines import pipeline_tools
 from agent.tools.reading import read_tools
 from agent.tools.skills_run import skill_run_tools
 from agent.tools.web import read_key, web_tools
+
+#: Where Atlas's own notes start in a user message (server/services/prompt.py, prompt/notes.py).
+_ATLAS_NOTES = re.compile(r"\n*(?:Files attached to this message|\[Context, not to repeat)")
 
 
 def build_conversation_manager(settings: Settings) -> Any:
@@ -146,14 +150,16 @@ def build_agent(
     limits = RunLimits(settings.limits, notify=observer)
     ask = ModelCall(settings, observer=observer, limits=limits, cancelled=cancelled)
     # Files the writing tools made this turn: the turn may make them again (documents/tool._free).
-    drafts: set[Path] = set()
+    drafts = Drafts()
 
     def said() -> str:
-        """The user's own words in this chat, and their saved details: all replace_text may write."""
+        """The user's own words in this chat, and their saved details: all replace_text may write.
+        Without the notes Atlas adds to a message: the attachment note's "convert it" read as the
+        user asking to convert, and a retyped PDF was let through (2026-11-17)."""
         texts = [request]
         for m in (built["agent"].messages if "agent" in built else []):
             if m.get("role") == "user":
-                texts += [str(b["text"]) for b in m.get("content") or []
+                texts += [_ATLAS_NOTES.split(str(b["text"]))[0] for b in m.get("content") or []
                           if isinstance(b, dict) and "text" in b and not str(b["text"]).startswith("[Atlas]")]
         return own_words("\n".join(texts)) + "\n" + read_profile(settings)
 
@@ -202,7 +208,7 @@ def build_agent(
                ToolFailureRecovery(settings.resilience, notify=observer),
                # End-of-turn callbacks run in reverse: the provenance rail after the done check,
                # so a turn the done check sent back is not sent back twice.
-               Provenance(notify=observer),
+               Provenance(notify=observer, documents=lambda: [t for _n, t in store.texts(chat_id)]),
                DoneCheck(workspace_dir, request, notify=observer, place=scope.place_new),
                skill_tools,
                *([TaintTracker(untrusted or (lambda _name: False), on_taint)] if on_taint else [])],

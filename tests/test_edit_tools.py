@@ -214,3 +214,34 @@ def test_a_draft_made_this_turn_may_be_made_again_but_never_a_file_from_before(t
     assert _free(draft, drafts) == draft
     assert _free(old, drafts) == tmp_path / "old-2.docx"
     assert _free(draft) == tmp_path / "summary-2.docx"          # no drafts known: never replaced
+
+
+def test_a_document_the_chat_read_is_not_retyped_into_a_new_one() -> None:
+    """Asked to change two cells of a PDF, the model typed the page out again (2026-11-16)."""
+    from agent.tools.documents.tool import retyped
+
+    page = [("journal.pdf", "Department of Information Technology LAB JOURNAL Academic Year 2026-27 Semester / "
+                            "Class VII / D20A,D20B Course Name Data Science Course Code 26ITPE741 Faculty Name "
+                            "Prof. Charusheela Nehete Batch / Division")]
+    again = ("# Department of Information Technology\n# LAB JOURNAL\n# Academic Year 2026-27 Semester / Class VII / "
+             "D20C\n# Course Name Data Science Course Code\n# 26ITPE741\n# Faculty Name Prof. Shilpa Wankhade")
+    assert retyped(again, page) == "journal.pdf"
+    summary = ("# Summary\n\nThe lab journal is for the Data Science course (26ITPE741) in the Department of "
+               "Information Technology, for the 2026-27 academic year.")
+    assert retyped(summary, page) is None
+    assert retyped("{{journal.pdf#t1}}\n\n![logo](asset:0123456789ab/p1-1.png)", page) is None
+
+
+def test_a_draft_asked_for_again_by_the_name_first_asked_is_made_again(tmp_path) -> None:
+    """Told to make six documents again under the same name, the model gave the six originals'
+    names and got six more files: 17 for 6 (2026-11-15)."""
+    from agent.tools.documents.tool import Drafts, _free
+
+    original = tmp_path / "report.pdf"
+    original.write_bytes(b"the user's own")
+    drafts = Drafts()
+    first = _free(original, drafts)
+    first.write_bytes(b"draft")
+    drafts.add(first)
+    assert first.name == "report-2.pdf" and _free(original, drafts) == first        # the same draft, not report-3
+    assert _free(original, Drafts()).name == "report-3.pdf"                         # another turn never replaces it

@@ -193,10 +193,18 @@ def test_a_presentation_is_the_same_engine(tmp_path) -> None:
         assert z.read("ppt/media/image1.png") == b"not really a picture"
 
 
-def test_a_file_is_not_written_unless_every_pair_was_found(tmp_path) -> None:
+def test_what_is_found_is_made_and_the_rest_is_named(tmp_path) -> None:
+    """One missing pair blocked a pair that was right (2026-11-16)."""
+    from docx import Document
+
     src, dst = _docx(tmp_path / "in.docx"), tmp_path / "out.docx"
-    with pytest.raises(DocumentError, match='"Jane Doe" was not found'):
-        replace_in(src, dst, pairs({"john smith": "Asha Rao", "Jane Doe": "Dev Mehta"}))
+    made = replace_in(src, dst, pairs({"john smith": "Asha Rao", "Jane Doe": "Dev Mehta"}))
+    assert made.done == {'"john smith" -> "Asha Rao"': 3}
+    assert [(o, str(e)) for o, e in made.skipped] == [("Jane Doe", '"Jane Doe" was not found.')]
+    assert "Asha Rao" in Document(str(dst)).paragraphs[-1].text
+    dst.unlink()
+    with pytest.raises(DocumentError, match='"Jane Doe" was not found'):     # nothing to make: no file
+        replace_in(src, dst, pairs({"Jane Doe": "Dev Mehta"}))
     with pytest.raises(DocumentError, match="old Office format"):
         replace_in(tmp_path / "old.doc", dst, pairs({"a b": "c d"}))
     assert not dst.exists()
