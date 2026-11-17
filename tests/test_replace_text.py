@@ -33,7 +33,10 @@ windows = pytest.mark.skipif(not ARIAL.is_file(), reason="needs an installed Tru
 def test_shared_words_are_context_not_change() -> None:
     p = pair("roll no 33", "Roll no. 43")
     assert p.core == ("33",) and p.becomes == "43" and p.lead == 2
-    assert pair("Dr Smith", "Dr Smith Jr").becomes == "Smith Jr"          # something of old must change
+    added = pair("Dr Smith", "Dr Smith Jr")                              # old kept, words after it: an addition
+    assert (added.added, added.below, added.core) == ("Jr", False, ("Dr", "Smith"))
+    assert pair("Sign", "Sign\\nSubmitted on 10 Nov").below and pair("Sign", "Sign\nSubmitted").below
+    assert not pair("Sign", "Sign Submitted").below
     assert pair("Draft", "").becomes == ""                                # removing words is a change
     assert pair("same text", "Same Text.").becomes == "Text."            # a change of case is a change
     with pytest.raises(DocumentError):
@@ -427,3 +430,66 @@ def test_the_policy_reads_the_files_and_a_chat_with_outside_content_is_asked(tmp
     assert change.what == 'change words in a.pdf, b.docx: "Acme Ltd" -> "Apex Ltd"'
     assert all("replace_text" in names for names in SKILL_TOOLS.values()) and "replace_text" in ATLAS_TOOLS
     assert "tools.atlas.replace_text" in TIERS
+
+
+# -------------------------------------------------------------- additions
+
+
+def test_an_addition_fills_the_empty_cell_beside_or_adds_a_paragraph_below_in_word(tmp_path) -> None:
+    """The model asked for both additions it was given this way, unprompted (2026-11-17)."""
+    from docx import Document
+
+    d = Document()
+    t = d.add_table(rows=2, cols=2)
+    t.cell(0, 0).paragraphs[0].add_run("Batch / Division").bold = True
+    t.cell(1, 0).text, t.cell(1, 1).text = "Roll no", "33"
+    d.add_paragraph().add_run("Sign").italic = True
+    d.add_paragraph("Last line.")
+    src, dst = tmp_path / "in.docx", tmp_path / "out.docx"
+    d.save(str(src))
+    made = replace_in(src, dst, pairs({"Batch / Division": "Batch / Division D20C", "Sign": "Sign\nSubmitted on 10 Nov",
+                                       "roll no 33": "roll no 43"}))
+    assert made.skipped == [] and len(made.done) == 3
+    out = Document(str(dst))
+    cell = out.tables[0].cell(0, 1).paragraphs[0]
+    assert cell.text == "D20C" and not cell.runs[0].bold                         # the value, not bold like its label
+    assert out.tables[0].cell(0, 0).text == "Batch / Division" and out.tables[0].cell(1, 1).text == "43"
+    texts = [p.text for p in out.paragraphs]
+    assert texts[texts.index("Sign") + 1] == "Submitted on 10 Nov" and texts[-1] == "Last line."
+    assert out.paragraphs[texts.index("Sign") + 1].runs[0].italic                  # looks like the line it follows
+    with pytest.raises(DocumentError, match="set_cell"):                           # a workbook: set_cell does it
+        replace_in(_xlsx(tmp_path / "w.xlsx"), tmp_path / "w2.xlsx", pairs({"Prepared by": "Prepared by Asha"}))
+
+
+@windows
+def test_an_addition_in_a_pdf_goes_in_the_empty_cell_or_on_a_blank_line_and_reads_in_order(tmp_path) -> None:
+    import pymupdf
+
+    src, dst = tmp_path / "in.pdf", tmp_path / "out.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    kw = {"fontname": "F0", "fontfile": str(ARIAL), "fontsize": 12}
+    for row, (label, value) in enumerate((("Name", "John Smith"), ("Division", ""))):
+        y = 140 + 30 * row
+        page.draw_rect(pymupdf.Rect(72, y - 18, 200, y + 8))
+        page.draw_rect(pymupdf.Rect(200, y - 18, 420, y + 8))
+        page.insert_text((80, y), label, **kw)
+        if value:
+            page.insert_text((208, y), value, **kw)
+    page.insert_text((72, 300), "Sign", **kw)
+    page.insert_text((72, 400), "Remarks follow on the next page.", **kw)
+    doc.save(str(src))
+    made = replace_pdf(src, dst, pairs({"Division": "Division D20C", "Sign": "Sign\nSubmitted on 10 Nov"}))
+    assert made.skipped == [] and len(made.done) == 2
+    words = {w[4]: w for w in pymupdf.open(str(dst))[0].get_text("words")}
+    assert 200 < words["D20C"][0] < 420 and abs(words["D20C"][3] - words["Division"][3]) < 1    # in the cell, same line
+    assert words["Submitted"][1] > words["Sign"][3] - 1 and words["Submitted"][0] == pytest.approx(72, abs=1)
+    assert _read(dst) == ("Name John Smith Division D20C Sign Submitted on 10 Nov Remarks follow on the next page.")
+    with pytest.raises(DocumentError, match="no blank line below"):                # a PDF cannot move content down
+        replace_pdf(src, tmp_path / "x.pdf", pairs({"Name": "Name\nAsha"}))
+
+
+def test_an_addition_is_never_placed_inside_a_longer_word() -> None:
+    """"Sign" matched inside "assigned" on another page, where a line could not be added (2026-11-17)."""
+    assert Finder(["The", "task", "was", "assigned", "today."]).hits(pair("Sign", "Sign\nSubmitted")) == []
+    assert Finder(["assigned"]).hits(pair("sign", "seal"))                          # a plain replacement still may

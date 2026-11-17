@@ -25,6 +25,18 @@ order. For a short value put the word before it in both ("Invoice no 104", not
 "104"), so only that one changes. The new text must be what the user wrote.
 The copies are saved in a folder named `edited`.
 
+To add text, put the words it goes after in `old` and the same words followed
+by the new text in `new`, in the same call as any other change:
+
+```
+replace_text(files=["form.pdf"], old=["Faculty Name Prof. A", "Batch / Division"], new=["Faculty Name Prof. B", "Batch / Division D20C"])
+replace_text(files=["form.pdf"], old=["Sign"], new=["Sign\nSubmitted on 10 Nov 2026"])
+```
+
+The first fills the empty table cell beside "Batch / Division"; the second, with
+a line break, adds a line below "Sign". A PDF cannot move its content down, so
+an addition needs blank space there; if there is none, the result says so.
+
 ## Convert to PDF
 
 Do not read the document first: the script converts it in one call.

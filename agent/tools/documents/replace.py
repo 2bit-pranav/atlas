@@ -22,6 +22,12 @@ not found, ambiguous or too long to fit is left out and named in the result
 (`Outcome.skipped`). One missing pair used to block the file: a semester that
 was right waited behind a name the matcher could not find (2026-11-16). A file
 with nothing to change is not written.
+
+Adding is a pair whose new text starts with the old: {"Sign": "Sign\nSubmitted on
+10 Nov"} adds a line below "Sign", {"Batch / Division": "Batch / Division D20C"}
+fills the empty table cell beside that label, or else goes on the same line.
+That is how the model asked for both additions it was given, unprompted
+(2026-11-17): a second tool for inserting is a choice it would have to get right.
 """
 
 from __future__ import annotations
@@ -71,14 +77,18 @@ class Pair:
     #: Words old and new share at the start and the end: where it is, not what changes.
     lead: int = 0
     tail: int = 0
+    #: An addition: the words that go after `old`, which stays as it is ...
+    added: str = ""
+    #: ... on a line of its own below it (the new text had a line break after the old).
+    below: bool = False
 
     @property
     def core(self) -> tuple[str, ...]:
-        return self.old[self.lead:len(self.old) - self.tail]
+        return self.old if self.added else self.old[self.lead:len(self.old) - self.tail]
 
     @property
     def becomes(self) -> str:
-        return " ".join(self.new[self.lead:len(self.new) - self.tail])
+        return self.added or " ".join(self.new[self.lead:len(self.new) - self.tail])
 
     @property
     def bare(self) -> bool:
@@ -87,13 +97,21 @@ class Pair:
 
     @property
     def label(self) -> str:
+        if self.added:
+            return f'"{self.added}" added {"below" if self.below else "after"} "{" ".join(self.old)}"'
         return f'"{" ".join(self.core)}" -> "{self.becomes}"'
 
 
 def pair(old: str, new: str) -> Pair:
+    new = new.replace("\\n", "\n")              # a line break the model wrote as the two characters \n
     o, n = tuple(old.split()), tuple(new.split())
     if not o:
         raise DocumentError("a replacement has no text to find")
+    if len(n) > len(o) and [key(w) for w in n[:len(o)]] == [key(w) for w in o]:
+        # The old text kept and words after it: an addition. A line break after the old makes it a line below.
+        tokens = list(re.finditer(r"\S+", new))
+        gap = new[tokens[len(o) - 1].end():tokens[len(o)].start()]
+        return Pair(o, n, len(o), 0, " ".join(n[len(o):]), "\n" in gap)
     lead = 0
     while lead < min(len(o), len(n)) and key(o[lead]) == key(n[lead]):
         lead += 1
@@ -146,6 +164,9 @@ class Finder:
         for i in range(len(self.keys) - len(want) + 1):
             if self.keys[i:i + len(want)] != want:
                 continue
+            if p.added:              # the old words are where it goes: they are found, not taken
+                out.append(Hit(i, i + len(want), p.added, p.added))
+                continue
             start, end = i + p.lead, i + len(want) - p.tail
             if self._taken.intersection(range(start, end)):
                 self.covered.add(p)
@@ -156,14 +177,16 @@ class Finder:
             inner = inner[len(before):] if before and inner.startswith(before) else inner
             inner = inner[:-len(after)] if after and inner.endswith(after) else inner
             out.append(Hit(start, end, before + inner + after, inner, (len(before), len(after))))
-        if not out and len(p.old) == 1 and len(want[0]) >= SHORT:
+        # Never for an addition: "Sign" found inside "assigned" put a line below the wrong word (2026-11-17).
+        if not out and not p.added and len(p.old) == 1 and len(want[0]) >= SHORT:
             # Not a word of its own: part of one ("2025" in "FY2025-26").
             part = re.compile(re.escape(p.old[0].strip(EDGE)), re.I)
             out = [Hit(i, i + 1, new, new) for i, w in enumerate(self.words)
                    if i not in self._taken and w != GAP and part.search(w)
                    for new in [part.sub(lambda _m: p.becomes, w)]]
         for h in out:
-            self._taken.update(range(h.start, h.end))
+            if not p.added:
+                self._taken.update(range(h.start, h.end))
         return out
 
     def around(self, start: int, end: int, n: int = 3) -> str:
@@ -226,6 +249,10 @@ def problems(found: dict[Pair, list[tuple[str, str]]], everywhere: Finder | None
                     near = "; ".join(f'"{everywhere.around(h.start, h.end)}"' for h in alone[:3])
                     hint = f' "{" ".join(p.core)}" alone is at: {near}. Use the words the document has.'
             out[p] = DocumentError(f'"{" ".join(p.old)}" was not found.{hint}')
+        elif p.added and len(places) > 1:
+            listed = "; ".join(f'"{near}"' for _before, near in places[:4])
+            out[p] = Ambiguous(f'"{" ".join(p.old)}" is at {len(places)} places ({listed}); say after which one '
+                               "with more of the words around it, or give pages for a PDF.", " ".join(p.old))
         elif p.bare and len(places) > 1:
             listed = "; ".join(f'"{near}"' for _before, near in places[:4])
             before = next((b for b, _near in places if b), "No.")

@@ -231,6 +231,20 @@ note on an attachment ("to merge, split, combine or convert it") does not (it
 did, once). A `write` refused on a PDF that exists now names `replace_text`,
 not `create_document`.
 
+**Adding text is a replacement that keeps the old words.** Given no way to add, the
+model asked for both additions it was given as a replacement that keeps the old
+text and adds after it: "Batch / Division" -> "Batch / Division D20C", "Sign" ->
+"Sign
+Submitted on 10 Nov 2026" (2026-11-17). `replace_text` now reads that as
+an addition, so there is no second tool to choose: with a line break after the
+old words it goes on a new line below (a PDF needs blank space there and says
+so if there is none; a Word paragraph is copied after the old one), without
+one into the empty table cell beside (the cell's sides are the page's ruled
+lines) or else on the same line. An addition is never matched inside a longer
+word: "Sign" found in "assigned" put the line on the wrong page. Live, on the
+user's own PDFs: a replace plus a cell fill, a replace plus a line below, and
+both across three files, each in one or two calls, every other page identical.
+
 **A short value is taken as the user wrote it.** Asked to change "roll no 33",
 the model passed "33", which the report also had as a room number. A lone value
 under four characters that is found twice is never guessed: the tool looks for

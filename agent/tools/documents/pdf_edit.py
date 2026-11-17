@@ -18,6 +18,12 @@ lines together: a name wrapped onto a second line of its cell had another
 cell's words between its halves in reading order, and was "not found"
 (2026-11-16).
 
+An addition ("Sign" -> "Sign\nSubmitted on 10 Nov") goes on a line of its own below
+the old words when the space there is blank; one without a line break goes into
+the empty table cell beside them (the cell's sides are the page's ruled lines),
+else on the same line after them. Nothing is moved down to make room: a PDF has
+no flow, so an addition with no blank space for it is said, not forced.
+
 What it will not do, and says instead: text that would not fit where the old
 text was, rotated text, a scanned page (its words are a picture), scripts that
 need shaping, a password-protected file. Each is said for the pair it stops;
@@ -117,7 +123,7 @@ class _Edit:
     """One place on a page: what is removed, and what is drawn."""
 
     pair: Pair
-    wipe: Any                                                        # the rectangle whose text goes
+    wipe: Any                                                        # the rectangle whose text goes (None: nothing)
     draw: list[tuple[float, str]] = field(default_factory=list)      # (x, word)
     baseline: float = 0.0
     size: float = 0.0
@@ -133,6 +139,8 @@ class _Edit:
     streams: list[int] = field(default_factory=list)                 # the content streams that draw it
     #: The whole new phrase, on the first of the lines it is on: what is read back and counted.
     says: str | None = None
+    #: An addition: the old word it goes after, which stays (the new words are drawn after it).
+    behind: Any = None
 
 
 class _Faces:
@@ -425,6 +433,104 @@ def _place(pg: _Page, p: Pair, indices: list[int], text: str, notes: list[str]) 
     return made
 
 
+def _rules(page: Any) -> list[Any]:
+    """The page's vertical rules: thin lines and rectangles, and the sides of stroked boxes."""
+    import pymupdf
+
+    out = []
+    for d in page.get_drawings():
+        stroked = "s" in str(d.get("type") or "")
+        for item in d.get("items", []):
+            if item[0] == "l":
+                r = pymupdf.Rect(item[1], item[2]).normalize()
+            elif item[0] == "re":
+                r = pymupdf.Rect(item[1]).normalize()
+            else:
+                continue
+            if r.width <= 3 and r.height >= 8:
+                out.append(r)
+            elif stroked and r.height >= 8 and r.width >= 20:      # a box drawn as one rectangle
+                out += [pymupdf.Rect(r.x0, r.y0, r.x0, r.y1), pymupdf.Rect(r.x1, r.y0, r.x1, r.y1)]
+    return out
+
+
+def _cell_beside(page: Any, words: list[_Word], word: _Word) -> Any:
+    """The empty table cell to the right of `word`'s, from the ruled lines either side of it, or None."""
+    import pymupdf
+
+    mid = (word.rect.y0 + word.rect.y1) / 2
+    right = sorted((r for r in _rules(page) if r.y0 - 1 <= mid <= r.y1 + 1 and r.x0 >= word.rect.x1 - 1),
+                   key=lambda r: r.x0)
+    if not right:
+        return None
+    first = right[0]
+    beyond = next((r for r in right if r.x0 > first.x1 + 20), None)
+    if beyond is None:
+        return None
+    cell = pymupdf.Rect(first.x1, max(first.y0, beyond.y0), beyond.x0, min(first.y1, beyond.y1))
+    if any(cell.contains(pymupdf.Point((w.rect.x0 + w.rect.x1) / 2, (w.rect.y0 + w.rect.y1) / 2)) for w in words):
+        return None
+    return cell
+
+
+def _addition(pg: _Page, p: Pair, indices: list[int], text: str, notes: list[str]) -> list[_Edit]:
+    """`text` added after the words at `indices`: below them, in the empty cell beside them, or after them."""
+    import pymupdf
+
+    first, last = pg.words[indices[0]], pg.words[indices[-1]]
+    span = _span_of(last, pg.spans)
+    if span is None:
+        raise DocumentError(f'"{last.text}" on page {pg.number} cannot be placed after')
+    cell = None if p.below else _cell_beside(pg.page, pg.words, last)
+    if not p.below and cell is None:
+        return _place(pg, p, [indices[-1]], f"{last.text} {text}", notes)        # on the same line
+    style = span
+    if cell is not None:
+        # The cell's text looks like the other values in its column, not like the label beside it.
+        column = [w for w in pg.words if cell.x0 <= w.rect.x0 < cell.x1 and w.row != last.row]
+        near = min(column, key=lambda w: abs(w.rect.y0 - last.rect.y0), default=None)
+        style = (_span_of(near, pg.spans) if near is not None else None) or span
+    face, same = pg.faces.pick(style, text)
+    if not same:
+        notes.append(f'the new text is set in a standard font: "{str(style["font"]).split("+")[-1]}" is not installed here')
+    size = float(style["size"])
+    width = pg.faces.width(face, text, size)
+    if cell is not None:
+        x, baseline = cell.x0 + max(2.0, first.rect.x0 - _left_rule(pg, first)), float(span["origin"][1])
+        room = cell.x1 - 2 - x
+    else:
+        x, baseline = first.rect.x0, float(span["origin"][1]) + 1.3 * float(span["size"])
+        room = max(w.rect.x1 for w in pg.words) - x
+        line = pymupdf.Rect(x, baseline - 0.8 * size, x + min(width, room), baseline + 0.3 * size)
+        if not pg.page.rect.contains(line) or any(line.intersects(w.rect) for w in pg.words) or any(
+                line.intersects(r) for r in _rules(pg.page)):
+            raise DocumentError(f'there is no blank line below "{" ".join(w.text for w in (first, last))}" on page '
+                                f"{pg.number} to add the text to; a PDF cannot move its content down")
+    if width > room:
+        if room <= 0 or room / width < MIN_SCALE:
+            raise DocumentError(f'"{text}" does not fit {"in the cell beside" if cell is not None else "below"} '
+                                f'"{last.text}" on page {pg.number}')
+        size, width = size * room / width, room
+        notes.append("some new text is set slightly smaller, to fit its space")
+    edit = _Edit(p, None, baseline=baseline, size=size, face=face,
+                 color=tuple(((int(style.get("color", 0)) >> s) & 255) / 255 for s in (16, 8, 0)))
+    at = x
+    for word in text.split():
+        edit.draw.append((at, word))
+        at += pg.faces.width(face, word + " ", size)
+    edit.ink = pymupdf.Rect(x, baseline - 0.6 * size, x + width, baseline + 0.1 * size)
+    edit.mask = pymupdf.Rect(x - 3, baseline - size - 3, x + width + 3, baseline + 0.4 * size + 3)
+    edit.says, edit.behind = text, last.rect
+    return [edit]
+
+
+def _left_rule(pg: _Page, word: _Word) -> float:
+    """Where the cell `word` is in starts: the ruled line to its left, else the word itself."""
+    mid = (word.rect.y0 + word.rect.y1) / 2
+    left = [r.x1 for r in _rules(pg.page) if r.y0 - 1 <= mid <= r.y1 + 1 and r.x1 <= word.rect.x0 + 1]
+    return max(left, default=word.rect.x0)
+
+
 def _plan(page: Any, number: int, wanted: list[Pair], faces: _Faces, found: dict[Pair, list[tuple[str, str]]],
           notes: list[str], covered: set[Pair], bad: dict[Pair, DocumentError]) -> list[_Edit]:
     """The edits for one page. A place that cannot be changed goes into `bad`, for its pair."""
@@ -467,7 +573,7 @@ def _plan(page: Any, number: int, wanted: list[Pair], faces: _Faces, found: dict
             bad[p] = DocumentError(f'"{text}" is in a script that cannot be placed in a PDF yet')
         else:
             try:
-                edits += _place(pg, p, ix, text, said)
+                edits += _addition(pg, p, ix, text, said) if p.added else _place(pg, p, ix, text, said)
             except DocumentError as exc:
                 bad[p] = exc
     notes += [n for n in dict.fromkeys(said) if n not in notes]
@@ -487,8 +593,8 @@ def _anchor(page: Any, edits: list[_Edit]) -> None:
         drawn[-1] += [(float(c[2][0]), float(c[2][1])) for c in span.get("chars", [])]
 
     def wiped(at: tuple[float, float]) -> _Edit | None:
-        return next((e for e in edits if e.wipe.x0 - 0.5 <= at[0] <= e.wipe.x1 and e.wipe.y0 <= at[1] <= e.wipe.y1 + 1),
-                    None)
+        return next((e for e in edits if e.wipe is not None
+                     and e.wipe.x0 - 0.5 <= at[0] <= e.wipe.x1 and e.wipe.y0 <= at[1] <= e.wipe.y1 + 1), None)
 
     def kept(letters: list[tuple[float, float]]) -> bool:
         """Still there afterwards, starting where it did: its first letter is not removed. (A whole
@@ -496,6 +602,16 @@ def _anchor(page: Any, edits: list[_Edit]) -> None:
         return bool(letters) and wiped(letters[0]) is None
 
     for e in edits:
+        if e.behind is not None:
+            # An addition goes after the text it follows: in the same piece, or the next one.
+            r = e.behind
+            mine = [k for k, letters in enumerate(drawn)
+                    if any(r.x0 - 0.5 <= x <= r.x1 and r.y0 - 1 <= y <= r.y1 + 1 for x, y in letters)]
+            if mine:
+                e.placed = True
+                e.before = next((letters[0] for letters in reversed(drawn[:mine[-1] + 1]) if kept(letters)), None)
+                e.after = next((letters[0] for letters in drawn[mine[-1] + 1:] if kept(letters)), None)
+            continue
         mine = [k for k, letters in enumerate(drawn) if any(wiped(at) is e for at in letters)]
         if not mine:
             continue                                     # text inside a form: it stays drawn last
@@ -507,10 +623,12 @@ def _anchor(page: Any, edits: list[_Edit]) -> None:
 
 def _apply(page: Any, edits: list[_Edit], faces: _Faces, in_order: bool) -> None:
 
-    for e in edits:
+    wipes = [e.wipe for e in edits if e.wipe is not None]
+    for wipe in wipes:
         # Inset: a rectangle that touches the next line's letters would take them too.
-        page.add_redact_annot(e.wipe + (0.2, 1.0, -0.2, -1.0), fill=False)
-    page.apply_redactions(images=KEEP, graphics=KEEP)
+        page.add_redact_annot(wipe + (0.2, 1.0, -0.2, -1.0), fill=False)
+    if wipes:
+        page.apply_redactions(images=KEEP, graphics=KEEP)
     if not page.is_wrapped:
         page.wrap_contents()          # now, or the first insert does it and shifts the list of streams
     for e in edits:
@@ -694,7 +812,7 @@ def _replace(src: Path, dst: Path, wanted: list[Pair], pages: set[int] | None, i
                              "text too; pictures are not changed")
         if doc.get_sigflags() in (1, 3):
             out.notes.append("the original is digitally signed; the copy's signature is no longer valid")
-        _info(doc, [p for p in wanted if " ".join(p.old) not in dict(out.skipped)], out)
+        _info(doc, [p for p in wanted if not p.added and " ".join(p.old) not in dict(out.skipped)], out)
         doc.save(str(dst), garbage=4, deflate=True)
     finally:
         doc.close()

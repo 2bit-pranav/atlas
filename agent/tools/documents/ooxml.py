@@ -15,6 +15,11 @@ Where a phrase may run across containers. In a document's body two paragraphs
 follow each other (a table's "Roll no" cell, then its "33" cell), so context may
 sit in the one before; an Excel shared string says nothing about the next.
 
+An addition goes into the empty table cell beside the old words, or into a new
+paragraph after theirs (a copy of it, so it looks the same) when the new text
+has a line break after the old, or else after them in their run. A workbook's
+cells are not added to here: `set_cell` does that.
+
 Also changed, so the file agrees with itself: the properties (author, title),
 and an Excel table's column names, which must equal its header cells.
 Never changed: numbers, formulas, sheet names, field codes, deleted (tracked)
@@ -98,10 +103,22 @@ class _Unit:
     joins: bool
     #: A fallback copy of a text box (mc:Fallback): changed too, counted once.
     shadow: bool = False
+    #: The container element (a paragraph), for an addition beside or after it.
+    el: Any = None
 
     @property
     def text(self) -> str:
         return "".join(" " if p is None else p.text for p in self.pieces)
+
+    def insert(self, at: int, new: str) -> None:
+        """`new` after character `at` of the joined text, in the piece that holds that character."""
+        pos = 0
+        for piece in self.pieces:
+            text = " " if piece is None else piece.text
+            if piece is not None and pos < at <= pos + len(text):
+                piece.text = text[:at - pos] + new + text[at - pos:]
+                return
+            pos += len(text)
 
     def put(self, start: int, end: int, new: str) -> None:
         """Characters `start` to `end` of the joined text become `new`, in the first piece that held them."""
@@ -113,6 +130,61 @@ class _Unit:
                 piece.text = text[:a - pos] + ("" if placed else new) + text[b - pos:]
                 placed = True
             pos += len(text)
+
+
+def _run_like(paragraph: Any, text: str, plain: bool) -> Any:
+    """A run with `text`, formatted like the paragraph's first run with text (not bold when `plain`)."""
+    from copy import deepcopy
+
+    ns = paragraph.tag.split("}")[0] + "}"
+    source = next((r for r in paragraph.iter(f"{ns}r") if r.find(f"{ns}t") is not None), None)
+    run = deepcopy(source) if source is not None else paragraph.makeelement(f"{ns}r", {})
+    for child in list(run):
+        if child.tag != f"{ns}rPr":
+            run.remove(child)
+    props = run.find(f"{ns}rPr")
+    if plain and props is not None:
+        for tag in ("b", "bCs"):
+            for el in props.findall(f"{ns}{tag}"):
+                props.remove(el)
+        props.attrib.pop("b", None)                              # DrawingML keeps bold as an attribute
+    t = run.makeelement(f"{ns}t", {})
+    t.text = text
+    if text != text.strip() and ns == f"{{{W}}}":
+        t.set(XML_SPACE, "preserve")
+    run.append(t)
+    return run
+
+
+def _add(unit: _Unit, end: int, text: str, below: bool) -> str:
+    """`text` added after character `end` of the unit: below, in the empty cell beside, or after it.
+    Returns where, for the result, or "" when only the same line could take it."""
+    from copy import deepcopy
+
+    p = unit.el
+    ns = p.tag.split("}")[0] + "}"
+    if below:
+        copy = deepcopy(p)
+        for child in list(copy):
+            if child.tag != f"{ns}pPr":
+                copy.remove(child)
+        copy.append(_run_like(p, text, plain=False))
+        p.addnext(copy)
+        return "below"
+    cell = p.getparent()
+    if cell is not None and cell.tag == f"{{{W}}}tc":
+        beside = cell.getnext()
+        while beside is not None and beside.tag != f"{{{W}}}tc":
+            beside = beside.getnext()
+        if beside is not None and not "".join(beside.itertext()).strip():
+            target = beside.find(f"{{{W}}}p")
+            if target is None:
+                target = beside.makeelement(f"{{{W}}}p", {})
+                beside.append(target)
+            target.append(_run_like(p, text, plain=True))
+            return "beside"
+    unit.insert(end, " " + text)
+    return ""
 
 
 def _owner(node: Any, containers: set[str]) -> Any:
@@ -138,7 +210,7 @@ def _units(root: Any, name: str) -> list[_Unit]:
                 pieces.append(_Piece(node))
         if any(p is not None for p in pieces):
             shadow = any(a.tag == f"{{{MC}}}Fallback" for a in el.iterancestors())
-            out.append(_Unit(pieces, joins, shadow))
+            out.append(_Unit(pieces, joins, shadow, el))
     for tag, attr in NAMES.items():
         out += [_Unit([_Piece(el, attr)], False) for el in root.iter(tag) if el.get(attr)]
     return out
@@ -175,6 +247,7 @@ def _change(root: Any, name: str, wanted: list[Pair], out: Outcome, found: dict[
         everything += [*words, GAP]
     finder = Finder(words)
     puts: list[tuple[int, int, int, str]] = []
+    adds: list[tuple[int, int, Pair]] = []
     for p in wanted:
         for h in finder.hits(p):
             spots = [at[k] for k in range(h.start, h.end)]
@@ -184,6 +257,16 @@ def _change(root: Any, name: str, wanted: list[Pair], out: Outcome, found: dict[
                 continue
             first, final = spots[0], spots[-1]
             assert first is not None and final is not None
+            if p.added:
+                if units[first[0]].el is None or units[first[0]].el.tag.startswith(f"{{{S}}}"):
+                    bad.setdefault(p, DocumentError("text is not added to a workbook's cells here; set the "
+                                                    "cell with set_cell"))
+                    continue
+                adds.append((first[0], final[2], p))
+                if not units[first[0]].shadow:
+                    out.add(p, _where(name))
+                    found[p].append(finder.place(h))
+                continue
             # The punctuation at its ends stays in the runs it is in, with their formatting.
             puts.append((first[0], first[1] + h.keep[0], final[2] - h.keep[1], h.inner))
             if units[first[0]].shadow:
@@ -194,7 +277,9 @@ def _change(root: Any, name: str, wanted: list[Pair], out: Outcome, found: dict[
     covered |= finder.covered
     for u, start, end, text in sorted(puts, key=lambda put: (put[0], -put[1])):    # from the end: offsets stay true
         units[u].put(start, end, text)
-    return bool(puts)
+    for u, end, p in sorted(adds, key=lambda a: (a[0], -a[1])):
+        _add(units[u], end, p.added, p.below)
+    return bool(puts or adds)
 
 
 def _shape(root: Any) -> list[str]:
@@ -226,7 +311,7 @@ def _pass(zin: zipfile.ZipFile, wanted: list[Pair]) -> tuple[tuple[Outcome, dict
         before = _shape(root)
         if not _change(root, name, wanted, out, found, everything, covered, bad):
             continue
-        if _shape(root) != before:
+        if not any(p.added for p in wanted) and _shape(root) != before:
             raise DocumentError(f"changing {name} would alter the file's structure")
         standalone = True if b'standalone="yes"' in data[:200] else None
         changed[name] = etree.tostring(root.getroottree(), xml_declaration=True, encoding="UTF-8",

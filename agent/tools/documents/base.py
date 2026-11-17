@@ -36,16 +36,17 @@ def _atomic(path: Path, build: Callable[[Path], dict[str, Any]], check: Callable
     try:
         info = build(tmp)
         check(tmp)
-        for attempt in range(40):
+        for attempt in range(120):
             try:
                 os.replace(tmp, path)
                 break
             except PermissionError:
                 # Windows refuses while the file is open: the ingest worker is reading the
-                # version this replaces (a draft made again a moment after it was made).
-                if attempt == 39:
+                # version this replaces (a draft made again a moment after it was made). A
+                # picture-heavy PDF kept it open for over 4 s (2026-11-17).
+                if attempt == 119:
                     raise
-                time.sleep(0.1)
+                time.sleep(0.25)
         return info
     finally:
         tmp.unlink(missing_ok=True)

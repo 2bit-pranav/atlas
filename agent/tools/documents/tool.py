@@ -304,10 +304,15 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
     def replace_text(files: list[str], old: list[str], new: list[str], pages: str = "") -> Any:
         """Change words inside existing PDF, Word, Excel or PowerPoint files; everything else stays exactly as it is.
 
-        Use it whenever the user wants the same document with some text changed: a name, a
-        number, a date, in one file or many. The layout, fonts, pictures and tables are kept,
-        each file gets a changed copy and the originals are left alone. Do not read the files
-        first, and never re-create a document to change it. Give every file in one call.
+        Use it whenever the user wants the same document with some text changed or added: a name,
+        a number, a date, a line, in one file or many. The layout, fonts, pictures and tables are
+        kept, each file gets a changed copy and the originals are left alone. Never re-create a
+        document to change it. Give every file and every change in one call.
+
+        To add text, give the words it goes after as old, and the same words followed by the new
+        text as new: old=["Batch / Division"], new=["Batch / Division D20C"] fills the empty table
+        cell beside "Batch / Division"; old=["Sign"], new=["Sign\nSubmitted on 10 Nov 2026"] adds
+        a line below "Sign".
 
         Args:
             files: Every file to change, by name, or a folder to change every document in it.
@@ -399,8 +404,10 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
                               f"({exc.name}); the user can install them on the Skills page")
                 continue
             except Exception as exc:  # noqa: BLE001 - the model needs words, not a traceback
-                # Without the folders of any path in it: the model is never shown where the workspace is.
-                said_plainly = re.sub(r"[A-Za-z]:[\\/](?:[^\\/'\"\n]+[\\/])*", "", str(exc))[:160]
+                # No path in it: the model is never shown where the workspace is. An OSError's text
+                # has the paths, in Python's quoting, so only its reason is given (2026-11-17).
+                said_plainly = (exc.strerror if isinstance(exc, OSError) and exc.strerror
+                                else re.sub(r"[A-Za-z]:[\\/](?:[^\\/'\"\n]+[\\/])*", "", str(exc)))[:160]
                 failed.append(f"{src.name}: could not be changed ({type(exc).__name__}: {said_plainly})")
                 continue
             replaced[src] = (target, together, scope, meant)
