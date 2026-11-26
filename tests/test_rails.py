@@ -189,6 +189,20 @@ def test_typed_figures_send_the_turn_back_once_then_the_user_is_told() -> None:
     assert any(n["type"] == "notice" and "17635.35" in n["text"] for n in notes)
 
 
+def test_made_up_figures_the_user_asked_for_are_not_sent_back() -> None:
+    """"100 rows of dummy invoice data" was sent back for typing its numbers (2026-11-21)."""
+    from agent.safety.provenance import INVENTED
+
+    notes: list[dict] = []
+    prov = Provenance(notes.append, request="create an excel file with dummy invoice data of 100 rows")
+    prov._before(None)
+    assert _turn(prov, "| INV-001 | 200.00 | 252.50 |", []).resume is None and notes == []
+    for asked in ("make 50 rows of sample data", "fake customer list", "random numbers for a test sheet"):
+        assert INVENTED.search(asked), asked
+    for real in ("a sample report from invoices.pdf", "pick a random invoice and copy its total", "for example the total"):
+        assert not INVENTED.search(real), real
+
+
 def test_figures_from_references_or_sources_pass() -> None:
     prov = Provenance()
     prov._before(None)

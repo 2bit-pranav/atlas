@@ -12,7 +12,7 @@ Why each change was made is in [docs/decisions.md](../docs/decisions.md).
 | GPU | NVIDIA GeForce RTX 3050 Laptop, 4 GB (driver 581.80) |
 | CPU, RAM | Intel Core i5-11400H, 16 GB |
 | OS | Windows 11 Home |
-| Model | Gemma E2B, QAT GGUF (`unsloth_e2b_qat.gguf`) with its F16 `mmproj` |
+| Model | Gemma 4 E2B, QAT Q4_0 (`gemma-heretic`: `gemma-4-E2B-it-qat-q4_0-heretic-Q4_0_PURE.gguf`, BF16 `mmproj`) from 2026-11-12; earlier runs `unsloth_e2b_qat.gguf` |
 | Inference | llama.cpp `llama serve`, build 11977 (7ac5727d6), 32k context, 1 slot, flash attention, all layers on GPU |
 | Throughput | about 82 tokens/s out, about 2,300 tokens/s prompt reading |
 | Atlas | Python 3.14, Strands harness; shell off (the default since the refactor) |

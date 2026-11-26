@@ -47,7 +47,11 @@ def recycle(path: Path) -> None:
         raise OSError(f"Windows could not move it to the Recycle Bin (code {code})")
 
 
-def file_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str]) -> list[Any]:
+def file_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str],
+               target: Callable[[str], Path] | None = None) -> list[Any]:
+    """`target` places a copy or move's destination (`Scope.place_target`); `resolve` by default."""
+    target_of = target or resolve
+
     @tool(name="delete_file")
     def delete_file(path: str) -> Any:
         """Delete a file or folder by moving it to the Recycle Bin, so it can be restored.
@@ -67,7 +71,7 @@ def file_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str]) -> 
         return f"Moved {shown(target)} to the Recycle Bin. The user can restore it from there."
 
     def _pair(path: str, destination: str) -> tuple[Path, Path] | dict[str, Any]:
-        source, target = resolve(path), resolve(destination)
+        source, target = resolve(path), target_of(destination)
         if not source.exists():
             return _failed(f"no file or folder {source.name} at {shown(source)}. find_files can find it.")
         if target.is_dir():                       # into a folder, keeping the name

@@ -143,7 +143,9 @@ harness's `write`, `edit` and `shell` (off).
   made may be made again (`documents/tool._free`).
 - **A new file named bare lands in the workspace** (`Scope.place_new`), even when a
   file of that name exists in an allowed folder; reads still find it there
-  (`Scope.place`). The tools and the policy must use the same one for the same call.
+  (`Scope.place`). The tools and the policy must use the same one for the same call;
+  a copy or move destination uses `Scope.place_target` (an existing folder, else `place_new`),
+  and `run_skill`'s arguments `place_new` (its tool, `call_paths` and `grid` alike).
 - **Every binary document is written atomically and reopened before it is moved
   into place** (`documents/base._atomic`); a failure leaves the old file.
 - **A document that exists is changed in place, never read and made again**

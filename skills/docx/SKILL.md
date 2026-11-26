@@ -1,6 +1,6 @@
 ---
 name: docx
-description: Change words inside existing Word documents keeping their formatting and pictures, convert Word documents (.docx) to PDF, write new ones from Markdown, and change paragraphs or table cells in existing ones. Use this to turn a .docx into a PDF, produce a new Word document, or edit one. To read or search a .docx, use the read_docx tool; no skill is needed.
+description: Change words inside existing Word documents keeping their formatting and pictures, convert Word documents (.docx) to PDF, write new ones from Markdown, and change paragraphs or table cells in existing ones. Use this to turn a .docx into a PDF, produce a new Word document, or edit one. Its script, run with run_skill: docx_to_pdf.py. To read or search a .docx, use the read_docx tool; no skill is needed.
 ---
 
 # Word documents

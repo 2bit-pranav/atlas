@@ -16,7 +16,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from _shared import created, fail, main_wrapper, output_path, page_list, require, resolve, unquote  # noqa: E402
+from _shared import (  # noqa: E402
+    created,
+    fail,
+    main_wrapper,
+    output_and_inputs,
+    output_path,
+    page_list,
+    require,
+    resolve,
+    unquote,
+)
 
 pdfium, = require("pypdfium2")
 
@@ -38,9 +48,8 @@ def main() -> int:
     args = parser.parse_args()
     # An existing file is never the output (an output never replaces a file), so it is the first
     # input: the model gave only the inputs, and exp1.pdf was taken for the output (2026-11-15).
-    if split_spec(args.output)[0].is_file():
-        args.inputs.insert(0, args.output)
-        args.output = "merged.pdf"
+    args.output, args.inputs = output_and_inputs(args.output, args.inputs, "merged.pdf",
+                                                 lambda a: split_spec(a)[0].is_file())
 
     out = output_path(args.output)
     if out.suffix.lower() != ".pdf":

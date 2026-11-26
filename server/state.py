@@ -299,6 +299,9 @@ class Atlas:
                 if run.cancel.is_set():
                     raise asyncio.CancelledError
                 run.emit(out)
+            # Strands ends its stream quietly on Stop: a stopped turn was saved as completed (2026-11-21).
+            if run.cancel.is_set():
+                raise asyncio.CancelledError
 
             if hint:
                 _strip_hint(agent.messages, start, hint)

@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
+from collections.abc import Callable
 from typing import Any
 
 from strands.hooks import HookProvider, HookRegistry
@@ -31,9 +32,12 @@ NUDGE = (
 class ToolFailureRecovery(HookProvider):
     """Keeps a run going after a tool fails, within a fixed budget per turn."""
 
-    def __init__(self, settings: ResilienceSettings, notify: Notify | None = None) -> None:
+    def __init__(self, settings: ResilienceSettings, notify: Notify | None = None,
+                 where: Callable[[dict[str, Any]], str] | None = None) -> None:
         self.settings = settings
         self._notify = notify
+        #: A failed call's arguments -> where the files it named really are (finding.where_are).
+        self._where = where
         self._crashes: Counter[str] = Counter()
         self._failures = 0
         self._last_failed = False
@@ -90,6 +94,10 @@ class ToolFailureRecovery(HookProvider):
         if not any(isinstance(b, dict) and str(b.get("text", "")).strip() for b in content):
             # A blank error is the worst case for a small model: say so plainly.
             content.append({"text": "The tool failed without an error message."})
+        tool_input = event.tool_use.get("input")
+        hint = self._where(tool_input) if self._where and isinstance(tool_input, dict) else ""
+        if hint and self._failures < limit:
+            content.append({"text": hint})
         content.append({"text": note})
         event.result = {**event.result, "content": content}
 

@@ -44,8 +44,39 @@ def test_a_script_runs_and_never_replaces_a_file(run_skill) -> None:
 def test_only_an_enabled_skills_own_scripts_run(run_skill) -> None:
     _, tool = run_skill
     assert "no enabled skill" in str(tool(skill="docx", script="docx_to_pdf.py", args=["x.docx"]))
-    for script in ("../../agent/cli/main.py", "merge_pdf", "x.py"):
+    for script in ("../../agent/cli/main.py", "pdf_merge.py", "x.py", "../merge_pdf.py"):
         assert "has no script" in str(tool(skill="pdf", script=script, args=[])), script
+
+
+def test_a_near_script_name_runs_the_one_it_means(run_skill) -> None:
+    from agent.tools.skills_run import near
+
+    scripts = ["merge_pdf.py", "pdf_to_docx.py", "split_pdf.py"]
+    assert near("merge_pdfs.py", scripts) == "merge_pdf.py" and near("split.py", scripts) == "split_pdf.py"
+    assert near("combine_excel.py", ["combine_xlsx.py", "xlsx_to_csv.py"]) == "combine_xlsx.py"
+    assert near("pdf_merge.py", scripts) is None and near("convert.py", scripts) is None
+    ws, tool = run_skill
+    _pdf(ws / "a.pdf", 1)
+    _pdf(ws / "b.pdf", 2)
+    out = str(tool(skill="pdf", script="merge_pdfs.py", args=["both.pdf", "a.pdf", "b.pdf"]))
+    assert "ran merge_pdf.py" in out and (ws / "both.pdf").is_file()
+
+
+def test_the_output_may_come_last(run_skill) -> None:
+    """The model wrote ["oct.xlsx", "nov.xlsx", "combined_sales.xlsx"]: the last one was read as an input."""
+    from openpyxl import Workbook, load_workbook
+
+    ws, tool = run_skill
+    for name in ("oct.xlsx", "nov.xlsx"):
+        wb = Workbook()
+        wb.active.append(["a", 1])
+        wb.save(ws / name)
+    assert "created" in str(tool(skill="xlsx", script="combine_xlsx.py", args=["oct.xlsx", "nov.xlsx", "both.xlsx"]))
+    assert load_workbook(ws / "both.xlsx").sheetnames == ["oct", "nov"]
+    _pdf(ws / "a.pdf", 1)
+    _pdf(ws / "b.pdf", 2)
+    assert "pages: 3" in str(tool(skill="pdf", script="merge_pdf.py", args=["a.pdf", "b.pdf", "ab.pdf"]))
+    assert (ws / "ab.pdf").is_file() and not (ws / "merged.pdf").exists()
 
 
 def test_arguments_are_never_a_shell(run_skill) -> None:

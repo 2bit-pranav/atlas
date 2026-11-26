@@ -408,7 +408,8 @@ def pipeline_tools(store: Store, chat: str, workspace: Path, resolve: Callable[[
         """Make a spreadsheet with one row per file: each column's value copied out of that file.
 
         Use it for invoices, receipts, CVs, forms: anything where the same facts are in many files.
-        Each value is checked against its file, and the total is added up by code.
+        Each value is checked against its file, and the total is added up by code. Not for
+        combining workbooks into one: that is run_skill(skill="xlsx", script="combine_xlsx.py").
 
         Args:
             files: The files (PDF, Word or text) by name, or a folder to take every such file from.
@@ -418,7 +419,9 @@ def pipeline_tools(store: Store, chat: str, workspace: Path, resolve: Callable[[
         """
         columns = [" ".join(str(c).split()) for c in columns if str(c).strip()][:MAX_COLUMNS]
         if not columns:
-            return _failed("give the columns to copy, e.g. columns=[\"vendor\", \"amount due\"]")
+            return _failed("give the columns to copy, e.g. columns=[\"vendor\", \"amount due\"]. To combine "
+                           "workbooks into one instead: run_skill(skill=\"xlsx\", script=\"combine_xlsx.py\", "
+                           "args=[\"combined.xlsx\", <the workbooks>]).")
         if total and total not in columns:
             return _failed(f"total must be one of the columns: {', '.join(columns)}")
         if not path.lower().endswith((".xlsx", ".csv", ".docx", ".md")):

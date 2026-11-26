@@ -40,6 +40,11 @@ _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:am
 _LIST_MARK = re.compile(r"^\s*(?:\d+[.)]|r\d+:|\|?\s*#?\s*\d+\s*\|)\s", re.M)
 #: Typed into these tools, a figure is the model's own.
 WRITERS = {"create_document": ("content",), "edit_docx": ("text",), "set_cell": ("value",)}
+#: A request for figures nobody has: "100 rows of dummy invoice data" was sent back for typing its
+#: own numbers, and the model was told to make them from references to files that do not exist
+#: (2026-11-21). Narrow on purpose: "a sample report from invoices.pdf" is still checked.
+INVENTED = re.compile(r"\b(?:dummy|fake|mock|made[- ]up|synthetic|fictional|fictitious|placeholder)\b"
+                      r"|\b(?:sample|test|demo|example|random)\s+(?:data|rows|entries|records|values|numbers)\b", re.I)
 
 
 def _value(token: str) -> Decimal | None:
@@ -106,8 +111,10 @@ def _texts(messages: list[dict[str, Any]]) -> list[str]:
 
 class Provenance(HookProvider):
     def __init__(self, notify: Callable[[dict[str, Any]], None] | None = None,
-                 documents: Callable[[], list[str]] | None = None) -> None:
+                 documents: Callable[[], list[str]] | None = None, request: str = "") -> None:
         self._notify = notify
+        #: The user asked for made-up figures: there is nothing to check them against.
+        self._invented = bool(INVENTED.search(request))
         #: The text of every document the chat has read, asked for only when a figure has no other source.
         self._documents = documents
         self._typed: list[tuple[str, str]] = []     # (where, the text the model typed)
@@ -140,7 +147,7 @@ class Provenance(HookProvider):
 
     def _after(self, event: Any) -> None:
         result = event.result
-        if result is None or getattr(result, "stop_reason", None) != "end_turn":
+        if self._invented or result is None or getattr(result, "stop_reason", None) != "end_turn":
             return
         sources = source_values(_texts(getattr(event.agent, "messages", None) or []))
         docs = {w: bad for w, t in self._typed if (bad := unsourced(t, sources))}

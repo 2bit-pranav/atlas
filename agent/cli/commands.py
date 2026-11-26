@@ -29,8 +29,6 @@ def _find_root() -> Path:
 
 
 ROOT = _find_root()
-
-
 LABELS = {"llama": "Model", "backend": "Backend", "web": "Web UI"}
 
 
@@ -61,9 +59,6 @@ def _print_status(info: rec.LaunchedInfo, alive: dict[str, dict]) -> None:
             print(f" ✓ {LABELS[service]:<9} {'':<10} {info.urls['web']}")
         else:
             print(f" · {LABELS[service]:<9} not running")
-
-
-# ------------------------------------------------------------------ commands --
 
 
 def cmd_start(args: argparse.Namespace) -> int:

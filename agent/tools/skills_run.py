@@ -32,6 +32,7 @@ from agent.tools.documents.tool import _failed
 SUFFIXES = {".pdf", ".docx", ".doc", ".xlsx", ".xlsm", ".xls", ".csv", ".txt", ".md", ".pptx", ".json", ".html"}
 _SPEC = re.compile(r"^(?P<path>.+?\.[A-Za-z0-9]{1,5})(?P<spec>:[^/\\:]*)?$")
 _SCRIPT = re.compile(r"^[\w-]+\.py$")
+_TYPES = {"pdf", "docx", "doc", "word", "xlsx", "xls", "excel", "csv", "pptx", "md", "markdown", "txt"}
 TIMEOUT = 300
 MAX_OUTPUT = 6000
 
@@ -102,23 +103,41 @@ def skill_run_tools(skills_dir: Path, enabled: Callable[[], set[str]], workspace
         if skill not in enabled():
             return _failed(f"no enabled skill {skill!r}. Load a skill first with the skills tool.")
         folder = skills_dir / skill / "scripts"
+        asked = script
         if not _SCRIPT.match(script) or not (folder / script).is_file():
             have = sorted(p.name for p in folder.glob("*.py")) if folder.is_dir() else []
-            return _failed(f"{skill} has no script {script!r}. Its scripts: {', '.join(have) or 'none'}.")
+            script = near(script, have) or ""
+            if not script:
+                return _failed(f"{skill} has no script {asked!r}. Its scripts: {', '.join(have) or 'none'}.")
         if any(len(a) > 1000 for a in args):
             return _failed("an argument is too long")
-        # Paths as the policy checked them: placed in the workspace or the allowed folders.
+        # Paths as the policy checked them (`Scope.place_new`): a bare name in the workspace, a path
+        # with a folder in the workspace or the allowed folders.
         for i, raw, spec, _ in path_args(args):
             args[i] = str(resolve(raw)) + spec
         code, output = run([sys.executable, str(folder / script), *args], workspace, cancelled)
         output = output.strip()
         if len(output) > MAX_OUTPUT:
             output = output[:MAX_OUTPUT] + f"\n[... {len(output) - MAX_OUTPUT:,} more characters not shown]"
+        if script != asked:
+            output = f"(There is no {asked}; ran {script}.)\n{output}"
         if code != 0:
             return _failed(f"{script} {'did not finish' if code is None else f'failed (exit {code})'}: {output or 'no output'}")
         return output or f"{script} finished."
 
     return [run_skill]
+
+
+def near(guess: str, scripts: list[str]) -> str | None:
+    """The one script that starts with the guess's verb: "combine_excel.py" is combine_xlsx.py.
+    The model guessed names before reading SKILL.md and, shown the right ones, asked the user
+    instead of calling again (2026-11-19). Two candidates, or none: no guess. A file type is not a
+    verb: "pdf_merge.py" must not run pdf_to_docx.py."""
+    verb = re.split(r"[_\-.]", guess.lower(), maxsplit=1)[0]
+    if verb in _TYPES:
+        return None
+    found = [s for s in scripts if verb and re.split(r"[_\-.]", s.lower(), maxsplit=1)[0] == verb]
+    return found[0] if len(found) == 1 else None
 
 
 __all__ = ["path_args", "skill_effects", "skill_run_tools"]

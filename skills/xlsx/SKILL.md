@@ -1,6 +1,6 @@
 ---
 name: xlsx
-description: Change words inside existing workbooks keeping their formatting and charts, combine Excel workbooks or sheets, export sheets as CSV, create spreadsheets from Markdown tables, and change cells in existing ones. To read a workbook or compute totals, use the read_xlsx tool (its sql argument); no skill is needed.
+description: Change words inside existing workbooks keeping their formatting and charts, combine Excel workbooks or sheets, export sheets as CSV, create spreadsheets from Markdown tables, and change cells in existing ones. Its scripts, run with run_skill: combine_xlsx.py (args: the new .xlsx, then the workbooks; this is how to combine or merge workbooks), xlsx_to_csv.py. To read a workbook or compute totals, use the read_xlsx tool (its sql argument); no skill is needed.
 ---
 
 # Spreadsheets

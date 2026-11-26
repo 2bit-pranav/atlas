@@ -24,6 +24,11 @@ def locate(path: str, workspace: Path, folders: list[Path]) -> Path | None:
         return None
     roots = [Path(workspace), *map(Path, folders)]
     inside = [(root, root / path) for root in roots if _within(root / path, root)]
+    # "Downloads/demo/x.xlsx" or "Downloads", as the user says it: the allowed folder named so
+    # (2026-11-19: "no folder Downloads/demo" cost a turn three calls).
+    head, _, rest = path.replace("\\", "/").partition("/")
+    inside += [(f, f / rest) for f in map(Path, folders)
+               if f.name.lower() == head.lower() and _within(f / rest, f)]
     for _, candidate in inside:
         if candidate.exists():
             return candidate

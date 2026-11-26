@@ -342,6 +342,21 @@ def output_path(name: str) -> Path:
     return free(path)
 
 
+def output_and_inputs(output: str, inputs: list[str], default: str,
+                      exists: Any) -> tuple[str, list[str]]:
+    """The output comes first; the model also gives only inputs, or puts the output last.
+    An existing first file is an input (an output never replaces a file); then a missing file
+    with the default's suffix named last is the output ("a.xlsx b.xlsx combined.xlsx",
+    2026-11-21), else `default`. `exists(arg)` says whether an argument names a file."""
+    if not exists(output):
+        return output, inputs
+    inputs = [output, *inputs]
+    last = inputs[-1]
+    if len(inputs) > 2 and Path(unquote(last)).suffix.lower() == Path(default).suffix and not exists(last):
+        return last, inputs[:-1]
+    return default, inputs
+
+
 def free(target: Path) -> Path:
     """`target`, or the first `name-2.ext`, `name-3.ext` ... that does not exist."""
     n, out = 2, target

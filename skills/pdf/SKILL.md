@@ -1,6 +1,6 @@
 ---
 name: pdf
-description: Change words inside existing PDFs (a name, a number) keeping their layout and pictures, merge, split and convert PDF documents, and create PDFs from Markdown. Use this to edit text in a PDF, combine PDFs or chosen pages, split one into parts, turn one into a Word document, or write a new PDF. To read or search a PDF, use the read_pdf tool; no skill is needed.
+description: Change words inside existing PDFs (a name, a number) keeping their layout and pictures, merge, split and convert PDF documents, and create PDFs from Markdown. Use this to edit text in a PDF, combine PDFs or chosen pages, split one into parts, turn one into a Word document, or write a new PDF. Its scripts, run with run_skill: merge_pdf.py (args: the new file, then the PDFs), split_pdf.py, pdf_to_docx.py. To read or search a PDF, use the read_pdf tool; no skill is needed.
 ---
 
 # PDFs

@@ -17,9 +17,6 @@ from agent.cli.procs import kill_pid_tree
 OURS = {"llama": ("llama",), "backend": ("uvicorn", "server.main"), "web": ("vite", "node", "npm")}
 
 
-# --------------------------------------------------------------------- ports --
-
-
 def find_pids_by_port(port: int) -> list[int]:
     """PIDs listening on `port`."""
     pids: set[int] = set()

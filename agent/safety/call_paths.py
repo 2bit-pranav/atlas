@@ -102,12 +102,12 @@ def _paths_of(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[
         place = scope.place_new if TOOL_ACTIONS.get(name) == "create" else scope.place
         out.append((place(args["path"]), TOOL_ACTIONS.get(name) != "read"))
     if name in DESTINATION_TOOLS and isinstance(args.get("destination"), str) and args["destination"]:
-        out.append((scope.place(args["destination"]), True))
+        out.append((scope.place_target(args["destination"]), True))
     out += [(scope.place(f), False) for f in pipeline_inputs(name, args)]
     if name == "run_skill" and isinstance(args.get("args"), list):
         from agent.tools.skills_run import skill_effects
 
-        out += [(p, action != "read") for action, p in skill_effects(args["args"], scope.place)]
+        out += [(p, action != "read") for action, p in skill_effects(args["args"], scope.place_new)]
     if name == "create_document":
         out += [(scope.place(f), False) for f in referenced(str(args.get("content", "")))]
         # Images in the Markdown are files it reads and embeds: checked like any read,

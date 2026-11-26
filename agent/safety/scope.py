@@ -48,6 +48,13 @@ class Scope:
             return self.workspace / expanded
         return self.place(raw)
 
+    def place_target(self, raw: str) -> Path:
+        """Where copy_file and move_file put `destination`: a folder that exists, else a new file
+        (`place_new`). Placed like a read, a rename to a bare name met the user's earlier download
+        of that name in Downloads and was refused as "already exists" (2026-11-19)."""
+        found = self.place(raw)
+        return found if found.is_dir() else self.place_new(raw)
+
 
 def upload_key(path: Path | str) -> str:
     """One spelling per file, so a path the model typed matches the one that was saved."""

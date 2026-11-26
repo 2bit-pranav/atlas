@@ -29,9 +29,7 @@ logger = logging.getLogger(__name__)
 
 IS_WINDOWS = sys.platform == "win32"
 
-
 TERM_GRACE_SECONDS = 2.0
-
 
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
@@ -68,8 +66,6 @@ def _descendants(pid: int) -> list[Any]:
     except Exception:  # noqa: BLE001 - already gone, or not ours to see
         return []
 
-
-# --------------------------------------------------------------- Windows Job --
 
 if IS_WINDOWS:
     from ctypes import wintypes
@@ -143,9 +139,6 @@ class _WindowsJob:
         if self._handle:
             ctypes.windll.kernel32.CloseHandle(self._handle)
             self._handle = None
-
-
-# ------------------------------------------------------------------ capture --
 
 
 class LogRelay:

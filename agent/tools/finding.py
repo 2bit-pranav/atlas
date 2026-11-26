@@ -123,6 +123,39 @@ def rank(scope: Scope, bases: list[Path], query: str, kind: str = "",
     return sorted(found.items(), key=lambda kv: (-len(kv[1]["hits"]), -kv[1]["name"], -kv[1]["mtime"]))
 
 
+#: Call arguments that name files (`files`: the pipelines; `args`: run_skill).
+_FILE_KEYS = {"path", "paths", "files", "file", "filename", "source", "args"}
+_NAMED = re.compile(r"^(.+?\.[A-Za-z0-9]{1,5})(:[^/\\:]*)?$")   # "a.pdf", "a.pdf:1-3"
+
+
+def where_are(scope: Scope, shown: Callable[[Path], str], args: dict[str, Any]) -> str:
+    """For a failed call: where the files it named, but are not at the place they were named,
+    are in the allowed folders. A bare "DE1.jpeg" that lives in Downloads/invoices failed three
+    calls, and the model told the user the images were unreadable (2026-11-19)."""
+    raws = [(k, v) for k, val in args.items() if k in _FILE_KEYS
+            for v in (val if isinstance(val, list) else [val]) if isinstance(v, str)]
+    wanted: dict[str, str] = {}
+    for key, raw in raws:
+        m = _NAMED.match(raw.strip())
+        # run_skill places a bare name in the workspace (factory), the other tools like a read.
+        place = scope.place_new if key == "args" else scope.place
+        try:
+            if not m or place(m[1]).exists():
+                continue
+        except (OSError, ValueError):
+            continue
+        wanted.setdefault(Path(m[1].replace("\\", "/")).name.lower(), m[1])
+    if not wanted:
+        return ""
+    never = [p.resolve() for p in ((scope.protected.data, scope.protected.root) if scope.protected else ()) if p]
+    hits: dict[str, list[str]] = {}
+    for _, p, _st in _walk([f for f in scope.folders if f.is_dir()], never):
+        if p.name.lower() in wanted and len(hits.setdefault(p.name.lower(), [])) < 3:
+            hits[p.name.lower()].append(shown(p))
+    return "\n".join(f"[Atlas] There is no {wanted[k]} where you named it; it is at {' or '.join(v)}. "
+                     "Call again with that full path." for k, v in hits.items() if v)
+
+
 def finding_tools(scope: Scope, resolve: Callable[[str], Path], shown: Callable[[Path], str],
                   store: Any = None) -> list[Any]:
     """`scope` gives the folders to search; `store` (the ingest store) the text of

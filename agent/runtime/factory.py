@@ -44,7 +44,7 @@ from agent.store.snapshots import SessionManager
 from agent.tools.doc_reading import doc_read_tools
 from agent.tools.documents.tool import Drafts, document_tools
 from agent.tools.files import file_tools
-from agent.tools.finding import finding_tools
+from agent.tools.finding import finding_tools, where_are
 from agent.tools.manager import ToolManager
 from agent.tools.maths.tool import maths_tools
 from agent.tools.pipelines import pipeline_tools
@@ -138,12 +138,15 @@ def build_agent(
     atlas_tools = [t for t in (*finding_tools(scope, resolve, shown, store),
                                *read_tools(resolve, shown, bool(effective_caps(settings)["vision"]), workspace_dir),
                                *doc_read_tools(store, chat_id, resolve, workspace_dir, on_taint),
-                               *file_tools(resolve, shown),
+                               *file_tools(resolve, shown, scope.place_target),
                                # Not offered without a key: a tool that only fails wastes a turn.
                                *(web_tools(paths.data_dir(settings)) if read_key(paths.data_dir(settings)) else []),
                                *maths_tools(),
                                *skill_run_tools(paths.skills_dir(settings), lambda: {s["name"] for s in skills},
-                                                workspace_dir, resolve, cancelled))
+                                                # A bare name is the workspace's: placed like a read, the
+                                                # output name met an old download of that name and was
+                                                # merged in as an input (2026-11-21).
+                                                workspace_dir, scope.place_new, cancelled))
                    if t.tool_name in enabled]
     # Writing tools are registered when their skill is loaded (runtime/skill_tools.py).
     # The pipelines ask the model through ModelCall: the run's limits, Stop and trace hold.
@@ -205,10 +208,11 @@ def build_agent(
                ToolPolicy(scope, approver=approver, observer=observer,
                           ask_outside=settings.access.ask_outside, sensitive=sensitive, tainted=tainted,
                           mode=settings.access.mode, chat_grants=chat_grants),
-               ToolFailureRecovery(settings.resilience, notify=observer),
+               ToolFailureRecovery(settings.resilience, notify=observer,
+                                   where=lambda args: where_are(scope, shown, args)),
                # End-of-turn callbacks run in reverse: the provenance rail after the done check,
                # so a turn the done check sent back is not sent back twice.
-               Provenance(notify=observer, documents=lambda: [t for _n, t in store.texts(chat_id)]),
+               Provenance(notify=observer, documents=lambda: [t for _n, t in store.texts(chat_id)], request=request),
                DoneCheck(workspace_dir, request, notify=observer, place=scope.place_new),
                skill_tools,
                *([TaintTracker(untrusted or (lambda _name: False), on_taint)] if on_taint else [])],

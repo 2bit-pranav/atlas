@@ -21,7 +21,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from _shared import created, fail, main_wrapper, output_path, require, resolve, unquote  # noqa: E402
+from _shared import (  # noqa: E402
+    created,
+    fail,
+    main_wrapper,
+    output_and_inputs,
+    output_path,
+    require,
+    resolve,
+    unquote,
+)
 
 openpyxl, = require("openpyxl")
 
@@ -67,11 +76,11 @@ def main() -> int:
     parser.add_argument("--stack", action="store_true", help="append all rows into one sheet")
     args = parser.parse_args()
 
-    # An existing file is never the output (an output never replaces a file): it is the first input.
-    m = _SPEC.match(unquote(args.output))
-    if resolve(m["file"] if m else unquote(args.output)).is_file():
-        args.inputs.insert(0, args.output)
-        args.output = "combined.xlsx"
+    def exists(arg: str) -> bool:
+        m = _SPEC.match(unquote(arg))
+        return resolve(m["file"] if m else unquote(arg)).is_file()
+
+    args.output, args.inputs = output_and_inputs(args.output, args.inputs, "combined.xlsx", exists)
     out = output_path(args.output)
     if out.suffix.lower() != ".xlsx":
         return fail(f"the output must be a .xlsx, not {out.name}")

@@ -90,6 +90,27 @@ was first asked under is made again, not saved as one more file.
 **8192 output tokens per call.** With 2048, a rewritten document ran out mid
 tool call and the truncated arguments ran `create_document` with `{}`.
 
+**A wrong path or script name is corrected by code, not left to an error
+message.** On 2026-11-19 the same merge and combine prompts failed after working
+before. Nothing had regressed: tool choice was right in every failed run, and
+every failure was an argument the 2B model could not repair from the error
+text. A rename to a bare name met the user's own earlier download in Downloads;
+"no file DE1.jpeg" was read as "the images are corrupt"; shown the right script
+names, the model asked the user. Now: `copy_file`/`move_file` place a bare
+destination in the workspace (`Scope.place_target`), and so does `run_skill` for a
+bare argument (`place_new`): placed like a read, the output name matched the old
+download, the script took it for an input, and the "merged" file was 8 pages with
+the previous merge first; `Downloads/demo` means the
+allowed folder named Downloads (`placement.locate`); a failed call is told where
+the files it named really are (`finding.where_are`); `run_skill` runs the one
+script a near name means (`near`; never on a file-type word, so `pdf_merge.py`
+cannot run `pdf_to_docx.py`); merge and combine take the output last as well as
+first; the skill descriptions name their scripts. Replayed on the user's
+folders with the colliding download present, 3 each, graded on what was merged:
+before the `run_skill` placement, merge made 8 pages in every run that named the
+output after the old download (3 of 5), 3/3 right after; combine 0/3 with only the path fixes, 3/3 with all of them (two after
+one recovered call: the model still passes bare names for files in a subfolder).
+
 ---
 
 ## llama.cpp on one small GPU
