@@ -72,6 +72,12 @@ describe("the work line", () => {
     expect(workSummary(["Read the page again"])).toBe("Read the page again")
     expect(workSummary(["a", "b", "c", "d"])).toBe("a · b · 2 more")
   })
+  it("names what read_file did: a read, a comparison, facts pulled from many files", () => {
+    const steps = toSteps([tool("read_file", { path: "/c/x/report.pdf" }), { kind: "text", text: "a" },
+                           tool("read_file", { path: "v2.docx", against: "v1.docx" }), { kind: "text", text: "b" },
+                           tool("read_file", { path: "invoices", fields: ["vendor"] })], false)
+    expect(steps.map((s) => s.label)).toEqual(["Read report.pdf", "Compared v1.docx and v2.docx", "Pulled facts from invoices"])
+  })
   it("names page searches by what was looked for", () => {
     const steps = toSteps([tool("page_find", { text: "semester V" }, "[Page content…]\n2 passage(s) found and highlighted:")], false)
     expect(steps[0].label).toBe('Searched the page for "semester V" · 2 found')

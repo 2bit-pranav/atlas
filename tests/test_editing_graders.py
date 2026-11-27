@@ -1,6 +1,6 @@
 """The editing tasks' graders (tests/live/editing.py), offline.
 
-Each grader must pass what `replace_text` makes of its files and fail the thing
+Each grader must pass what `replace_in_doc` makes of its files and fail the thing
 these tasks exist to catch: a document read and made again, its pages and
 pictures gone.
 """
@@ -40,7 +40,7 @@ def _run(tmp_path: Path, inputs: Path, names: tuple[str, ...]) -> SimpleNamespac
 
 def test_six_reports_changed_in_place_pass_and_six_made_again_fail(tmp_path, inputs) -> None:
     run = _run(tmp_path, inputs, tuple(editing.REPORTS))
-    out = run.replace_text(files=editing.REPORTS, pages="1",
+    out = run.replace_in_doc(files=editing.REPORTS, pages="1",
                            old=[editing.OLD.lower(), "roll no 33"], new=[editing.NEW, "roll no. 43"])
     assert "Changed 6 of 6 files" in str(out), out
     assert all(editing.g_pdfs(run).values()), editing.g_pdfs(run)
@@ -56,8 +56,8 @@ def test_six_reports_changed_in_place_pass_and_six_made_again_fail(tmp_path, inp
 def test_the_memo_and_the_workbook(tmp_path, inputs) -> None:
     run = _run(tmp_path, inputs, ("memo.docx", "marks.xlsx"))
     assert editing.g_docx(run) == {"a changed copy of memo.docx": False}
-    run.replace_text(files=["memo.docx"], old=["Northwind Supply"], new=["Halden Freight"])
-    run.replace_text(files=["marks.xlsx"], old=[editing.OLD], new=[editing.NEW])
+    run.replace_in_doc(files=["memo.docx"], old=["Northwind Supply"], new=["Halden Freight"])
+    run.replace_in_doc(files=["marks.xlsx"], old=[editing.OLD], new=[editing.NEW])
     assert all(editing.g_docx(run).values()), editing.g_docx(run)
     assert all(editing.g_xlsx(run).values()), editing.g_xlsx(run)
     # Made again from Markdown: the words are right, the picture and the chart are gone.

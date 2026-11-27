@@ -40,7 +40,7 @@ def outbound(name: str, args: dict[str, Any], tool: Any, untrusted: Callable[[st
         return [str(args.get("query") or "")]
     if name == "read_url":
         return [str(args.get("url") or ""), str(args.get("question") or "")]
-    if name == "read_pdf" and _URL.match(str(args.get("path") or "")):
+    if name == "read_file" and _URL.match(str(args.get("path") or "")):
         return [str(args["path"])]
     if name == "run_skill":
         return [str(a) for a in args.get("args") or [] if _URL.match(str(a))]

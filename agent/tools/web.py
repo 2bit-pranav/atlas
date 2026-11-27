@@ -238,7 +238,7 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
     def read_url(url: str, question: str = "") -> Any:
         """Read a web page by its address. With a question, only the parts that answer it.
 
-        Use it for a link the user gave or a result of web_search. A PDF link: use read_pdf.
+        Use it for a link the user gave or a result of web_search. A PDF link: use read_file.
 
         Args:
             url: The page's full address, starting with https://.
@@ -248,7 +248,7 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
         if why := url_refusal(url):
             return _failed(why)
         if urlparse(url).path.lower().endswith(".pdf"):
-            return _failed(f'that is a PDF: read it with read_pdf(path="{url}").')
+            return _failed(f'that is a PDF: read it with read_file(path="{url}").')
         if question and (why := query_refusal(question)):
             return _failed(why)
         body: dict[str, Any] = {"urls": [url]}

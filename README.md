@@ -63,18 +63,21 @@ search; the browser extension is in `extension/` (see its AGENTS.md to build and
    there asks you first. Atlas's own data and other chats are never reachable.
 2. **New task:** *"Make invoices.xlsx from the invoices in my Downloads: invoice
    number, vendor, date and amount due, and tell me the total."*
-3. Atlas finds the PDFs (`find_files`) and calls `extract_table` once. Code
-   reads each invoice, asks the model one question per file, checks every value
-   against that file's text, adds the total itself, and writes the workbook.
-   Values that could not be checked are left empty and named.
+3. Atlas finds the PDFs (`find_files`) and reads them once with
+   `read_file(path=..., fields=[...])`. Code reads each invoice, asks the model one
+   question per file, checks every value against that file's text and adds the
+   total itself; `create_file` then makes the workbook from that table by
+   reference, so no value is retyped. Values that could not be checked are left
+   empty and named.
 4. The work panel shows each step ("Found 12 files", "Made invoices.xlsx"); the
    file appears as a download under the answer, with the total in the reply.
    About 20 s for 12 invoices on a 4 GB laptop GPU.
 
-The same shape works for *"Write summary.docx: a one-page summary of review.pdf"*
-(`write_summary`, section by section), *"What changed between contract_v1.docx and
-contract_v2.docx?"* (`compare_documents`) and *"Fill in offer.docx from my
-details"* (`fill_template`). In Edge, the side panel answers about the page you
+The same shape works for *"What changed between contract_v1.docx and
+contract_v2.docx?"* (`read_file` with `against`) and *"Fill in offer.docx from my
+details"* (`replace_in_doc` on its blanks). A summary of a long PDF covers only the
+pages the model reads: two dense pages a read, and it stops early (an open problem,
+docs/decisions.md). In Edge, the side panel answers about the page you
 are on, fills Google Forms from your details (you click Apply; it never submits)
 and lists a video's key moments.
 

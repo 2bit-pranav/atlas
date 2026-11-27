@@ -1,4 +1,4 @@
-"""replace_text: words changed inside an existing document, everything else as it was.
+"""replace_in_doc: words changed inside an existing document, everything else as it was.
 
 What is tested is what code guarantees whatever the model passes: only the
 words change (every other part of an Office file byte for byte, every other
@@ -351,12 +351,12 @@ def test_several_files_go_into_one_folder_and_the_originals_are_untouched(env) -
     from docx import Document
 
     originals = {name: _docx(env.ws / name).read_bytes() for name in ("a.docx", "b.docx", "c.docx")}
-    out = text_of(env.replace_text(files=list(originals), old=["john smith"], new=["Asha Rao"]))
+    out = text_of(env.replace_in_doc(files=list(originals), old=["john smith"], new=["Asha Rao"]))
     assert "Changed 3 of 3 files; the copies are in edited/" in out and "In each:" in out
     assert sorted(p.name for p in (env.ws / "edited").iterdir()) == ["a.docx", "b.docx", "c.docx"]
     assert all((env.ws / name).read_bytes() == data for name, data in originals.items())
     # A second call in the turn adds to the first: one copy with both changes, not two half-changed ones.
-    out = text_of(env.replace_text(files=["a.docx"], old=["roll no 33"], new=["roll no. 43"]))
+    out = text_of(env.replace_in_doc(files=["a.docx"], old=["roll no 33"], new=["roll no. 43"]))
     assert "Changed 1 of 1 file" in out and not (env.ws / "edited-2").exists() and not (env.ws / "a-2.docx").exists()
     assert "the copy is edited/a.docx" in out
     d = Document(str(env.ws / "edited" / "a.docx"))
@@ -368,32 +368,32 @@ def test_a_bare_value_is_taken_as_the_user_wrote_it(env) -> None:
     from docx import Document
 
     _docx(env.ws / "a.docx")
-    out = text_of(env.replace_text(files=["a.docx"], old=["john smith", "33"], new=["Asha Rao", "43"]))
+    out = text_of(env.replace_in_doc(files=["a.docx"], old=["john smith", "33"], new=["Asha Rao", "43"]))
     assert "Changed 1 of 1 file" in out, out
     assert [c.text for row in Document(str(env.ws / "edited" / "a.docx")).tables[0].rows for c in row.cells] == [
         "Roll no", "43", "Room", "33"]
     # Passed again bare, it is still the one the user meant: the room number is never the "other" 33.
-    out = text_of(env.replace_text(files=["a.docx"], old=["33"], new=["43"]))
+    out = text_of(env.replace_in_doc(files=["a.docx"], old=["33"], new=["43"]))
     assert [c.text for row in Document(str(env.ws / "edited" / "a.docx")).tables[0].rows for c in row.cells] == [
         "Roll no", "43", "Room", "33"], out
     env.said[0] = "change 33 to 43"                    # nothing in the user's words says which
     _docx(env.ws / "b.docx")
-    out = env.replace_text(files=["b.docx"], old=["33"], new=["43"])
+    out = env.replace_in_doc(files=["b.docx"], old=["33"], new=["43"])
     assert out["status"] == "error" and '"33" is at 2 places' in text_of(out)
 
 
 def test_one_file_gets_a_copy_beside_it_and_a_folder_is_taken_whole(env, tmp_path) -> None:
     _docx(env.ws / "a.docx")
-    out = text_of(env.replace_text(files=["a.docx"], old=['<|"|>john smith<|"|>'], new=["Asha Rao"]))   # Gemma's marks
+    out = text_of(env.replace_in_doc(files=["a.docx"], old=['<|"|>john smith<|"|>'], new=["Asha Rao"]))   # Gemma's marks
     assert "the copy is edited/a.docx" in out and (env.ws / "edited" / "a.docx").is_file()
     assert not (env.ws / "a-2.docx").exists()                              # its own name, in the turn's one folder
-    out = env.replace_text(files=["a.docx"], old=["john smith", "33"], new=["Asha Rao"])
+    out = env.replace_in_doc(files=["a.docx"], old=["john smith", "33"], new=["Asha Rao"])
     assert out["status"] == "error" and "one new text for each old one" in text_of(out)
     folder = env.ws / "reports"
     folder.mkdir()
     for name in ("x.docx", "y.docx", "notes.txt"):
         _docx(folder / name) if name.endswith(".docx") else (folder / name).write_text("john smith")
-    out = text_of(env.replace_text(files=["reports"], old=["john smith"], new=["Asha Rao"]))
+    out = text_of(env.replace_in_doc(files=["reports"], old=["john smith"], new=["Asha Rao"]))
     assert "Changed 2 of 2 files" in out
     assert sorted(p.name for p in (env.ws / "edited").iterdir()) == ["a.docx", "x.docx", "y.docx"]
 
@@ -401,12 +401,12 @@ def test_one_file_gets_a_copy_beside_it_and_a_folder_is_taken_whole(env, tmp_pat
 def test_the_new_words_must_be_the_users_and_a_failed_file_is_named(env) -> None:
     _docx(env.ws / "a.docx")
     _xlsx(env.ws / "b.xlsx")
-    out = env.replace_text(files=["a.docx"], old=["john smith"], new=["Someone Else"])
+    out = env.replace_in_doc(files=["a.docx"], old=["john smith"], new=["Someone Else"])
     assert out["status"] == "error" and "is not in anything the user wrote" in text_of(out)
-    out = text_of(env.replace_text(files=["a.docx", "b.xlsx"], old=["roll no 33"], new=["roll no. 43"]))
+    out = text_of(env.replace_in_doc(files=["a.docx", "b.xlsx"], old=["roll no 33"], new=["roll no. 43"]))
     assert "Changed 1 of 2 files" in out and "NOT changed" in out and "b.xlsx" in out.split("NOT changed")[1]
     assert sorted(p.name for p in (env.ws / "edited").iterdir()) == ["a.docx"]
-    out = env.replace_text(files=["missing.pdf"], old=["john smith"], new=["Asha Rao"])
+    out = env.replace_in_doc(files=["missing.pdf"], old=["john smith"], new=["Asha Rao"])
     assert out["status"] == "error" and "no file missing.pdf" in text_of(out) and str(env.ws) not in text_of(out)
 
 
@@ -419,7 +419,7 @@ def test_the_policy_reads_the_files_and_a_chat_with_outside_content_is_asked(tmp
     ws = tmp_path / "ws"
     ws.mkdir()
     scope = Scope(ws, folders=[])
-    got = effects("replace_text", {"files": ["a.pdf", str(tmp_path / "Elsewhere" / "b.docx")],
+    got = effects("replace_in_doc", {"files": ["a.pdf", str(tmp_path / "Elsewhere" / "b.docx")],
                                    "old": ["Acme Ltd"], "new": ["Apex Ltd"]}, None, scope)
     assert {(e.action, e.path) for e in got if e.action == "read"} == {("read", ws / "a.pdf"),
                                                                        ("read", tmp_path / "Elsewhere" / "b.docx")}
@@ -428,8 +428,8 @@ def test_the_policy_reads_the_files_and_a_chat_with_outside_content_is_asked(tmp
     # after outside content the policy asks, and the card has the words.
     assert placed_or_elsewhere(change, scope) == "workspace" and verdict("ask", "workspace", "change") == "run"
     assert change.what == 'change words in a.pdf, b.docx: "Acme Ltd" -> "Apex Ltd"'
-    assert all("replace_text" in names for names in SKILL_TOOLS.values()) and "replace_text" in ATLAS_TOOLS
-    assert "tools.atlas.replace_text" in TIERS
+    assert all("replace_in_doc" in names for names in SKILL_TOOLS.values()) and "replace_in_doc" in ATLAS_TOOLS
+    assert "tools.atlas.replace_in_doc" in TIERS
 
 
 # -------------------------------------------------------------- additions
@@ -457,7 +457,7 @@ def test_an_addition_fills_the_empty_cell_beside_or_adds_a_paragraph_below_in_wo
     texts = [p.text for p in out.paragraphs]
     assert texts[texts.index("Sign") + 1] == "Submitted on 10 Nov" and texts[-1] == "Last line."
     assert out.paragraphs[texts.index("Sign") + 1].runs[0].italic                  # looks like the line it follows
-    with pytest.raises(DocumentError, match="set_cell"):                           # a workbook: set_cell does it
+    with pytest.raises(DocumentError, match="edit_xlsx"):                           # a workbook: edit_xlsx does it
         replace_in(_xlsx(tmp_path / "w.xlsx"), tmp_path / "w2.xlsx", pairs({"Prepared by": "Prepared by Asha"}))
 
 

@@ -1,4 +1,4 @@
-"""What create_document makes of what a small model writes (agent/tools/documents/)."""
+"""What create_file makes of what a small model writes (agent/tools/documents/)."""
 
 from __future__ import annotations
 
@@ -132,9 +132,9 @@ def test_a_reference_is_checked_like_a_read(tmp_path) -> None:
                                                       mcp_config=tmp_path / "mcp.json", workspace=ws)), approver=asked)
 
     def call(content: str) -> object:
-        event = SimpleNamespace(tool_use={"name": "create_document", "toolUseId": "t",
+        event = SimpleNamespace(tool_use={"name": "create_file", "toolUseId": "t",
                                           "input": {"path": "out.docx", "content": content}},
-                                selected_tool=SimpleNamespace(tool_name="create_document"), cancel_tool=False)
+                                selected_tool=SimpleNamespace(tool_name="create_file"), cancel_tool=False)
         asyncio.run(policy._before(event))
         return event.cancel_tool
 

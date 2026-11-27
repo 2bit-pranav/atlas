@@ -1,7 +1,7 @@
 """Words changed inside an existing document; everything else stays as it was.
 
 Asked to put another name on six PDFs, the model read each one and made it again
-with `create_document`: one page of plain text for six formatted pages, every
+with `create_file`: one page of plain text for six formatted pages, every
 picture gone, 17 files for 6 (2026-11-15). A document that exists is never
 retyped. Here the model gives only the old and new words, and code changes them
 inside a copy of the file:

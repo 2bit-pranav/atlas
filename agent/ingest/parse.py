@@ -8,7 +8,7 @@ A block is a dict: `id`, `kind` (heading, para, table, image, rows), `text`,
     xlsx   Mar!A1:C51     a run of rows, the header repeated in each block
 
 Images are saved under the entry's folder and printed as
-`![caption](asset:<sha12>/<file>)`, which `create_document` resolves for a
+`![caption](asset:<sha12>/<file>)`, which `create_file` resolves for a
 chat that owns the file (store.py), so nothing is written beside the user's
 file and no `.data` path is shown to the model.
 """

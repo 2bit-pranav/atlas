@@ -1,4 +1,4 @@
-"""Reading files: `read_text` and `read_image`, in place of the harness `read`.
+"""Reading text files and images, behind `read_file` (read_file.py), in place of the harness `read`.
 
 The harness `read` had two faults the document benchmark measured
 (decisions.md, 2026-11-03). It had no output cap: a 3,000-line log came back
@@ -64,8 +64,8 @@ def _window(name: str, lines: list[str], start: int, end: int | None) -> str:
     if shown < total:
         # Without this the model read the first window and answered "the log has no errors".
         head += (f". {total - shown} more lines are NOT shown; do not conclude something is absent. "
-                 f"Next: read_text(path=\"{name}\", start_line={shown + 1}), or find a line with "
-                 f"read_text(path=\"{name}\", search=\"words\")")
+                 f"Next: read_file(path=\"{name}\", at=\"{shown + 1}-{min(total, shown + 200)}\"), or find a "
+                 f"line with read_file(path=\"{name}\", search=\"words\")")
     return head + "\n" + "\n".join(out)
 
 
@@ -74,7 +74,7 @@ def copy_hint(name: str, example: str) -> str:
     model retyped them: an order left out, totals made up (hard-orders, hard-sales, 2026-11-14)."""
     table = Path(name).stem
     return (f"To put these rows or a total in a document, never retype them: put a reference on its own line "
-            f"in create_document, and the rows are copied in exactly: "
+            f"in create_file, and the rows are copied in exactly: "
             f"{{{{{name} sql: {example.format(table=table)}}}}}. A total the same way, on its own line: "
             f"{{{{{name} sql: SELECT ROUND(SUM(<number column>), 2) AS total FROM {table if name.endswith('.csv') else '<sheet>'} ...}}}}.")
 
@@ -104,7 +104,7 @@ def _search(name: str, lines: list[str], query: str) -> str:
     head = f"{name}: {len(hits)} line{'s' * (len(hits) != 1)} with {match} \"{query}\""
     if len(out) < len(hits):
         head += f"; showing the first {len(out)}. Add a word to narrow it"
-    return head + (f". Read around one with read_text(path=\"{name}\", start_line=N)\n"
+    return head + (f". Read around one with read_file(path=\"{name}\", at=\"N-M\")\n"
                    + "\n".join(out))
 
 
@@ -139,9 +139,9 @@ def read_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str], vis
         """
         target = resolve(path)
         if target.suffix.lower() in IMAGES:
-            return _failed(f"{target.name} is an image. Use read_image(path=\"{target.name}\").")
-        if (other := DOCUMENTS.get(target.suffix.lower())) is not None:
-            return _failed(f"{target.name} is not a text file. Use {other}(path=\"{target.name}\").")
+            return _failed(f"{target.name} is an image, not text.")
+        if DOCUMENTS.get(target.suffix.lower()) is not None:
+            return _failed(f"{target.name} is a document, not a text file.")
         if not target.is_file():
             return _missing(target)
         if sql.strip():
@@ -152,7 +152,7 @@ def read_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str], vis
             return query_csv(target, sql)
         text = _decode(target.read_bytes())
         if text is None:
-            return _failed(f"{target.name} is a binary file, not text; read_text cannot show it.")
+            return _failed(f"{target.name} is a binary file, not text, and not a type Atlas reads.")
         lines = text.splitlines()
         if search.strip():
             return _search(target.name, lines, search)

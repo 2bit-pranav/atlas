@@ -7,9 +7,11 @@ needs one. So when the history passes `prune_trigger_ratio` of the window, the
 oldest earlier turns' results are replaced by a stub, oldest first, until it is
 under `prune_target_ratio`. If that is not enough, the long text a finished
 call was given goes the same way (a whole document's Markdown passed to
-`create_document`: the file is on disk, the call's result says so), earlier
+`create_file`: the file is on disk, the call's result says so), earlier
 turns first, then this turn's. The current turn's results are never touched,
 and nothing else is: no message is dropped, nothing is summarised by the model.
+A stub keeps what the model needs to get the result back: a read's map of the file
+(read_file.py) and the exact call that made it.
 
 It is checked before every model call, not only when a turn ends. Strands asks
 its conversation manager once, after the run: a turn that re-made six documents
@@ -30,6 +32,8 @@ from typing import Any
 
 from strands.agent.conversation_manager import ConversationManager
 from strands.hooks import BeforeModelCallEvent, HookRegistry
+
+from agent.tools.read_file import MAP_MARK
 
 logger = logging.getLogger(__name__)
 
@@ -58,14 +62,26 @@ def _current_start(messages: list[dict[str, Any]]) -> int:
     return len(messages)
 
 
-def _stub(result: dict[str, Any], name: str) -> dict[str, Any]:
-    size = sum(len(str(b.get("text", ""))) for b in result.get("content") or [] if isinstance(b, dict))
-    return {**result, "content": [{"text": f"{_RESULT_STUB} of {name}, {size:,} characters, removed to save "
-                                           "space. Call the tool again if you need it.]"}]}
+def _call(use: dict[str, Any]) -> str:
+    """The call as the model wrote it, its short arguments only: `read_file(path="a.pdf", at="3")`."""
+    given = use.get("input")
+    args: dict[str, Any] = given if isinstance(given, dict) else {}
+    shown = ", ".join(f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in args.items()
+                      if isinstance(v, str | int | float | list) and len(json.dumps(v, ensure_ascii=False)) <= 200 and v)
+    return f"{use.get('name', 'a tool')}({shown})"
+
+
+def _stub(result: dict[str, Any], use: dict[str, Any]) -> dict[str, Any]:
+    texts = [str(b.get("text", "")) for b in result.get("content") or [] if isinstance(b, dict)]
+    size = sum(map(len, texts))
+    # A read's map stays: what the file holds, so the model knows what to read again.
+    kept = texts[0].split("\n\n", 1)[0] + "\n" if texts and texts[0].startswith(MAP_MARK) else ""
+    return {**result, "content": [{"text": f"{kept}{_RESULT_STUB} of {_call(use)}, {size:,} characters, removed "
+                                           "to save space. Make the same call again if you need it.]"}]}
 
 
 def _stub_results(messages: list[dict[str, Any]], end: int, limit_chars: int) -> int:
-    names: dict[str, str] = {}
+    uses: dict[str, dict[str, Any]] = {}
     done = 0
     for i in range(end):
         if _size(messages) <= limit_chars:
@@ -73,13 +89,14 @@ def _stub_results(messages: list[dict[str, Any]], end: int, limit_chars: int) ->
         content = messages[i].get("content") or []
         for k, block in enumerate(content):
             if "toolUse" in block:
-                names[block["toolUse"].get("toolUseId", "")] = block["toolUse"].get("name", "a tool")
+                uses[block["toolUse"].get("toolUseId", "")] = block["toolUse"]
             result = block.get("toolResult")
-            if not result or (result.get("content") and str(result["content"][0].get("text", "")).startswith(_RESULT_STUB)):
+            if not result or any(_RESULT_STUB in str(b.get("text", "")) for b in result.get("content") or []
+                                 if isinstance(b, dict)):
                 continue
             if sum(len(str(b.get("text", ""))) for b in result.get("content") or [] if isinstance(b, dict)) < MIN_RESULT:
                 continue
-            content[k] = {**block, "toolResult": _stub(result, names.get(result.get("toolUseId", ""), "a tool"))}
+            content[k] = {**block, "toolResult": _stub(result, uses.get(result.get("toolUseId", ""), {}))}
             done += 1
     return done
 

@@ -1,11 +1,11 @@
 """Data from other files, put into a new document by code instead of retyped.
 
-In `create_document`'s Markdown, a reference on its own line becomes a table:
+In `create_file`'s Markdown, a reference on its own line becomes a table:
 
-    {{report.docx#t1}}                 table 1 of a Word document, as read_docx numbers it
+    {{report.docx#t1}}                 table 1 of a Word document, as read_file numbers it
     {{sales.xlsx!North!A1:C41}}        a range of a sheet (the first row is the header)
     {{sales.xlsx!A1:C41}}              a range of the first sheet
-    {{sales.xlsx sql: SELECT ...}}     a query over the workbook's sheets, as read_xlsx runs it
+    {{sales.xlsx sql: SELECT ...}}     a query over the workbook's sheets, as read_file runs it
     {{orders.csv sql: SELECT ...}}     a query over a CSV file (the table is named after it)
 
 Retyped, the data came out wrong: a total of 6,776.70 for 7,260.44, rows dropped

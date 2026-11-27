@@ -1,4 +1,4 @@
-"""`create_document`: Markdown to docx, pdf, xlsx or a text file."""
+"""`create_file`: Markdown to docx, pdf, xlsx or a text file."""
 
 from __future__ import annotations
 

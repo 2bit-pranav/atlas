@@ -26,7 +26,8 @@ export interface Step {
   ms?: number
 }
 
-const READS = new Set(["read_text", "read_image", "read_pdf", "read_docx", "read_xlsx", "read"])
+// The old readers' names stay for chats made before read_file.
+const READS = new Set(["read_file", "read_text", "read_image", "read_pdf", "read_docx", "read_xlsx", "read"])
 
 const base = (p: unknown) => String(p ?? "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() || String(p ?? "")
 const short = (s: string, n = 60) => (s.length > n ? s.slice(0, n - 1) + "…" : s)
@@ -53,8 +54,9 @@ function host(url: string): string {
 
 /** The label for a run of calls to one tool. */
 /** A change not made yet (running, or waiting on its card) is not labelled as done: "Deleted X · Waiting for you" said otherwise. */
-const PENDING: Record<string, string> = { delete_file: "Delete", move_file: "Move", copy_file: "Copy", create_document: "Save",
-  write: "Save", edit: "Change", edit_docx: "Change", set_cell: "Change" }
+const PENDING: Record<string, string> = { delete_file: "Delete", move_file: "Move", copy_file: "Copy", create_file: "Save",
+  create_document: "Save", write: "Save", edit_text: "Change", edit: "Change", edit_docx: "Change", edit_xlsx: "Change",
+  set_cell: "Change" }
 
 function label(name: string, calls: ToolPart[]): string {
   const n = calls.length
@@ -62,6 +64,10 @@ function label(name: string, calls: ToolPart[]): string {
   const failed = calls.every((c) => c.status === "error")
   if (PENDING[name] && calls.some((c) => c.status === "running"))
     return `${PENDING[name]} ${base(arg(first, "path")) || "a file"}`
+  if (name === "read_file" && arg(first, "against"))
+    return failed ? "Could not compare the files" : `Compared ${base(arg(first, "against"))} and ${base(arg(first, "path"))}`
+  if (name === "read_file" && Array.isArray((first.args as Record<string, unknown> | null)?.fields))
+    return failed ? `Could not read ${base(arg(first, "path"))}` : `Pulled facts from ${base(arg(first, "path"))}`
   if (READS.has(name)) {
     const names = calls.map((c) => base(arg(c, "path")))
     return n === 1 ? `Read ${names[0] || "a file"}` : `Read ${n} ${noun(names)}`
@@ -76,6 +82,7 @@ function label(name: string, calls: ToolPart[]): string {
     case "list_folder": return `Looked in ${base(arg(first, "path")) || "your folders"}`
     case "web_search": return n === 1 ? `Searched the web for "${short(arg(first, "query"), 50)}"` : `Searched the web ${n} times`
     case "read_url": return n === 1 ? `Read ${host(arg(first, "url"))}` : `Read ${n} web pages`
+    case "create_file":
     case "create_document":
     case "write":
       return failed ? `Could not save ${base(arg(first, "path"))}`
@@ -88,7 +95,12 @@ function label(name: string, calls: ToolPart[]): string {
       return failed ? `Could not summarise ${base(arg(first, "file"))}` : `Summarised ${base(arg(first, "file"))}`
     case "compare_documents":
       return failed ? "Could not compare the documents" : `Compared ${base(arg(first, "old"))} and ${base(arg(first, "new"))}`
+    case "replace_in_doc":
+    case "replace_text":
+      return failed ? "Did not change the documents" : "Changed words in the documents"
     case "edit_docx":
+    case "edit_xlsx":
+    case "edit_text":
     case "set_cell":
     case "edit":
       return failed ? `Did not change ${base(arg(first, "path"))}` : n === 1 ? `Changed ${base(arg(first, "path"))}` : `Made ${n} changes`

@@ -84,19 +84,13 @@ class LlamaCppSettings(StrictModel):
 class BuiltinToolSettings(StrictModel):
     """Which of the harness's built-in tools the agent gets, one switch each."""
 
-    write: bool = True
-    edit: bool = True
     shell: bool = False  # off: skills run through run_skill; when on, every command asks
 
 
 class AtlasToolSettings(StrictModel):
     """Atlas's own tools (not the harness's, not skills, not MCP), one switch each."""
 
-    read_text: bool = True  # agent/tools/reading.py; replaces the harness `read`
-    read_image: bool = True
-    read_pdf: bool = True  # agent/tools/doc_reading.py: from the ingest store
-    read_docx: bool = True
-    read_xlsx: bool = True
+    read_file: bool = True  # agent/tools/read_file.py: every type, routed by extension; replaces the harness `read`
     find_files: bool = True  # agent/tools/finding.py
     list_folder: bool = True
     delete_file: bool = True  # agent/tools/files.py: to the Recycle Bin, after the grid
@@ -104,14 +98,11 @@ class AtlasToolSettings(StrictModel):
     move_file: bool = True
     web_search: bool = True  # agent/tools/web.py; offered only once an Exa key is set
     read_url: bool = True
-    create_document: bool = True  # agent/tools/documents/
+    create_file: bool = True  # agent/tools/documents/: any new file, from Markdown
+    edit_text: bool = True  # the harness's exact-string edit, for text and code files only
     edit_docx: bool = True  # with the docx skill
-    set_cell: bool = True  # with the xlsx skill
-    replace_text: bool = True  # words changed inside an existing PDF or Office file (documents/replace.py)
-    extract_table: bool = True  # agent/tools/pipelines.py, with the xlsx skill
-    write_summary: bool = True  # with the docx and pdf skills
-    compare_documents: bool = True  # with the docx and pdf skills
-    fill_template: bool = True  # with the docx skill: a Word template's blanks from the user's details
+    edit_xlsx: bool = True  # with the xlsx skill
+    replace_in_doc: bool = True  # words changed inside an existing PDF or Office file (documents/replace.py)
     run_skill: bool = True  # agent/tools/skills_run.py: a skill's script, no shell
     calculate: bool = True  # agent/tools/maths/
     dates: bool = True
@@ -323,14 +314,8 @@ TIERS: dict[str, Tier] = {
     "sampling.frequency_penalty": Tier.LIVE,
     "sampling.repeat_penalty": Tier.LIVE,
     "sampling.thinking": Tier.LIVE,
-    "tools.builtin.write": Tier.LIVE,
-    "tools.builtin.edit": Tier.LIVE,
     "tools.builtin.shell": Tier.LIVE,
-    "tools.atlas.read_text": Tier.LIVE,
-    "tools.atlas.read_image": Tier.LIVE,
-    "tools.atlas.read_pdf": Tier.LIVE,
-    "tools.atlas.read_docx": Tier.LIVE,
-    "tools.atlas.read_xlsx": Tier.LIVE,
+    "tools.atlas.read_file": Tier.LIVE,
     "tools.atlas.find_files": Tier.LIVE,
     "tools.atlas.list_folder": Tier.LIVE,
     "tools.atlas.delete_file": Tier.LIVE,
@@ -338,14 +323,11 @@ TIERS: dict[str, Tier] = {
     "tools.atlas.move_file": Tier.LIVE,
     "tools.atlas.web_search": Tier.LIVE,
     "tools.atlas.read_url": Tier.LIVE,
-    "tools.atlas.create_document": Tier.LIVE,
+    "tools.atlas.create_file": Tier.LIVE,
+    "tools.atlas.edit_text": Tier.LIVE,
     "tools.atlas.edit_docx": Tier.LIVE,
-    "tools.atlas.set_cell": Tier.LIVE,
-    "tools.atlas.replace_text": Tier.LIVE,
-    "tools.atlas.extract_table": Tier.LIVE,
-    "tools.atlas.write_summary": Tier.LIVE,
-    "tools.atlas.compare_documents": Tier.LIVE,
-    "tools.atlas.fill_template": Tier.LIVE,
+    "tools.atlas.edit_xlsx": Tier.LIVE,
+    "tools.atlas.replace_in_doc": Tier.LIVE,
     "tools.atlas.run_skill": Tier.LIVE,
     "tools.atlas.calculate": Tier.LIVE,
     "tools.atlas.dates": Tier.LIVE,

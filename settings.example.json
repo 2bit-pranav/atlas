@@ -38,8 +38,6 @@
   "tools": {
     "interventions": false,
     "builtin": {
-      "write": true,
-      "edit": true,
       "shell": false
     }
   },

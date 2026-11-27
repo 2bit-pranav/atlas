@@ -143,7 +143,7 @@ def find_by_name(name: str, folders: list[Path], depth: int = 4, budget: int = 2
 #: A document larger than this is refused, local or downloaded.
 MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 
-#: The one place a document link is opened. `read_pdf` and the backend (the
+#: The one place a document link is opened. `read_file` and the backend (the
 #: extension's PDF import and PDF viewer) all come through here, so `file://` and `http(s)://` are checked the same way everywhere.
 
 
@@ -333,7 +333,7 @@ def page_list(spec: str, total: int) -> list[int]:
 def output_path(name: str) -> Path:
     """Where a script writes: a bare name lands in the chat workspace (cwd).
 
-    Never an existing file: `name-2.ext` and so on instead, as create_document
+    Never an existing file: `name-2.ext` and so on instead, as create_file
     does. The tool policy checks an existing path as read (run_skill), so a
     script must not be able to replace it."""
     path = Path(unquote(name))

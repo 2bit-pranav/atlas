@@ -150,6 +150,18 @@ could use the model. `/health` stays open for the readiness check.
 **No `--tools all`.** That is llama.cpp's own tool set: a second shell beside
 Atlas's.
 
+**The window is 32k of the model's 128k, and no read holds a long document
+(2026-11-26).** Gemma 4 E2B is trained for 131,072 tokens; Atlas runs 32,768. Of
+those, the system prompt takes ~1,000, the tool list ~2,600 (~3,300 with every
+document tool), and a reply may take up to 8,192: ~20-25k is left for the chat
+and what it reads. A read is capped near 1,500 tokens, two dense pages of a PDF;
+trimming starts at 75%. 64k may fit the 4 GB card (2.77 GB in use at 32k; the KV
+cache estimated at ~0.45 GB per 32k, not measured: Atlas's log filter drops
+llama.cpp's memory lines), 128k does not with the vision model loaded. A larger
+window would not fix what failed: the model stopped reading after 4 of 16 pages,
+with room to spare. Work across a whole document is code's (pipelines.py), not
+the window's.
+
 ---
 
 ## Strands and the harness
@@ -194,6 +206,46 @@ owned per chat. Questions on a 12-page scan went from 25.7 s to 3.3 s.
 `read_text` stay near 1,500 tokens, say what they left out and the exact next
 call, and search by words. The harness `read` returned a 3,000-line log whole
 and overflowed the window.
+
+**One reader, one creator, no near-twins; every read starts with the file's map
+(2026-11-26).** The tool list had near-twins a 2B model had to choose between:
+five readers (`read_text`, `read_image`, `read_pdf`, `read_docx`, `read_xlsx`),
+the harness `write` beside `create_document`, `edit` beside `edit_docx`/`set_cell`.
+In 44 real chats the four pipelines were called 3 times (`extract_table`) and 0
+times (`write_summary`, `compare_documents`, `fill_template`). Now:
+
+- Names are `<verb>_<scope>`. `read_file` routes by type to the old readers (kept,
+  unregistered), taking `at` in each one's terms (pages, a section, a sheet or
+  range, lines). `create_file` (was `create_document`) is always offered and makes
+  text files too, so `write` is gone. The harness `edit` is registered as
+  `edit_text`. `set_cell` is `edit_xlsx`, `replace_text` is `replace_in_doc`.
+- The tools that change an existing document unlock with its type: when the
+  message names or attaches one, when `read_file` opens one, or when `edit_text`
+  or a locked tool is refused on one. No `skills` call is needed. The unlocked
+  types are kept in the agent's state, so the next turn keeps them.
+- Extraction and comparison are reads. `read_file(path, fields=[...])` is
+  `extract_table`: one checked question per file, money totals added by code, and
+  the table saved as a CSV that `create_file` references, so the values are never
+  retyped. `read_file(path, against=...)` is `compare_documents` without its
+  model descriptions: code quotes both sides, now for every type, with the
+  properties that differ (pages, author, sheets, dimensions, EXIF).
+  `fill_template` is `replace_in_doc` on the blanks. `write_summary` is gone:
+  the failure it fixed ("summarised page 1 of 16") came from not knowing the
+  document's size, which the map now gives.
+- The map: a file's first read in a turn starts with what it holds (pages and the
+  first line of each, or the outline; sections and tables; sheets with their
+  columns; CSV columns; Markdown headings; image size). Code builds it from the
+  store with no model call, capped near 300 tokens. The trimmer keeps it, and the
+  exact call, when it stubs an old result.
+
+Prompt for the tool list: plain chat 16 tools, 10,751 chars → 12 tools, 10,141;
+with all three document types in play 24 tools, 18,116 chars → 15, 13,083. The
+full suite, one pass each (BENCHMARKS.md): 47/54 before, 46/54 after, with 28
+failed tool calls against 21 and 180 model calls against 200. What the model
+did not pick up, in both runs: `against` (it read both versions and compared by
+eye, missing a removed clause), and `edit_xlsx` over `replace_in_doc` for a name
+in two cells. And a summary of 16 dense pages lost its guarantee: a read shows
+about two of them, and the model stopped after four.
 
 **The model writes Markdown; code makes the file.** Hand-written JSON broke on
 the first apostrophe and the model then wrote text into a `.docx`. Every
@@ -316,6 +368,11 @@ for the rest of the chat. A delete goes to the Recycle Bin through
 each rule's examples are checked at load, so a rule that stops matching fails
 the start.
 
+**`$ATLAS_WORKSPACE` glued to a full path is that path (2026-11-26).** The model
+wrote `$ATLAS_WORKSPACE/c/Users/.../Downloads/x.pdf`; placed in the workspace, the
+delete was not asked about and failed only because no such file was there. A drive
+path after the variable whose folder exists is now that path, so the grid asks.
+
 **`replace_text` writes only the user's words, and asks after outside content.**
 It makes documents that look like the originals with other words in them, so
 each new text must be in the user's own messages or saved details (text fenced
@@ -381,3 +438,10 @@ video has them, else one call whose times are limited to the transcript's.
 ruff, pyright (a ratchet), pytest and the TypeScript checks. Real-model checks
 (`tests/live/suite.py`) run by hand on the GPU, graded by script, never by a
 model. No fake llama-server: behaviour is judged on the real model.
+
+**The suite names each task's action, so it overstates real use (2026-11-26).**
+"Compare these", "summarise this": the model is pointed at the job and only has
+to pick the tool. A real request ("legal sent a new version, anything to worry
+about?") leaves the model to think of the job, which a 2B model rarely does. Still
+to build: tasks that do not name the action, and the user's own failed chats
+replayed.

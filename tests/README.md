@@ -23,12 +23,13 @@ Two kinds, kept apart on purpose.
 | `test_security.py`, `test_extension_scope.py` | who may call the API, and what the extension's token opens |
 | `test_mcp.py`, `test_redact_logs.py` | secrets never reach the UI; MCP tools ask unless set On |
 | `test_skills.py` | installing a skill stays inside its download; what a skill needs installed |
-| `test_reading.py` | `read_text` and `read_image`: caps, footers, wrong-type errors |
+| `test_read_file.py` | `read_file`: routing by type, the map (once a turn, kept when trimmed), `fields`, `against` |
+| `test_reading.py` | the text and image readers behind `read_file`: caps, footers, errors |
 | `test_web.py` | `web_search` / `read_url` against a fake Exa: shaping, labels, refused queries and addresses, errors, asking and taint |
 | `test_finding.py` | `find_files` and `list_folder`: ranking, junk folders, content; copy and move never overwrite |
-| `test_ingest.py` | the ingest store and `read_pdf` / `read_docx` / `read_xlsx`: OCR, search, ownership, cleanup |
-| `test_edit_tools.py` | `create_document`, `edit_docx`, `set_cell`, and tools that arrive with their skill |
-| `test_model_call.py`, `test_pipelines.py` | the workflow lane: Stop, limits and trace for a question asked by code; values not in their file left out, every section and change found |
+| `test_ingest.py` | the ingest store and the PDF, Word and Excel readers: OCR, search, ownership, cleanup |
+| `test_edit_tools.py` | `create_file`, `edit_docx`, `edit_xlsx`, and tools that arrive with their skill |
+| `test_model_call.py`, `test_pipelines.py` | the workflow lane: Stop, limits and trace for a question asked by code; values not in their file left out, every change found |
 | `test_indexer.py` | the folder index: documents found by what they say, junk and big files skipped, text only |
 | `test_run_skill.py` | `run_skill`: an enabled skill's own scripts only, no shell, Stop, every path argument seen by the policy |
 | `test_context.py` | earlier tool results stubbed near the window, answers kept |

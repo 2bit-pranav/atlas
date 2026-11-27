@@ -1,1 +1,1 @@
-"""Writing documents: `create_document` (Markdown to docx, pdf, xlsx), `edit_docx`, `set_cell`."""
+"""Writing documents: `create_file` (Markdown to docx, pdf, xlsx), `edit_docx`, `edit_xlsx`."""

@@ -25,7 +25,7 @@ def _result(messages: list[dict], n: int) -> str:
 def test_old_results_go_oldest_first_and_the_answers_and_the_current_turn_stay() -> None:
     messages = _turn(0, 30_000) + _turn(1, 30_000) + _turn(2, 30_000)
     assert trim(messages, 70_000) == 1
-    assert _result(messages, 0).startswith("[Earlier result of read_pdf, 30,000 characters")
+    assert _result(messages, 0).startswith("[Earlier result of read_pdf(), 30,000 characters")
     assert _result(messages, 1) == "x" * 30_000
     assert [m["content"][0]["text"] for m in messages[3::4]] == ["answer 0: the figure is 000",
                                                                  "answer 1: the figure is 100", "answer 2: the figure is 200"]
@@ -54,7 +54,7 @@ def _writing_turn(n: int) -> list[dict]:
     """This turn so far: documents written with their whole text as an argument."""
     out = [{"role": "user", "content": [{"text": "make them again"}]}]
     for i in range(n):
-        out += [{"role": "assistant", "content": [{"toolUse": {"toolUseId": f"w{i}", "name": "create_document",
+        out += [{"role": "assistant", "content": [{"toolUse": {"toolUseId": f"w{i}", "name": "create_file",
                                                                 "input": {"path": f"r{i}.pdf", "content": "y" * 5000}}}]},
                 {"role": "user", "content": [{"toolResult": {"toolUseId": f"w{i}", "status": "success",
                                                              "content": [{"text": f"Created r{i}.pdf"}]}}]}]
@@ -64,12 +64,12 @@ def _writing_turn(n: int) -> list[dict]:
 def test_what_a_finished_call_was_given_goes_when_results_are_not_enough() -> None:
     """Six documents re-made in one turn filled the window with their own text (2026-11-15)."""
     messages = _turn(0, 2000) + _writing_turn(6)
-    messages.append({"role": "assistant", "content": [{"toolUse": {"toolUseId": "w9", "name": "create_document",
+    messages.append({"role": "assistant", "content": [{"toolUse": {"toolUseId": "w9", "name": "create_file",
                                                                     "input": {"path": "r9.pdf", "content": "z" * 5000}}}]})
     assert trim(messages, 12_000) >= 4
     given = [b["toolUse"]["input"] for m in messages for b in m["content"]
-             if "toolUse" in b and b["toolUse"]["name"] == "create_document"]
-    assert given[0]["content"].startswith("[Earlier text given to create_document, 5,000 characters")
+             if "toolUse" in b and b["toolUse"]["name"] == "create_file"]
+    assert given[0]["content"].startswith("[Earlier text given to create_file, 5,000 characters")
     assert given[0]["path"] == "r0.pdf"                              # what it made is still said
     assert given[-1]["content"] == "z" * 5000                        # a call without its result yet is left
 

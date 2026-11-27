@@ -5,7 +5,7 @@ up front, and a body it loads only when it decides the skill applies. That
 indirection is the point -- the catalogue is cheap, the body is not.
 
 Skills are how documents get read. llama.cpp cannot take a pdf, docx or xlsx
-as a `document` block, `read_text` reads text only, and `write`/`edit` are
+as a `document` block, and `edit_text` is
 text-only. So each skill's `scripts/` holds a
 ready-made command-line tool and the model runs it through `shell`. The model
 is 2B; asking it to write correct `python-docx` code is a bad bet, and asking

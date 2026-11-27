@@ -145,7 +145,7 @@ def test_importing_atlas_own_data_as_a_pdf_is_refused(client, tmp_path) -> None:
 
 
 def test_a_folder_downloads_as_one_zip_and_never_one_outside_the_chat(client) -> None:
-    """The changed copies of several files sit in one folder (replace_text): one chip, one zip."""
+    """The changed copies of several files sit in one folder (replace_in_doc): one chip, one zip."""
     import io
     import zipfile
 

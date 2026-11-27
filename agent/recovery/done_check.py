@@ -40,7 +40,7 @@ _INTENT = re.compile(r"(?:^|[.!:\n]\s*)(?:ok(?:ay)?[,.!]?\s*|sure[,.!]?\s*|now,?
                      r"summari[sz]e|start|search|fetch|convert|add|update|edit|fill|compile|combine|merge|draft|"
                      r"prepare|go through|look)\b[^.!?\n]*[.!:]?\s*$", re.I)
 _PAGE = re.compile(r"^--- page (\d+) of (\d+)", re.M)
-#: A summary of a PDF longer than this is not expected to read every page; write_summary reads them all.
+#: A summary of a PDF longer than this is not expected to read every page.
 SUMMARY_PAGES = 40
 
 
@@ -87,10 +87,12 @@ class DoneCheck(HookProvider):
         self._resumed = False
 
     def _after_tool(self, event: AfterToolCallEvent) -> None:
-        if event.tool_use.get("name") != "read_pdf" or (event.result or {}).get("status") == "error":
+        path = str((event.tool_use.get("input") or {}).get("path", ""))
+        if (event.tool_use.get("name") != "read_file" or not path.lower().endswith(".pdf")
+                or (event.result or {}).get("status") == "error"):
             return
         text = "\n".join(str(b.get("text", "")) for b in (event.result or {}).get("content") or [] if isinstance(b, dict))
-        name = text.split(":", 1)[0].strip()
+        name = Path(path.replace("\\", "/")).name   # the result now starts with the file's map
         for page, total in _PAGE.findall(text):
             seen, _ = self._pages.get(name, (set(), int(total)))
             seen.add(int(page))
@@ -116,7 +118,7 @@ class DoneCheck(HookProvider):
         for name in changed:
             if (problem := document_problem(self.workspace / name)) is not None:
                 return (f"{name} does not open as a {Path(name).suffix.lower()} file ({problem}); it is "
-                        "broken. Make it again with create_document, from Markdown, and check it was created.")
+                        "broken. Make it again with create_file, from Markdown, and check it was created.")
         made = {Path(n).name.lower() for n in after}
         had = {Path(n).name.lower() for n in self._before}
         inputs = re.compile(r"\b(?:of|from|in|on|about|with|using)\s+$", re.I)   # "a summary of review.pdf"
@@ -125,7 +127,7 @@ class DoneCheck(HookProvider):
             if asked.lower() in made or asked.lower() in had or Path(self.place(asked)).is_file():
                 continue
             return (f"you were asked for {asked} and it does not exist. Make it now "
-                    "(create_document), then tell the user it is ready.")
+                    "(create_file), then tell the user it is ready.")
         if _INTENT.search(last.strip()) and not changed:
             return ("you said what you would do next but stopped before doing it. Do it now: call the "
                     "tool, then answer.")
@@ -134,8 +136,7 @@ class DoneCheck(HookProvider):
                 if total <= SUMMARY_PAGES and len(seen) < total:
                     rest = sorted(set(range(1, total + 1)) - seen)
                     return (f"you were asked for a summary and read {len(seen)} of {total} pages of {name}. "
-                            f"Use write_summary(file=\"{name}\", path=...) if you have it: it reads every page. "
-                            f"Otherwise read the rest (read_pdf(path=\"{name}\", pages=\"{rest[0]}-{rest[-1]}\")), "
+                            f"Read the rest (read_file(path=\"{name}\", at=\"{rest[0]}-{rest[-1]}\")), "
                             "then write the summary from all of it.")
         return None
 

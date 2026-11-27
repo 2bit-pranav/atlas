@@ -167,7 +167,7 @@ def test_numbers_needing_a_source() -> None:
 
 
 def _turn(prov: Provenance, typed: str, sources: list[str], resume: Any = None) -> SimpleNamespace:
-    prov._after_tool(SimpleNamespace(tool_use={"name": "create_document", "input": {"path": "r.docx", "content": typed}},
+    prov._after_tool(SimpleNamespace(tool_use={"name": "create_file", "input": {"path": "r.docx", "content": typed}},
                                      result={"status": "success"}))
     messages = [{"role": "user", "content": [{"text": "make r.docx"}]},
                 {"role": "user", "content": [{"toolResult": {"content": [{"text": s} for s in sources]}}]}]

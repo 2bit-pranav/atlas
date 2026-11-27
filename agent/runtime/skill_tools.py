@@ -1,22 +1,23 @@
-"""Writing tools arrive with their skill.
+"""The tools that change an existing document arrive with its type.
 
-Reading is global; creating and editing a document are registered only once
-the model loads a skill that writes (`SKILL_TOOLS`), so a chat that only reads
-never carries their schemas. Strands takes the tool list from the registry
-before every model call, so a tool registered after `skills` runs is offered
-on the very next call.
+Reading and creating are always offered (`read_file`, `create_file`); `edit_docx`,
+`edit_xlsx` and `replace_in_doc` (`SKILL_TOOLS`) are registered only once a document
+of their type is in play, so a chat that only reads never carries their schemas.
+Strands takes the tool list from the registry before every model call, so a tool
+registered after a call is offered on the very next one. A type is unlocked, with no
+`skills` call, when:
 
-The skills plugin records activated skills in the agent's state, which the
-session snapshot saves, so a later turn is built with the same tools
-(`sync` after the restore). They are always registered in `SKILL_TOOLS`
-order: the list is part of llama.cpp's cached prompt prefix, and the same
-skills must give the same list, whether loaded now or restored.
+- the message or its attachments name it (`for_message`, passed in as `preload`);
+- `read_file` opens a document of that type;
+- `edit_text` is refused on one, or a locked tool is called (policy._documents says
+  "call it again": it is there by then). The model tried a text write on a binary
+  document before the document tool in 8 of 19 writing runs (2026-11-12);
+- the `skills` tool loads the skill.
 
-A turn whose message or attachments name a document type starts with that
-type's tools already there (`for_message`), and a `write` refused on a .docx
-registers the docx tools at once: the model tried `write` on a binary document
-before `create_document` in 8 of 19 writing runs, two wasted calls each
-(2026-11-12). Loading the skill later keeps them.
+Unlocked types are kept in the agent's state, which the session snapshot saves, so
+the next turn starts with them. They are always registered in `SKILL_TOOLS` order:
+the list is part of llama.cpp's cached prompt prefix, and the same types must give
+the same list, whether unlocked now or restored.
 """
 
 from __future__ import annotations
@@ -28,10 +29,12 @@ from typing import Any
 from strands.hooks import HookProvider, HookRegistry
 from strands.hooks.events import AfterToolCallEvent
 
-from agent.tools.documents.tool import SKILL_TOOLS
+from agent.tools.documents.tool import SKILL_TOOLS, skill_of
 
 #: Where the skills plugin keeps its state (strands.vended_plugins.skills).
 _STATE_KEY = "agent_skills"
+#: Where the types unlocked without the plugin are kept, so the next turn has them too.
+_UNLOCKED_KEY = "atlas_unlocked"
 
 #: The skill whose tools write each kind of file.
 _BY_SUFFIX = {".docx": "docx", ".doc": "docx", ".xlsx": "xlsx", ".xlsm": "xlsx", ".xls": "xlsx", ".csv": "xlsx",
@@ -52,6 +55,11 @@ def activated(agent: Any) -> list[str]:
     return list(data.get("activated_skills", [])) if isinstance(data, dict) else []
 
 
+def unlocked(agent: Any) -> list[str]:
+    data = agent.state.get(_UNLOCKED_KEY)
+    return list(data) if isinstance(data, list) else []
+
+
 class SkillTools(HookProvider):
     """Registers the writing tools of every loaded skill, in a fixed order."""
 
@@ -65,20 +73,31 @@ class SkillTools(HookProvider):
         registry.add_callback(AfterToolCallEvent, self._after_tool)
 
     def _after_tool(self, event: AfterToolCallEvent) -> None:
-        name = event.tool_use.get("name")
+        name = str(event.tool_use.get("name"))
+        args = event.tool_use.get("input") or {}
+        suffix = Path(str(args.get("path", ""))).suffix.lower() if isinstance(args, dict) else ""
         if name == "skills" and (event.result or {}).get("status") != "error":
             self.sync(event.agent)
-        elif name in ("write", "edit"):
+        elif name == "read_file" and (event.result or {}).get("status") != "error" and suffix != ".csv":
+            self._unlock(event.agent, _BY_SUFFIX.get(suffix))
+        elif name == "edit_text":
             # Refused on a binary document (policy._documents): the tool it was told to use is now there.
-            skill = _BY_SUFFIX.get(Path(str((event.tool_use.get("input") or {}).get("path", ""))).suffix.lower())
-            if skill and skill not in self.preload:
-                self.preload.add(skill)
-                self.sync(event.agent)
+            self._unlock(event.agent, _BY_SUFFIX.get(suffix))
+        elif name in self.tools and name not in event.agent.tool_registry.registry:
+            # Called before its type was in play; refused with "call it again" (policy._documents).
+            self._unlock(event.agent, skill_of(name))
+
+    def _unlock(self, agent: Any, skill: str | None) -> None:
+        if skill is None or skill in unlocked(agent):
+            return
+        self.preload.add(skill)
+        agent.state.set(_UNLOCKED_KEY, sorted({*unlocked(agent), skill}))
+        self.sync(agent)
 
     def sync(self, agent: Any) -> None:
         """The registry holds exactly the loaded skills' tools, in `SKILL_TOOLS` order."""
         wanted: list[str] = []
-        loaded = set(activated(agent)) | self.preload
+        loaded = set(activated(agent)) | set(unlocked(agent)) | self.preload
         for skill, names in SKILL_TOOLS.items():
             if skill in loaded:
                 wanted += [n for n in names if n in self.tools and n not in wanted]
@@ -92,4 +111,4 @@ class SkillTools(HookProvider):
             agent.tool_registry.register_tool(self.tools[name])
 
 
-__all__ = ["SkillTools", "activated", "for_message"]
+__all__ = ["SkillTools", "activated", "for_message", "unlocked"]

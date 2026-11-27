@@ -195,10 +195,9 @@ def test_read_pdf_long_document_shows_page_one_and_says_what_is_left(store, ws) 
     assert "--- page 27 of 40 ---" in read_pdf(path="manual.pdf", pages="27")
 
 
-def test_read_tools_name_the_right_tool_for_the_wrong_type(store, ws) -> None:
+def test_a_missing_file_names_what_is_there(store, ws) -> None:
     _docx(ws / "r.docx")
     read_pdf, read_docx, read_xlsx = _tools(store, ws)
-    assert 'read_docx(path="r.docx")' in text_of(read_pdf(path="r.docx"))
     assert "Files in your workspace: r.docx" in text_of(read_docx(path="gone.docx"))
     assert "not a link" in text_of(read_pdf(path="file:///C:/Windows/x.pdf"))   # would bypass the access check
 
@@ -218,7 +217,8 @@ def test_read_xlsx_grid_and_sql(store, ws) -> None:
     _xlsx(ws / "sales.xlsx")
     _, _, read_xlsx = _tools(store, ws)
     out = read_xlsx(path="sales.xlsx")
-    assert "Mar (13 rows x 2 cols)" in out and "2 | North | 4100.5" in out
+    assert "Sheet Mar, rows 1-13 of 13" in out and "2 | North | 4100.5" in out
+    assert "North" in read_xlsx(path="sales.xlsx", search="North")
     assert "3 | South | 2950.25" in read_xlsx(path="sales.xlsx", range="Mar!A3:B3")
     total = read_xlsx(path="sales.xlsx", sql='SELECT SUM("revenue") FROM "Mar"')
     assert "7950.75" in total and "1 cell in number columns held text" in total   # "n/a" is NULL, and said

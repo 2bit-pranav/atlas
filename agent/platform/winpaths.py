@@ -100,8 +100,20 @@ _WORKSPACE_VAR = re.compile(r"^(?:\$ATLAS_WORKSPACE|\$\{ATLAS_WORKSPACE\}|%ATLAS
 
 
 def expand_workspace(raw: str, workspace: Path) -> str:
-    """`$ATLAS_WORKSPACE/x` as the workspace's own path; anything else unchanged."""
-    return _WORKSPACE_VAR.sub(lambda _m: Path(workspace).as_posix(), raw)
+    """`$ATLAS_WORKSPACE/x` as the workspace's own path; anything else unchanged.
+
+    `$ATLAS_WORKSPACE/c/Users/.../Downloads/a.pdf` is a full path the model glued to the
+    variable: it is that path, not a folder `c` in the workspace. Read as the workspace's,
+    a delete in Downloads ran unasked and failed only because no such file was there
+    (2026-11-26)."""
+    m = _WORKSPACE_VAR.match(raw)
+    if m is None:
+        return raw
+    rest = raw[m.end():].replace("\\", "/")
+    glued = drive_path(rest)   # the drive forms only: `/report.docx` stays the workspace's
+    if glued != rest and Path(glued).parent.is_dir():
+        return glued
+    return Path(workspace).as_posix() + raw[m.end():]
 
 
 def shown_in(workspace: Path):

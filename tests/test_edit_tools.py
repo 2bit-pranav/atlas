@@ -3,6 +3,7 @@ with a skill (agent/runtime/skill_tools.py)."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -116,13 +117,13 @@ def test_set_cell_sets_a_number_and_keeps_the_rest(env) -> None:
 
     path = _xlsx(env.ws / "sales.xlsx")
     _owned(env, path)
-    out = env.set_cell(path="sales.xlsx", cell="Mar!B2", value="5000")
+    out = env.edit_xlsx(path="sales.xlsx", cell="Mar!B2", value="5000")
     assert "4100.5 is now '5000'" in out
     wb = load_workbook(str(path))
     assert wb["Mar"]["B2"].value == 5000 and wb["Mar"]["B3"].value == 2950.25
     assert wb["Jan"]["B2"].value == 1200 and wb["Jan"]["B3"].value == 3400.5
-    assert "Sheets: Jan, Mar" in text_of(env.set_cell(path="sales.xlsx", cell="Apr!B2", value="1"))
-    assert "not a cell" in text_of(env.set_cell(path="sales.xlsx", cell="North", value="1"))
+    assert "Sheets: Jan, Mar" in text_of(env.edit_xlsx(path="sales.xlsx", cell="Apr!B2", value="1"))
+    assert "not a cell" in text_of(env.edit_xlsx(path="sales.xlsx", cell="North", value="1"))
 
 
 def test_create_document_never_replaces_a_file(env) -> None:
@@ -130,10 +131,23 @@ def test_create_document_never_replaces_a_file(env) -> None:
 
     path = _xlsx(env.ws / "sales.xlsx")
     before = path.read_bytes()
-    out = env.create_document(path="sales.xlsx", content="## Mar\n| region | revenue |\n|---|---|\n| North | 1 |")
+    out = env.create_file(path="sales.xlsx", content="## Mar\n| region | revenue |\n|---|---|\n| North | 1 |")
     assert "left unchanged, so this is saved as sales-2.xlsx" in out
     assert path.read_bytes() == before
     assert load_workbook(str(env.ws / "sales-2.xlsx"))["Mar"]["B2"].value == 1
+
+
+class _State:
+    """The agent's state as the skills plugin and SkillTools use it: get and set."""
+
+    def __init__(self, data: dict) -> None:
+        self.data = data
+
+    def get(self, key: str):
+        return self.data.get(key)
+
+    def set(self, key: str, value) -> None:
+        self.data[key] = value
 
 
 def _agent(tools: dict, active: list[str]):
@@ -141,35 +155,37 @@ def _agent(tools: dict, active: list[str]):
 
     registry = ToolRegistry()
     registry.process_tools([t for name, t in tools.items() if name == "read_text"])
-    state = {"agent_skills": {"activated_skills": active}}
-    return SimpleNamespace(tool_registry=registry, state=SimpleNamespace(get=state.get))
+    return SimpleNamespace(tool_registry=registry, state=_State({"agent_skills": {"activated_skills": active}}))
+
+
+def _writers(env) -> dict:
+    return {"edit_docx": env.edit_docx, "edit_xlsx": env.edit_xlsx, "replace_in_doc": env.replace_in_doc}
 
 
 def test_a_skill_brings_its_tools_in_one_fixed_order(env) -> None:
     from agent.tools.reading import read_tools
 
     text, _ = read_tools(lambda p: env.ws / p, lambda p: p.name, False)
-    writers = {"create_document": env.create_document, "edit_docx": env.edit_docx, "set_cell": env.set_cell}
-    hook = SkillTools(writers)
+    hook = SkillTools(_writers(env))
     a = _agent({"read_text": text}, [])
     hook.sync(a)
-    assert list(a.tool_registry.registry) == ["read_text"]                    # nothing loaded: read only
+    assert list(a.tool_registry.registry) == ["read_text"]                    # nothing in play: read only
     a = _agent({"read_text": text}, ["xlsx", "docx"])
     hook.sync(a)
     b = _agent({"read_text": text}, ["docx", "xlsx"])
     hook.sync(b)
-    order = ["read_text", "create_document", "edit_docx", "set_cell"]
+    order = ["read_text", "edit_docx", "replace_in_doc", "edit_xlsx"]
     assert list(a.tool_registry.registry) == list(b.tool_registry.registry) == order
     hook.sync(b)                                                              # idempotent
     assert list(b.tool_registry.registry) == order
-    off = SkillTools({k: v for k, v in writers.items() if k != "set_cell"})   # switched off in settings
+    off = SkillTools({k: v for k, v in _writers(env).items() if k != "edit_xlsx"})   # switched off in settings
     c = _agent({"read_text": text}, ["xlsx"])
     off.sync(c)
-    assert list(c.tool_registry.registry) == ["read_text", "create_document"]
+    assert list(c.tool_registry.registry) == ["read_text", "replace_in_doc"]
 
 
 def test_a_message_naming_a_document_starts_with_its_tools(env) -> None:
-    """The model tried `write` on a .docx before create_document in 8 of 19 writing runs (2026-11-12)."""
+    """The model tried `write` on a .docx before the document tool in 8 of 19 writing runs (2026-11-12)."""
     from agent.runtime.skill_tools import for_message
     from agent.tools.reading import read_tools
 
@@ -180,26 +196,47 @@ def test_a_message_naming_a_document_starts_with_its_tools(env) -> None:
     assert for_message("filter orders", ["orders.csv"]) == {"xlsx"}
 
     text, _ = read_tools(lambda p: env.ws / p, lambda p: p.name, False)
-    writers = {"create_document": env.create_document, "edit_docx": env.edit_docx, "set_cell": env.set_cell}
-    hook = SkillTools(writers, preload={"xlsx"})
+    hook = SkillTools(_writers(env), preload={"xlsx"})
     a = _agent({"read_text": text}, [])
     hook.sync(a)
-    assert list(a.tool_registry.registry) == ["read_text", "create_document", "set_cell"]
-    a.state = SimpleNamespace(get={"agent_skills": {"activated_skills": ["docx"]}}.get)   # loading a skill keeps them
+    assert list(a.tool_registry.registry) == ["read_text", "edit_xlsx", "replace_in_doc"]
+    a.state.set("agent_skills", {"activated_skills": ["docx"]})              # loading a skill keeps them
     hook.sync(a)
-    assert list(a.tool_registry.registry) == ["read_text", "create_document", "edit_docx", "set_cell"]
+    assert list(a.tool_registry.registry) == ["read_text", "edit_docx", "replace_in_doc", "edit_xlsx"]
 
 
-def test_a_refused_write_on_a_document_brings_the_tool_it_names(env) -> None:
+def test_reading_a_document_or_a_refused_edit_brings_its_tools_and_the_next_turn_keeps_them(env) -> None:
     from agent.tools.reading import read_tools
 
     text, _ = read_tools(lambda p: env.ws / p, lambda p: p.name, False)
-    hook = SkillTools({"create_document": env.create_document, "edit_docx": env.edit_docx})
+    hook = SkillTools(_writers(env))
     a = _agent({"read_text": text}, [])
-    hook._after_tool(SimpleNamespace(tool_use={"name": "write", "input": {"path": "report.docx"}}, agent=a, result={}))
-    assert list(a.tool_registry.registry) == ["read_text", "create_document", "edit_docx"]
-    hook._after_tool(SimpleNamespace(tool_use={"name": "write", "input": {"path": "notes.txt"}}, agent=a, result={}))
-    assert list(a.tool_registry.registry) == ["read_text", "create_document", "edit_docx"]
+    hook._after_tool(SimpleNamespace(tool_use={"name": "read_file", "input": {"path": "notes.csv"}}, agent=a, result={}))
+    assert list(a.tool_registry.registry) == ["read_text"]                    # a CSV brings no document tools
+    hook._after_tool(SimpleNamespace(tool_use={"name": "read_file", "input": {"path": "report.docx"}}, agent=a,
+                                     result={"status": "error"}))
+    assert list(a.tool_registry.registry) == ["read_text"]                    # a failed read brings nothing
+    hook._after_tool(SimpleNamespace(tool_use={"name": "read_file", "input": {"path": "report.docx"}}, agent=a, result={}))
+    assert list(a.tool_registry.registry) == ["read_text", "edit_docx", "replace_in_doc"]
+    hook._after_tool(SimpleNamespace(tool_use={"name": "edit_text", "input": {"path": "sales.xlsx"}}, agent=a, result={}))
+    assert list(a.tool_registry.registry) == ["read_text", "edit_docx", "replace_in_doc", "edit_xlsx"]
+    # The next turn is a new agent from the snapshot: the state brings the same tools, no message needed.
+    b = _agent({"read_text": text}, [])
+    b.state.data.update(a.state.data)
+    SkillTools(_writers(env)).sync(b)
+    assert list(b.tool_registry.registry) == ["read_text", "edit_docx", "replace_in_doc", "edit_xlsx"]
+
+
+def test_a_locked_tool_called_by_name_is_unlocked(env) -> None:
+    """policy._documents refuses it with "call it again"; by then it is registered."""
+    from agent.tools.reading import read_tools
+
+    text, _ = read_tools(lambda p: env.ws / p, lambda p: p.name, False)
+    hook = SkillTools(_writers(env))
+    a = _agent({"read_text": text}, [])
+    hook._after_tool(SimpleNamespace(tool_use={"name": "edit_xlsx", "input": {"path": "a.xlsx"}}, agent=a,
+                                     result={"status": "error"}))
+    assert list(a.tool_registry.registry) == ["read_text", "edit_xlsx", "replace_in_doc"]
 
 
 def test_a_draft_made_this_turn_may_be_made_again_but_never_a_file_from_before(tmp_path) -> None:
@@ -245,3 +282,9 @@ def test_a_draft_asked_for_again_by_the_name_first_asked_is_made_again(tmp_path)
     drafts.add(first)
     assert first.name == "report-2.pdf" and _free(original, drafts) == first        # the same draft, not report-3
     assert _free(original, Drafts()).name == "report-3.pdf"                         # another turn never replaces it
+
+
+def test_pages_may_be_given_as_a_list(env) -> None:
+    """pages=["1"] failed validation on every call of a six-PDF edit (2026-11-26)."""
+    schema = json.dumps(env.replace_in_doc.tool_spec["inputSchema"]["json"]["properties"]["pages"])
+    assert '"array"' in schema and '"string"' in schema

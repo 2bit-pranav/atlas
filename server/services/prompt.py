@@ -50,9 +50,8 @@ _PDF_LINK = re.compile(r"""(?:https?|file)://[^\s<>"')\]]+?\.pdf(?:\?[^\s<>"')\]
 
 
 def _reader(name: str) -> str | None:
-    """The read tool for a document, by its extension: `read_pdf(path="x.pdf")`."""
-    tool = DOCUMENTS.get(Path(name.split("?", 1)[0]).suffix.lower())
-    return f'{tool}(path="{name}")' if tool else None
+    """The read call for a document, by its extension: `read_file(path="x.pdf")`."""
+    return f'read_file(path="{name}")' if Path(name.split("?", 1)[0]).suffix.lower() in DOCUMENTS else None
 
 
 def _link_guidance(user_text: str, settings: Settings) -> str:
@@ -65,7 +64,7 @@ def _link_guidance(user_text: str, settings: Settings) -> str:
     for link in dict.fromkeys(_PDF_LINK.findall(user_text)):
         if link.lower().startswith(("http://", "https://")) and (call := _reader(link)):
             lines.append(f"- {link}: read it with {call}")
-    return ("PDF links in this message (read_pdf downloads them into your workspace):\n"
+    return ("PDF links in this message (read_file downloads them into your workspace):\n"
             + "\n".join(lines)) if lines else ""
 
 
@@ -142,21 +141,21 @@ def _agent_text(user_text: str, files: list[dict[str, Any]],
         if call := _reader(name):
             line += f". Read it with {call}"
             # Without this the model read the file and rewrote it with
-            # create_document even when asked to merge or convert it.
+            # create_file even when asked to merge or convert it.
             skill = Path(name).suffix.lower().lstrip(".").replace("xlsm", "xlsx")
             line += f" (to merge, split, combine or convert it instead, load the {skill} skill first)"
         elif _media_kind(f) == "image":
             # Sent with the message, so seen at once; named so it can be looked at again
             # later. Unnamed, the model guessed "image.png" on a follow-up (2026-11-07).
-            line += f": shown to you with this message. To look at it again later, read_image(path=\"{name}\")"
+            line += f": shown to you with this message. To look at it again later, read_file(path=\"{name}\")"
         elif _media_kind(f) == "audio":
             line += ": sent to you with this message, to listen to"
         elif _media_kind(f) is None:
-            line += f". Read it with read_text(path=\"{name}\")"
+            line += f". Read it with read_file(path=\"{name}\")"
             # A long file read from the top is answered from its first lines ("no errors in
             # this log"); told the size and the search form up front, the model searches.
             if (count := _line_count(Path(str(f["path"])))) > 150:
-                line += f"; it has {count:,} lines, so to find something use read_text(path=\"{name}\", search=\"words\")"
+                line += f"; it has {count:,} lines, so to find something use read_file(path=\"{name}\", search=\"words\")"
         lines.append(line)
     if lines:
         parts.append("Files attached to this message (use the paths exactly as written):\n"

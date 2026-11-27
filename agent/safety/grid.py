@@ -62,7 +62,7 @@ GRID: dict[str, dict[str, tuple[str, str, str, str, str]]] = {
 #: made to edit a document in place (below): it asks in every mode. A script the model
 #: wrote saved CSV text over an uploaded CSV (2026-11-12); the user's own copy elsewhere
 #: was safe, the one the chat was working from was not.
-EDITS_IN_PLACE = {"edit_docx", "set_cell"}
+EDITS_IN_PLACE = {"edit_docx", "edit_xlsx"}
 
 
 _HOME_FORMS = re.compile(r"^(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|\$USERPROFILE|\$\{USERPROFILE\})(?=$|[/\\])")
@@ -109,7 +109,7 @@ def verdict(mode: str, where: str, action: str) -> str:
 
 
 def replace_card(args: dict[str, Any]) -> str:
-    """What a replace_text call does, for its approval card."""
+    """What a replace_in_doc call does, for its approval card."""
     files, old, new = args.get("files"), args.get("old"), args.get("new")
     names = ", ".join(Path(str(f)).name for f in files[:6]) if isinstance(files, list) else str(files)
     words = ("; ".join(f'"{a}" -> "{b}"' for a, b in list(zip(old, new, strict=False))[:6])
@@ -138,11 +138,12 @@ def _effects(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[E
         dest = args.get("destination")
         if name in DESTINATION_TOOLS and isinstance(dest, str) and dest:
             out.append(Effect("create", scope.place(dest)))
-    elif name == "write" and isinstance(raw, str) and raw:
-        target = scope.place(raw)
-        out.append(Effect("change" if target.exists() else "create", target))
     out += [Effect("read", scope.place(f)) for f in pipeline_inputs(name, args)]
-    if name == "replace_text":
+    if name == "read_file" and args.get("fields") and isinstance(raw, str) and raw:
+        from agent.tools.read_file import fields_output
+
+        out.append(Effect("create", scope.place_new(fields_output(raw))))   # the table it saves
+    if name == "replace_in_doc":
         # It makes documents that look like the originals with other words in them. In the workspace
         # that runs unasked; after outside content every change asks, and the card shows the words.
         # Placed in the workspace, where the copies go: with no path it was "elsewhere" and asked every time.
@@ -151,7 +152,7 @@ def _effects(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[E
         from agent.tools.skills_run import skill_effects
 
         out += [Effect(action, p) for action, p in skill_effects(args["args"], scope.place_new)]
-    if name == "create_document":
+    if name == "create_file":
         # A file a reference copies from is read (documents/references.py).
         out += [Effect("read", scope.place(f)) for f in referenced(str(args.get("content", "")))]
         for src in _IMAGE.findall(str(args.get("content", ""))):

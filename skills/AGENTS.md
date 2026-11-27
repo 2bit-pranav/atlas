@@ -16,13 +16,12 @@ skills/
   <installed>/  ...  .atlas-source.json                  (where it came from)
 ```
 
-Documents are *read* with Atlas's own tools (`read_pdf`, `read_docx`,
-`read_xlsx`), from what was parsed at upload; no skill is loaded to read.
-The bundled skills are for what reading is not: merging, splitting,
-converting and writing. Loading one adds its writing tools: `create_document`
-(Markdown in), `replace_text` (words changed inside an existing PDF or Office file, the
-layout and pictures kept), `edit_docx` (a paragraph or cell by id), `set_cell`, and the pipelines
-`extract_table`, `write_summary`, `compare_documents` and `fill_template` (agent/tools/pipelines.py).
+Documents are *read* with Atlas's own `read_file`, from what was parsed at upload, and
+made with `create_file`; no skill is loaded for either. The bundled skills are for
+what those are not: merging, splitting and converting. The tools that change an
+existing document (`replace_in_doc`, `edit_docx`, `edit_xlsx`) arrive on their own once
+a document of that type is attached, named or read (agent/runtime/skill_tools.py);
+loading the skill adds them too.
 What a skill needs is listed on the Skills page with an install button.
 
 ## Writing one for a 2B model
@@ -40,7 +39,7 @@ What a skill needs is listed on the Skills page with an install button.
 - **Fail in one sentence.** `_shared.require()` turns a missing library into a
   short message. A traceback is what provokes the model to `pip install`.
 - **Take links with `_shared.save_link`.** `file://` and `http(s)://` are opened
-  by `open_link` for every caller, `read_pdf` and the backend's PDF import and
+  by `open_link` for every caller, `read_file` and the backend's PDF import and
   viewer included: checked for the file type and 100 MB, and refused when a link
   returns a web page instead.
 - **Resolve inputs with `_shared.resolve`, name outputs with `output_path` or
@@ -93,6 +92,6 @@ Switch a skill off instead of deleting it to keep it around; the switch is
 - **Option names starting with `--out` are treated as written folders** by the
   policy (`skills_run.path_args`). Name an output-folder option that way, or the
   policy will check it as a read.
-- PyMuPDF is AGPL-3.0. `pdf2docx` brings it in, and `replace_text` edits PDFs with it
+- PyMuPDF is AGPL-3.0. `pdf2docx` brings it in, and `replace_in_doc` edits PDFs with it
   (`agent/tools/documents/pdf_edit.py`): before Atlas is distributed as anything but
   AGPL-compatible source, it needs a commercial licence or another PDF engine.

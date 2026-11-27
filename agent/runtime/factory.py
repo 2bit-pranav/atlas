@@ -41,14 +41,13 @@ from agent.safety.provenance import Provenance
 from agent.safety.rails import InputFence, own_words
 from agent.safety.scope import Scope, upload_key
 from agent.store.snapshots import SessionManager
-from agent.tools.doc_reading import doc_read_tools
 from agent.tools.documents.tool import Drafts, document_tools
+from agent.tools.edit_text import edit_text
 from agent.tools.files import file_tools
 from agent.tools.finding import finding_tools, where_are
 from agent.tools.manager import ToolManager
 from agent.tools.maths.tool import maths_tools
-from agent.tools.pipelines import pipeline_tools
-from agent.tools.reading import read_tools
+from agent.tools.read_file import read_file_tool
 from agent.tools.skills_run import skill_run_tools
 from agent.tools.web import read_key, web_tools
 
@@ -129,15 +128,36 @@ def build_agent(
     resolve = scope.place
     shown = shown_in(workspace_dir)
     store = store_for(paths.data_dir(settings))
-    # Stop reaches a tool that loops (pipelines, run_skill) through the agent's cancel signal.
+    # Stop reaches a tool that loops (read_file's fields, run_skill) through the agent's cancel signal.
     built: dict[str, Any] = {}
 
     def cancelled() -> bool:
         return "agent" in built and built["agent"].cancel_signal.is_set()
 
+    # The reads that loop (read_file's fields) ask the model through ModelCall: the run's limits, Stop
+    # and trace hold.
+    limits = RunLimits(settings.limits, notify=observer)
+    ask = ModelCall(settings, observer=observer, limits=limits, cancelled=cancelled)
+    # Files the writing tools made this turn: the turn may make them again (documents/tool._free).
+    drafts = Drafts()
+
+    def said() -> str:
+        """The user's own words in this chat, and their saved details: all replace_in_doc may write.
+        Without the notes Atlas adds to a message: the attachment note's "convert it" read as the
+        user asking to convert, and a retyped PDF was let through (2026-11-17)."""
+        texts = [request]
+        for m in (built["agent"].messages if "agent" in built else []):
+            if m.get("role") == "user":
+                texts += [_ATLAS_NOTES.split(str(b["text"]))[0] for b in m.get("content") or []
+                          if isinstance(b, dict) and "text" in b and not str(b["text"]).startswith("[Atlas]")]
+        return own_words("\n".join(texts)) + "\n" + read_profile(settings)
+
+    writers = document_tools(workspace_dir, shown, resolve, store, chat_id, drafts, place_new=scope.place_new, said=said)
     atlas_tools = [t for t in (*finding_tools(scope, resolve, shown, store),
-                               *read_tools(resolve, shown, bool(effective_caps(settings)["vision"]), workspace_dir),
-                               *doc_read_tools(store, chat_id, resolve, workspace_dir, on_taint),
+                               read_file_tool(store, chat_id, resolve, shown, workspace_dir,
+                                              bool(effective_caps(settings)["vision"]), ask, on_taint,
+                                              place_new=scope.place_new, drafts=drafts),
+                               writers["create_file"], edit_text,
                                *file_tools(resolve, shown, scope.place_target),
                                # Not offered without a key: a tool that only fails wastes a turn.
                                *(web_tools(paths.data_dir(settings)) if read_key(paths.data_dir(settings)) else []),
@@ -148,28 +168,9 @@ def build_agent(
                                                 # merged in as an input (2026-11-21).
                                                 workspace_dir, scope.place_new, cancelled))
                    if t.tool_name in enabled]
-    # Writing tools are registered when their skill is loaded (runtime/skill_tools.py).
-    # The pipelines ask the model through ModelCall: the run's limits, Stop and trace hold.
-    limits = RunLimits(settings.limits, notify=observer)
-    ask = ModelCall(settings, observer=observer, limits=limits, cancelled=cancelled)
-    # Files the writing tools made this turn: the turn may make them again (documents/tool._free).
-    drafts = Drafts()
-
-    def said() -> str:
-        """The user's own words in this chat, and their saved details: all replace_text may write.
-        Without the notes Atlas adds to a message: the attachment note's "convert it" read as the
-        user asking to convert, and a retyped PDF was let through (2026-11-17)."""
-        texts = [request]
-        for m in (built["agent"].messages if "agent" in built else []):
-            if m.get("role") == "user":
-                texts += [_ATLAS_NOTES.split(str(b["text"]))[0] for b in m.get("content") or []
-                          if isinstance(b, dict) and "text" in b and not str(b["text"]).startswith("[Atlas]")]
-        return own_words("\n".join(texts)) + "\n" + read_profile(settings)
-
-    skill_tools = SkillTools(preload=set(writes), tools={name: t for name, t in {
-        **document_tools(workspace_dir, shown, resolve, store, chat_id, drafts, place_new=scope.place_new, said=said),
-        **pipeline_tools(store, chat_id, workspace_dir, resolve, shown, ask, drafts,
-                         profile=lambda: read_profile(settings), place_new=scope.place_new)}.items() if name in enabled})
+    # The tools that change an existing document come with its type (runtime/skill_tools.py).
+    skill_tools = SkillTools(preload=set(writes), tools={name: t for name, t in writers.items()
+                                                         if name in enabled and name != "create_file"})
     instructions = _compose_instructions(settings, chat_id, _tool_sources(
         [*builtin, *(t.tool_name for t in atlas_tools)], [s["name"] for s in skills], list(tools or [])))
 

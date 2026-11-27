@@ -1,7 +1,7 @@
 /**
  * Tool calls, compact. One call is one line: status, name, what it acted on;
  * a click shows its arguments and output. Calls in a row fold into a single
- * summary line ("3 tool calls · read_pdf, read_docx · 1 failed") that opens to
+ * summary line ("3 tool calls · read_file, create_file · 1 failed") that opens to
  * those lines, so a long run of calls takes one line of the answer, not a box
  * each. Shell results arrive as JSON (`{output, error, exit_code}`) and are
  * shown as the text they contain.

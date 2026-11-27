@@ -1,4 +1,4 @@
-"""read_pdf, read_docx, read_xlsx: fetch from the ingest store, never parse.
+"""The PDF, Word and Excel readers behind `read_file`: fetch from the ingest store, never parse.
 
 The file was parsed at upload (agent/ingest/). These tools find its entry,
 wait briefly for pages still in progress, and print blocks: capped near 1,500
@@ -38,7 +38,6 @@ SHEET_ROWS = 30
 #: Only reads: DuckDB would run DDL and writes, and a read tool must never write.
 FORBIDDEN = re.compile(r"\b(insert|update|delete|drop|create|alter|attach|detach|copy|install|load|"
                        r"export|import|call|pragma|set|reset|merge|truncate|checkpoint|vacuum)\b", re.I)
-TOOL = {"pdf": "read_pdf", "docx": "read_docx", "xlsx": "read_xlsx"}
 
 
 def _failed(message: str) -> dict[str, Any]:
@@ -114,10 +113,7 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
             target = resolve(path)
         actual = kind_of(target)
         if actual != kind:
-            other = TOOL.get(actual or "")
-            return _failed(f"{target.name} is not a .{kind} file. " + (
-                f"Use {other}(path=\"{target.name}\")." if other else
-                "Use read_text for text files and read_image for images."))
+            return _failed(f"{target.name} is not a .{kind} file.")
         if not target.is_file():
             names = sorted(p.name for p in workspace.glob("*") if p.is_file() and not p.name.startswith("."))
             return _failed(f"no file {target.name}. Files in your workspace: {', '.join(names) or 'none'}.")
@@ -160,7 +156,7 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
             found = sorted({b["page"] for b in hits})
             return (f"{name}: {len(hits)} passages match \"{search}\", on pages {_span(found)}; best first"
                     + (f", showing {len(parts)}" if cut else "") + f". Read a whole page with "
-                    f"read_pdf(path=\"{name}\", pages=\"N\").{note}\n\n" + "\n\n".join(parts))
+                    f"read_file(path=\"{name}\", at=\"N\").{note}\n\n" + "\n\n".join(parts))
 
         if pages.strip():
             wanted = parse_pages(pages, total)
@@ -188,15 +184,11 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
         if last < total or cut:
             # Search first: offered pages first, the model walked 18 pages of 40 and gave up.
             head += (f". The other {total - len(shown)} pages are NOT shown; do not conclude something is absent. "
-                     f"To find something, search: read_pdf(path=\"{name}\", search=\"a few words\"). "
-                     f"To read on: pages=\"{last + 1}-{min(total, last + 2)}\"")
-        outline = ""
-        if not pages.strip() and total > SHORT_PAGES and e["outline"]:
-            outline = "Outline:\n" + "\n".join(f"{'  ' * (o['level'] - 1)}{o['title']} (page {o['page']})"
-                                               for o in e["outline"][:40]) + "\n\n"
+                     f"To find something, search: read_file(path=\"{name}\", search=\"a few words\"). "
+                     f"To read on: read_file(path=\"{name}\", at=\"{last + 1}-{min(total, last + 2)}\")")
         ocr = any(status[p - 1] == "ocr" for p in wanted)
         return (head + ("\nOCR text can have recognition errors; quote numbers and names as printed." if ocr else "")
-                + "\n\n" + outline + "\n\n".join(shown))
+                + "\n\n" + "\n\n".join(shown))
 
     @tool(name="read_docx")
     def read_docx(path: str = "", section: str = "", search: str = "") -> Any:
@@ -238,17 +230,19 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
             first = outline[0]["section"].split(".")[0]
             body = [b for b in blocks if (b["section"] or "") in ("", first) or (b["section"] or "").startswith(first + ".")]
             parts, _ = _fit([_docx_block(b, name) for b in body])
-            toc = "\n".join(f"{'  ' * o['section'].count('.')}{o['section']} {o['title']}" for o in outline[:60])
-            return (f"{name}: {len(blocks)} blocks, too long to show at once; outline, then section {first}. "
-                    f"Read a section with read_docx(path=\"{name}\", section=\"2\"), or find something with "
-                    f"read_docx(path=\"{name}\", search=\"words\").\n\nOutline:\n{toc}\n\n" + "\n\n".join(parts))
+            later = [o["section"] for o in outline if "." not in o["section"] and o["section"] != first]
+            return (f"{name}: section {first} of {len(later) + 1}; the others are NOT shown"
+                    + (f" (sections {', '.join(later[:12])})" if later else "") + ". Read one with "
+                    f"read_file(path=\"{name}\", at=\"2\"), or find something with "
+                    f"read_file(path=\"{name}\", search=\"words\").\n\n" + "\n\n".join(parts))
         if cut:
             head += (f": the first {len(parts)} of {len(chosen)} blocks; the rest are NOT shown. Find something "
-                     f"with read_docx(path=\"{name}\", search=\"words\")")
+                     f"with read_file(path=\"{name}\", search=\"words\")")
         return head + "\n\n" + "\n\n".join(parts)
 
     @tool(name="read_xlsx")
-    def read_xlsx(path: str = "", sheet: str = "", range: str = "", sql: str = "") -> Any:  # noqa: A002
+    def read_xlsx(path: str = "", sheet: str = "", range: str = "", sql: str = "",  # noqa: A002
+                  search: str = "") -> Any:
         """Read an Excel workbook (.xlsx): its sheets, a sheet's rows, a range, or a SQL query.
 
         No arguments lists the sheets and shows the first rows. For totals and counts use sql, with
@@ -260,6 +254,7 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
             sheet: A sheet's name.
             range: Cells to show, e.g. "A1:D20" or "Mar!A1:D20".
             sql: One SELECT query over the sheets.
+            search: Words to find; returns the rows holding them.
         """
         got = _open(path, "xlsx")
         if isinstance(got, dict):
@@ -271,15 +266,22 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
         listing = "Sheets: " + "; ".join(f"{s['name']} ({s['rows']} rows x {s['cols']} cols)" for s in sheets)
         if sql.strip():
             return _query(target, sql, names, sheet)
+        if search.strip():
+            hits = store.search(e["sha"], search)
+            if not hits:
+                return f"No row in {name} holds any of: {search}."
+            parts, cut = _fit([f"--- {b['id']} ---\n{b['text']}" for b in hits])
+            return (f"{name}: {len(hits)} blocks of rows match \"{search}\", best first"
+                    + (f", showing {len(parts)}" if cut else "") + ". For totals use sql.\n\n" + "\n\n".join(parts))
         if "!" in range:
             sheet, range = range.split("!", 1)
             sheet = sheet.strip("'\"")
         target_sheet = sheet or (names[0] if names else "")
         if target_sheet not in names:
             # The exact retry: after a bare "no sheet" the model dropped the path too (2026-11-05).
-            return _failed(f"no sheet {sheet!r} in {name}. {listing}. Next: read_xlsx(path=\"{path or name}\", "
-                           f"sheet=\"{names[0] if names else ''}\")")
-        return (f"{name}: {listing}.\n\n" + _grid(target, target_sheet, range) + "\n\n"
+            return _failed(f"no sheet {sheet!r} in {name}. {listing}. Next: read_file(path=\"{path or name}\", "
+                           f"at=\"{names[0] if names else ''}\")")
+        return (f"{name}: " + _grid(target, target_sheet, range) + "\n\n"
                 + copy_hint(name, f'SELECT <column>, SUM(<number column>) FROM "{target_sheet}" GROUP BY <column>'))
 
     return [read_pdf, read_docx, read_xlsx]
@@ -301,7 +303,7 @@ def _docx_block(b: dict[str, Any], name: str = "the document.docx") -> str:
         return (f"[{b['id']}: table, {b.get('rows')} rows x {b.get('cols')} cols. A cell is "
                 f"{b['id']}.rROW.cCOL, columns counted from the left: c1, c2, ...]\n{rows}\n"
                 f"{TABLE_HINT}, put {{{{{name}#{b['id']}}}}} on its own line in "
-                "create_document; never retype it.]")
+                "create_file; never retype it.]")
     if b["kind"] == "image":
         return b["text"]
     return f"[{b['id']}] {b['text']}"
@@ -347,7 +349,7 @@ def _grid(path: Path, sheet: str, spec: str) -> str:
     last = r1 + len(shown) - 2
     out = f"Sheet {sheet}, rows {r1}-{last} of {total_rows}:\n" + "\n".join(shown)
     if last < (r2 if bounds else total_rows):
-        out += (f"\n[rows after {last} are NOT shown. Next: range=\"{sheet}!{column(c1)}{last + 1}:"
+        out += (f"\n[rows after {last} are NOT shown. Next: at=\"{sheet}!{column(c1)}{last + 1}:"
                 f"{column(c2)}{last + SHEET_ROWS}\", or use sql for totals]")
     return out
 

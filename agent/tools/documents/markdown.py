@@ -69,7 +69,7 @@ _BLOCK_ID = re.compile(r"^\[b\d+\]\s*|\s*\[b\d+(?:, section [\d.]+)?\]\s*$", re.
 _TABLE_HEAD = re.compile(r"^\[t\d+:[^\n]*$")
 _TABLE_ROW = re.compile(r"^r\d+:\s?(.*)$")
 _RUN_ROWS = re.compile(r"(?:^|\s)r\d+:\s?")
-#: read_docx's heading: `# 2.1 Title [b5]`. The outline number is the reader's, not the title's:
+#: The Word reader's heading: `# 2.1 Title [b5]`. The outline number is the reader's, not the title's:
 #: copied, "3 Expenses" kept its old number after the sections were reordered (2026-11-14).
 #: shortcut: a Title of the form "10 Steps [b1]" loses its "10"; the reader would need to mark its numbers.
 _HEADING_NUMBER = re.compile(r"^(#{1,6}\s+)\d{1,2}(?:\.\d{1,2})*\s+(?=.*\[b\d+\]\s*$)")
@@ -78,7 +78,7 @@ _HEADING_NUMBER = re.compile(r"^(#{1,6}\s+)\d{1,2}(?:\.\d{1,2})*\s+(?=.*\[b\d+\]
 def without_reader_marks(text: str) -> str:
     """The reader's addresses taken back out of text copied from it.
 
-    read_docx prints `[b2]` before a paragraph, `[b3]` after a heading, and a table
+    The Word reader prints `[b2]` before a paragraph, `[b3]` after a heading, and a table
     as a `[t1: table, ...]` line then `r1: a | b | c` rows, so edit_docx can name
     them. Asked to rebuild a document, the model copied that output as it was: the
     new file held the marks as text and the table as lines of prose (3 of 4 runs,

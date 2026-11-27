@@ -1,27 +1,27 @@
 ---
 name: pdf
-description: Change words inside existing PDFs (a name, a number) keeping their layout and pictures, merge, split and convert PDF documents, and create PDFs from Markdown. Use this to edit text in a PDF, combine PDFs or chosen pages, split one into parts, turn one into a Word document, or write a new PDF. Its scripts, run with run_skill: merge_pdf.py (args: the new file, then the PDFs), split_pdf.py, pdf_to_docx.py. To read or search a PDF, use the read_pdf tool; no skill is needed.
+description: Change words inside existing PDFs (a name, a number) keeping their layout and pictures, merge, split and convert PDF documents, and create PDFs from Markdown. Use this to edit text in a PDF, combine PDFs or chosen pages, split one into parts, turn one into a Word document, or write a new PDF. Its scripts, run with run_skill: merge_pdf.py (args: the new file, then the PDFs), split_pdf.py, pdf_to_docx.py. To read or search a PDF, compare two versions or pull the same facts out of many PDFs, use the read_file tool; no skill is needed.
 ---
 
 # PDFs
 
-Reading is the `read_pdf` tool, not this skill. Use `run_skill` to run the
+Reading is the `read_file` tool, not this skill. Use `run_skill` to run the
 scripts below. Do not write PDF code yourself.
 
-Facts from many PDFs into a spreadsheet (invoices, receipts): `extract_table`
-on the PDFs as they are. A summary of a long PDF: `write_summary`. Never merge
-or split for those.
+Facts from many PDFs into a table (invoices, receipts): `read_file` with
+`fields`, on the PDFs as they are (see the xlsx skill). What changed between two
+versions: `read_file` with `against`. Never merge or split for those.
 
 ## Change words in a PDF that exists
 
-A name, a number, a date to change, in one file or many: call **`replace_text`**.
+A name, a number, a date to change, in one file or many: call **`replace_in_doc`**.
 It changes only those words inside a copy of each file; the layout, fonts,
 pictures and tables stay exactly as they were. Do not read the files first, and
-never make the document again with `create_document` to change it: that loses
+never make the document again with `create_file` to change it: that loses
 its formatting and pictures.
 
 ```
-replace_text(files=["a.pdf", "b.pdf"], old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"], pages="1")
+replace_in_doc(files=["a.pdf", "b.pdf"], old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"], pages="1")
 ```
 
 Give every file in one call, and one `new` text for each `old` one, in the same
@@ -33,8 +33,8 @@ To add text, put the words it goes after in `old` and the same words followed
 by the new text in `new`, in the same call as any other change:
 
 ```
-replace_text(files=["form.pdf"], old=["Faculty Name Prof. A", "Batch / Division"], new=["Faculty Name Prof. B", "Batch / Division D20C"])
-replace_text(files=["form.pdf"], old=["Sign"], new=["Sign\nSubmitted on 10 Nov 2026"])
+replace_in_doc(files=["form.pdf"], old=["Faculty Name Prof. A", "Batch / Division"], new=["Faculty Name Prof. B", "Batch / Division D20C"])
+replace_in_doc(files=["form.pdf"], old=["Sign"], new=["Sign\nSubmitted on 10 Nov 2026"])
 ```
 
 The first fills the empty table cell beside "Batch / Division"; the second, with
@@ -45,7 +45,7 @@ an addition needs blank space there; if there is none, the result says so.
 
 ## Merge, split, convert
 
-**For these, do not read the file first and do not rebuild it with `create_document`.** The scripts copy pages exactly, images included, in one call.
+**For these, do not read the file first and do not rebuild it with `create_file`.** The scripts copy pages exactly, images included, in one call.
 
 Combine files, or chosen pages of them, in the order given (`5-` runs to the
 last page):
@@ -67,16 +67,9 @@ Make an editable Word document (`--pages 1-3` for part of it):
 run_skill(skill="pdf", script="pdf_to_docx.py", args=["<file>"])
 ```
 
-## Summarise or compare
-
-- A summary of a long document, as a file: **`write_summary`**(file, path). It
-  reads every page, section by section, and checks each figure.
-- What changed between two versions: **`compare_documents`**(old, new, path).
-  Code finds every change; give `path` to write them to a document too.
-
 ## Create a PDF
 
-Do not use `run_skill` or `write` for this. Call the **`create_document`** tool
+Do not use `run_skill` for this. Call the **`create_file`** tool
 with the whole document as **Markdown**:
 
 - `path`: a file name such as `summary.pdf` (it is saved in your workspace)
@@ -90,5 +83,5 @@ with the whole document as **Markdown**:
 ```
 
 To keep a source document's images, copy the `![...](asset:...)` lines
-`read_pdf` printed into the Markdown, exactly. This is for a new PDF: to change
-words in one that exists, use `replace_text` (above).
+`read_file` printed into the Markdown, exactly. This is for a new PDF: to change
+words in one that exists, use `replace_in_doc` (above).

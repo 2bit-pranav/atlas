@@ -148,7 +148,7 @@ def g_pdfs(run: Any) -> dict[str, bool]:
 
 def _changed(run: Any, name: str) -> tuple[Path, Path, int] | None:
     """(the original, its changed version, how many files were made): a copy the run made, or
-    the upload itself when it was changed in place (edit_docx, set_cell)."""
+    the upload itself when it was changed in place (edit_docx, edit_xlsx)."""
     upload = run.workspace / name
     kept = Path(getattr(run, "data_dir", upload.parent)) / "bench" / "fixtures" / name
     original = kept if kept.is_file() else upload

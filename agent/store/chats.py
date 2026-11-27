@@ -103,12 +103,13 @@ class TreeError(Exception):
 
 
 #: Tools that only read their path: a file they brought into the workspace (a PDF
-#: read_pdf downloaded) is an input of the run, not something it made.
-_READ_TOOLS = {"read_text", "read_image", "read_pdf", "read_docx", "read_xlsx"}
+#: read_file downloaded) is an input of the run, not something it made. The old readers'
+#: names stay for chats made before read_file.
+_READ_TOOLS = {"read_file", "read_text", "read_image", "read_pdf", "read_docx", "read_xlsx"}
 
 
 def _downloaded_names(render_json: str | None) -> set[str]:
-    """The file names a turn's read tools downloaded from a link (read_pdf on an https URL).
+    """The file names a turn's read tools downloaded from a link (read_file on an https URL).
     Only those are inputs; a file read and then edited is something the run made."""
     names: set[str] = set()
     for part in json.loads(render_json or "[]"):

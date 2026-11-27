@@ -79,7 +79,7 @@ Taken from llama.cpp's source, not screenshots:
   - always-visible action icons;
   - "Reasoning..." shimmer while streaming, collapsed until clicked (also while it streams);
   - tool calls as compact lines (status, name, what it acted on), a run of them folded
-    under one summary line ("3 tool calls · read_pdf, read_docx · 1 failed"); a click opens
+    under one summary line ("3 tool calls · read_file, create_file · 1 failed"); a click opens
     the arguments and output (`ToolBlock.tsx`);
   - stats badges ("N tokens", time, "X.XX t/s").
 - **Inline edit:** the composer replaces the message in place. Escape cancels.
@@ -168,7 +168,7 @@ extension's side panel keeps the chat layout, so nothing there changed.
 
 - **Download chips** under an answer list the files that turn created or
   changed, to download and open in the user's own apps. Several files in one
-  folder (the changed copies `replace_text` makes) are one chip that downloads
+  folder (the changed copies `replace_in_doc` makes) are one chip that downloads
   the folder as a zip. There is no in-app
   preview (removed 2026-10-22): desktop apps view and edit documents better,
   and the extension's viewer covers PDFs. Older turns still show their quoted

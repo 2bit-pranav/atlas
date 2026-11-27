@@ -10,16 +10,16 @@ such number appears in no tool result. So:
   not enough: near the window old results become stubs, and the port numbers
   of five PDFs read a turn earlier were then "in no file", which sent a
   finished turn back to make six documents again (2026-11-15);
-- checked are the numbers the model typed into a document (`create_document`
+- checked are the numbers the model typed into a document (`create_file`
   content without its {{references}}, which code fills from the files;
-  `edit_docx` and `set_cell` values), and its answer when the turn used a tool;
+  `edit_docx` and `edit_xlsx` values), and its answer when the turn used a tool;
 - a figure matches a source loosely: 1,340 is 1340, and 59,657.4 or 59,658 is
   59,657.38 rounded. Small whole numbers (up to 10), years, dates, times and
   digits inside a file name are not checked.
 
 A document with figures from nowhere sends the turn back once, naming them;
 whatever is still unsourced at the end is shown to the user as a notice. The
-pipelines (`extract_table`, ...) check their own values and are not looked at.
+reads that pull values (`read_file` with fields) check their own and are not looked at.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ _NUMBER = re.compile(r"(?<![\w.\-/:])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w/:])|(?
 _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:am|pm)?\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b", re.I)
 _LIST_MARK = re.compile(r"^\s*(?:\d+[.)]|r\d+:|\|?\s*#?\s*\d+\s*\|)\s", re.M)
 #: Typed into these tools, a figure is the model's own.
-WRITERS = {"create_document": ("content",), "edit_docx": ("text",), "set_cell": ("value",)}
+WRITERS = {"create_file": ("content",), "edit_docx": ("text",), "edit_xlsx": ("value",)}
 #: A request for figures nobody has: "100 rows of dummy invoice data" was sent back for typing its
 #: own numbers, and the model was told to make them from references to files that do not exist
 #: (2026-11-21). Narrow on purpose: "a sample report from invoices.pdf" is still checked.
@@ -159,7 +159,7 @@ class Provenance(HookProvider):
             listed = "; ".join(f"{w}: {', '.join(b[:8])}" for w, b in docs.items())
             self._note("send back", listed)
             event.resume = (f"[Atlas] Not done yet: these figures are in no file, tool result or message, so they "
-                            f"were typed, not copied: {listed}. Make the document again with create_document (the "
+                            f"were typed, not copied: {listed}. Make the document again with create_file (the "
                             "same name replaces your draft), putting rows and totals in with references such as "
                             "{{file.csv sql: SELECT ...}} or numbers from calculate, never typed.")
             return

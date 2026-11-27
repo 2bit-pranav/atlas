@@ -18,7 +18,7 @@ sit in the one before; an Excel shared string says nothing about the next.
 An addition goes into the empty table cell beside the old words, or into a new
 paragraph after theirs (a copy of it, so it looks the same) when the new text
 has a line break after the old, or else after them in their run. A workbook's
-cells are not added to here: `set_cell` does that.
+cells are not added to here: `edit_xlsx` does that.
 
 Also changed, so the file agrees with itself: the properties (author, title),
 and an Excel table's column names, which must equal its header cells.
@@ -260,7 +260,7 @@ def _change(root: Any, name: str, wanted: list[Pair], out: Outcome, found: dict[
             if p.added:
                 if units[first[0]].el is None or units[first[0]].el.tag.startswith(f"{{{S}}}"):
                     bad.setdefault(p, DocumentError("text is not added to a workbook's cells here; set the "
-                                                    "cell with set_cell"))
+                                                    "cell with edit_xlsx"))
                     continue
                 adds.append((first[0], final[2], p))
                 if not units[first[0]].shadow:

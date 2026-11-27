@@ -77,18 +77,24 @@ text layer is published first, scanned pages as RapidOCR finishes them (pages a
 read waits for first). A background index keeps the documents in the allowed
 folders in the store, text layer only, so `find_files` finds them by content.
 
-**Reading** is fetching from the store: `read_pdf`, `read_docx`, `read_xlsx`,
-`read_text` return capped, searchable slices with block ids (`p3.2`, `b12`,
-`t1.r3.c2`, `Mar!A1:C41`) and say what they left out. SQL over a sheet or CSV
-runs in DuckDB with file access sealed.
+**Reading** is one tool, `read_file`, which routes by type to the PDF, Word,
+Excel, text and image readers (`agent/tools/read_file.py`). It returns capped,
+searchable slices with block ids (`p3.2`, `b12`, `t1.r3.c2`, `Mar!A1:C41`); `at`
+picks the part in each type's terms. A file's first read in a turn starts with
+its map, built by code from the store (pages, sections, tables, sheets and their
+columns); each result says what it left out and the exact call that reads it,
+and the trimmer keeps the map when it stubs an old result. SQL over a sheet or
+CSV runs in DuckDB with file access sealed.
 
-**Writing** comes with the pdf, docx and xlsx skills. `create_document` turns
-Markdown into docx, pdf or xlsx, filling `{{file#t1}}`, `{{file!A1:C9}}` and
+**Writing** is `create_file`, always offered: Markdown into docx, pdf or xlsx, or
+a text file as written, filling `{{file#t1}}`, `{{file!A1:C9}}` and
 `{{file sql: ...}}` references from the files themselves; every file is written
 to a temp path, reopened to prove it parses, then moved, and never over an
-existing one. `edit_docx` and `set_cell` change one block or cell by address.
+existing one. The tools that change a document that exists arrive once one of
+its type is attached, named or read: `edit_docx` and `edit_xlsx` change one
+block or cell by address; `edit_text` changes a text or code file.
 
-**Changing words in a document that exists** is `replace_text(files, old, new, pages)`
+**Changing words in a document that exists** is `replace_in_doc(files, old, new, pages)`
 (`agent/tools/documents/replace.py`): no model, and the document never enters
 the context. A PDF is edited through PyMuPDF (`pdf_edit.py`, with `pdf_stream.py`
 to keep the page's reading order); a Word, Excel or PowerPoint file as a zip of
@@ -96,18 +102,15 @@ XML (`ooxml.py`), where only the text nodes change. Each copy is checked against
 its original before it is kept, and a turn's copies go into one `edited/` folder
 that downloads as a zip.
 
-**Deterministic pipelines** (`agent/tools/pipelines.py`), for work with a known
-shape. Code loops; the model answers one schema-constrained question per unit
-through `ModelCall` (`agent/runtime/model_call.py`, which honours Stop, the
-limits and the trace); code checks every value against its source and builds
-the file:
+**Reads across files** (`agent/tools/pipelines.py`), for work with a known shape.
+Code loops; where a model is needed it answers one schema-constrained question per
+unit through `ModelCall` (`agent/runtime/model_call.py`, which honours Stop, the
+limits and the trace), and code checks every value against its source:
 
-| tool | unit | check |
+| read | unit | check |
 |---|---|---|
-| `extract_table(files, columns, path, total)` | one file | each value appears in that file; total added with `Decimal` |
-| `write_summary(file, path)` | one section | every number appears in its section; asked once more, else left out |
-| `compare_documents(old, new, path)` | one change (difflib) | a description's numbers appear in the old or new text |
-| `fill_template(template, path, details)` | one template | each value appears in the user's details |
+| `read_file(path, fields=[...])` | one file | each value appears in that file; money totals added with `Decimal`; saved as a CSV that `create_file` references |
+| `read_file(path, against=earlier)` | one change (difflib, no model) | both sides quoted from the files; properties (pages, author, sheets, dimensions) compared too |
 
 Fill (web forms) and Key moments (videos) in the extension use the same
 `ModelCall`. Skill scripts (merge, split, convert) run through `run_skill`: an

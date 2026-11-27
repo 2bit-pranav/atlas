@@ -78,7 +78,7 @@ def edit_docx_block(src: Path, dst: Path, block: str, text: str) -> str:
         for p in rest:
             p._p.getparent().remove(p._p)
     else:
-        raise DocumentError(f"{block!r} is not a block id. Use the id read_docx printed: a paragraph "
+        raise DocumentError(f"{block!r} is not a block id. Use the id read_file printed: a paragraph "
                             "like b12, or a table cell like t1.r3.c2 (row 3, column 2).")
     doc.save(str(dst))
     return old

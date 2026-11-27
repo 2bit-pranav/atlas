@@ -1,6 +1,6 @@
 """The harder document tasks' graders (tests/live/harder.py), offline.
 
-A right answer is made the way the model should make it: create_document, with
+A right answer is made the way the model should make it: create_file, with
 references copying the data in. Each wrong one is a failure the evaluation saw
 (2026-11-12). Each grader must pass the first and fail the others.
 """
@@ -98,7 +98,7 @@ def test_handbook(tmp_path, inputs) -> None:
                                    "Every employee gets 24 days of paid leave.")
     facts = harder.g_handbook(run)
     assert _all(facts), [k for k, v in facts.items() if not v]
-    # The evaluation's failure: the reader's output written as the document. create_document now
+    # The evaluation's failure: the reader's output written as the document. create_file now
     # repairs that, so it is written past it here, as python-docx would have.
     from docx import Document
 

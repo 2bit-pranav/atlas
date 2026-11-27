@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-#: Formats `create_document` builds from Markdown. Text formats are written as is.
+#: Formats `create_file` builds from Markdown. Text formats are written as is.
 BINARY = {".docx", ".pdf", ".xlsx"}
 
 

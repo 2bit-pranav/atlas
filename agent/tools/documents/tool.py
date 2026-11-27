@@ -1,8 +1,9 @@
-"""Writing documents: create one from Markdown, change words inside one, or change one block or cell.
+"""Writing files: create one from Markdown, change words inside a document, or change one block or cell.
 
-These tools are not in the agent's list until a skill that writes is loaded
-(`SKILL_TOOLS`, registered by `runtime/skill_tools.py`): reading is global,
-writing comes with its skill, so the tool list a chat starts with stays small.
+`create_file` is always offered: it makes every new file, documents and text alike. The
+tools that change an existing document come with its type's skill (`SKILL_TOOLS`,
+registered by `runtime/skill_tools.py`) once a document of that type is attached,
+named or read, so the tool list a chat starts with stays small.
 
 The model writes **Markdown**, which a small model writes reliably, and these
 converters turn it into docx, pdf or xlsx. Hand-written JSON piped through
@@ -14,18 +15,18 @@ Guarantees:
 1. **Never a corrupt file.** Each document is written to a temporary file,
    reopened with its own library to prove it parses, and only then moved into
    place. A failure leaves the previous version untouched.
-2. **Never a lost file.** `create_document` does not replace an existing file:
+2. **Never a lost file.** `create_file` does not replace an existing file:
    it saves under a new name. After failed edits the model regenerated a whole
    workbook over the original, with one month's figures replaced by another's
    (decisions.md, 2026-11-03).
-3. **Edits by address.** `edit_docx` and `set_cell` take the block or cell the
+3. **Edits by address.** `edit_docx` and `edit_xlsx` take the block or cell the
    reader printed, and only for a version of the file this chat attached or read.
-   **Words changed in place.** `replace_text` changes words inside a copy of a PDF,
+   **Words changed in place.** `replace_in_doc` changes words inside a copy of a PDF,
    Word, Excel or PowerPoint file and nothing else (`replace.py`): an existing
    document is never read and made again to change it.
 4. **One precise error,** in words the model can act on, not a traceback.
 5. **Binary files are only written through these tools.** The tool policy
-   (`policy.py`) refuses the plain `write`/`edit` tools and shell text writes
+   (`policy.py`) refuses `edit_text` and shell text writes
    on .docx/.xlsx/.pdf/.pptx.
 """
 
@@ -47,13 +48,13 @@ from agent.tools.documents.references import REFERENCE, expand
 from agent.tools.documents.replace import SUPPORTED, Ambiguous, Outcome, page_set, pairs, replace_in
 from agent.tools.documents.xlsx import _check_xlsx
 
-#: Which writing tools each bundled skill brings with it.
+#: The tools that change an existing document of each type, in their fixed registration order.
 SKILL_TOOLS: dict[str, tuple[str, ...]] = {
-    "pdf": ("create_document", "replace_text", "write_summary", "compare_documents"),
-    "docx": ("create_document", "edit_docx", "replace_text", "write_summary", "compare_documents", "fill_template"),
-    "xlsx": ("create_document", "set_cell", "replace_text", "extract_table"),
+    "pdf": ("replace_in_doc",),
+    "docx": ("edit_docx", "replace_in_doc"),
+    "xlsx": ("edit_xlsx", "replace_in_doc"),
 }
-#: Files one replace_text call may change.
+#: Files one replace_in_doc call may change.
 MAX_REPLACE_FILES = 60
 #: Where a turn's changed copies go: one folder in the workspace, each copy under its own name.
 #: Not a file beside each original: asked for six PDFs twice, the chat had 17 (2026-11-15).
@@ -68,7 +69,7 @@ def _plain(text: Any) -> str:
 
 
 def skill_of(tool_name: str) -> str | None:
-    """The first skill that brings `tool_name`, for "load the docx skill first"."""
+    """The first skill that brings `tool_name`: a call to it before then registers it."""
     return next((s for s, names in SKILL_TOOLS.items() if tool_name in names), None)
 
 
@@ -165,8 +166,8 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
                    said: Callable[[], str] | None = None) -> dict[str, Any]:
     """The writing tools for one chat, by name. `resolve` places a path as every
     file tool does (`placement.locate`). `said` gives the user's own words in the chat:
-    what `replace_text` may write (None: not checked)."""
-    #: What replace_text made this turn, by source: its copy, and the replacements and pages that
+    what `replace_in_doc` may write (None: not checked)."""
+    #: What replace_in_doc made this turn, by source: its copy, and the replacements and pages that
     #: made it. Called again for a file, it makes that copy again from the original with these and
     #: the new ones together: a second call adds to the first, or corrects it, and never leaves
     #: two half-changed copies. One folder holds the turn's copies, whether the files came in one
@@ -185,9 +186,10 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
             return f"{target.name} has not been read in this chat, or it changed since. Read it first."
         return None
 
-    @tool(name="create_document")
-    def create_document(path: str, content: str, title: str = "") -> Any:
-        """Create a Word (.docx), PDF (.pdf) or Excel (.xlsx) file from Markdown. Also .md/.txt/.csv.
+    @tool(name="create_file")
+    def create_file(path: str, content: str, title: str = "") -> Any:
+        """Create a new file: Word (.docx), PDF (.pdf) or Excel (.xlsx) from Markdown, or a text file
+        (.md, .txt, .csv, .json, .html) saved exactly as written.
 
         Write the whole document as Markdown in `content`: # headings, paragraphs,
         **bold**, *italic*, - bullets, 1. numbered lists, tables
@@ -195,25 +197,25 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
         as ![caption](path) on their own line -- to keep a source document's
         images, copy the ![...](asset:...) lines its reader printed, exactly. For .xlsx,
         every Markdown table becomes a sheet named after the heading above it.
-        For a summary of a long document use write_summary; for a table from many files,
-        extract_table. Never retype a table or numbers from another file: put a reference on its own
+        Never retype a table or numbers from another file: put a reference on its own
         line and the data is copied in exactly: {{report.docx#t1}} (a Word table),
         {{sales.xlsx!North!A1:C41}} (cells), {{sales.xlsx sql: SELECT ...}} or
         {{orders.csv sql: SELECT region, SUM(total) FROM orders GROUP BY region}}.
         An existing file is never replaced: the new one gets a new name. To change words
-        in a document that exists, use replace_text: never read a document and create it again
-        to change it. For one paragraph or cell, edit_docx or set_cell.
+        in a document that exists, use replace_in_doc: never read a document and create it again
+        to change it. For one paragraph or cell, edit_docx or edit_xlsx.
 
         Args:
-            path: File name (saved in your workspace) or a full path, ending in .docx, .pdf or .xlsx.
-            content: The document, as Markdown.
+            path: File name (saved in your workspace) or a full path, ending in .docx, .pdf, .xlsx,
+                .md, .txt, .csv, .json or .html.
+            content: The document, as Markdown (a text file: its exact text).
             title: Optional document title.
         """
         asked = (place_new or resolve)(path)   # a new file: a bare name is the workspace's
         target = _free(asked, drafts)
         if not (said is not None and _CONVERT.search(said())) and (copied := retyped(content, store.texts(chat))):
             return _failed(f"this retypes {copied}, and a document made again by hand loses its layout and "
-                           "pictures. To change words in it, use replace_text: it keeps everything else. To make "
+                           "pictures. To change words in it, use replace_in_doc: it keeps everything else. To make "
                            "it another format, use its skill's conversion script. To reuse a table from it in a "
                            "new document, put a reference on its own line. A new document may quote a few words "
                            "of it, not copy it.")
@@ -241,21 +243,21 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
     def edit_docx(path: str, block: str, text: str) -> Any:
         """Change one paragraph or one table cell of a Word document, keeping everything else.
 
-        For a name or a word to change wherever it appears, use replace_text instead: one call
+        For a name or a word to change wherever it appears, use replace_in_doc instead: one call
         changes every place, headers included, and keeps the formatting inside each paragraph.
 
-        `block` is an id read_docx printed: a paragraph like b12, or a table cell like t1.r3.c2
+        `block` is an id read_file printed: a paragraph like b12, or a table cell like t1.r3.c2
         (table 1, row 3, column 2). `text` is the block's whole new text,
         e.g. block="t1.r3.c3", text="18 days".
 
         Args:
             path: The .docx file name in your workspace, or its full path.
-            block: The paragraph or cell id from read_docx.
+            block: The paragraph or cell id from read_file.
             text: The new text for that paragraph or cell.
         """
         target = resolve(path)
         if target.suffix.lower() != ".docx":
-            hint = " Use set_cell for a workbook." if target.suffix.lower() in (".xlsx", ".xlsm") else ""
+            hint = " Use edit_xlsx for a workbook." if target.suffix.lower() in (".xlsx", ".xlsm") else ""
             return _failed(f"{target.name} is not a .docx.{hint}")
         if (why := _current(target)) is not None:
             return _failed(why)
@@ -268,14 +270,14 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
         store.submit(target, chat)
         return f'Edited {shown(target)}, {block.strip()}: "{old[:200]}" is now "{text[:200]}".'
 
-    @tool(name="set_cell")
-    def set_cell(path: str, cell: str, value: str) -> Any:
-        """Set one cell of an Excel workbook, keeping everything else.
+    @tool(name="edit_xlsx")
+    def edit_xlsx(path: str, cell: str, value: str) -> Any:
+        """Set exactly one cell of an Excel workbook, keeping everything else.
 
-        For a name or a word to change wherever it appears, use replace_text instead: one call
-        changes every cell that has it.
+        Not for a name or a word that may appear in several cells: use replace_in_doc, which
+        changes every cell that has it in one call. "Change X to Y" is replace_in_doc.
 
-        `cell` is like B2, or Mar!B2 for a sheet other than the first; read_xlsx shows the
+        `cell` is like B2, or Mar!B2 for a sheet other than the first; read_file shows the
         row numbers and column letters. Numbers are stored as numbers,
         e.g. cell="Mar!B2", value="5000".
 
@@ -300,8 +302,8 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
         store.submit(target, chat)
         return f"Set {shown(target)}, {sheet}!{ref}: {old!r} is now {value!r}."
 
-    @tool(name="replace_text")
-    def replace_text(files: list[str], old: list[str], new: list[str], pages: str = "") -> Any:
+    @tool(name="replace_in_doc")
+    def replace_in_doc(files: list[str], old: list[str], new: list[str], pages: str | list[str] = "") -> Any:
         """Change words inside existing PDF, Word, Excel or PowerPoint files; everything else stays exactly as it is.
 
         Use it whenever the user wants the same document with some text changed or added: a name,
@@ -327,6 +329,8 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
             return _failed(f"old has {len(old)} texts and new has {len(new)}: give one new text for each old one, "
                            "in the same order")
         replacements = dict(zip(old, new, strict=True))
+        if isinstance(pages, list):   # pages=["1"]: every call of a 6-PDF edit failed validation (2026-11-26)
+            pages = ",".join(_plain(p) for p in pages)
         try:
             pairs(replacements)
             only = page_set(pages)
@@ -441,8 +445,8 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
         lines.append("The user sees the copies as a download in the chat.")
         return "\n".join(lines)
 
-    return {"create_document": create_document, "edit_docx": edit_docx, "set_cell": set_cell,
-            "replace_text": replace_text}
+    return {"create_file": create_file, "edit_docx": edit_docx, "edit_xlsx": edit_xlsx,
+            "replace_in_doc": replace_in_doc}
 
 
 __all__ = ["SKILL_TOOLS", "Drafts", "document_tools", "skill_of"]

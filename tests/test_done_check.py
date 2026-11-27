@@ -28,7 +28,7 @@ def test_a_broken_document_sends_the_model_back(tmp_path) -> None:
     check = _turn(ws, "Filter orders.csv to the North rows and save them as north.xlsx")
     (ws / "north.xlsx").write_text("id,region,total\n1,North,10\n")          # a script's CSV text, named .xlsx
     resume = _end(check, "Done: north.xlsx has the North rows.")
-    assert resume and "north.xlsx does not open" in resume and "create_document" in resume
+    assert resume and "north.xlsx does not open" in resume and "create_file" in resume
     assert _end(check, "Done.") is None                                       # once per turn
 
 
@@ -56,10 +56,11 @@ def test_announcing_the_next_step_and_stopping_is_not_done(tmp_path) -> None:
 
 def test_a_summary_must_have_read_the_document(tmp_path) -> None:
     check = _turn(tmp_path / "ws", "Write a one-page summary of review.pdf")
-    check._after_tool(SimpleNamespace(tool_use={"name": "read_pdf"}, result={"content": [{"text":
+    check._after_tool(SimpleNamespace(tool_use={"name": "read_file", "input": {"path": "review.pdf"}},
+                                      result={"content": [{"text": "Map of review.pdf: PDF, 16 pages.\n\n"
         "review.pdf: page 1 of 16. The other 15 pages are NOT shown\n\n--- page 1 of 16 ---\nIntro"}]}))
     resume = _end(check, "Here is the summary: the report is about water quality.")
-    assert resume and "read 1 of 16 pages of review.pdf" in resume and 'pages="2-16"' in resume
+    assert resume and "read 1 of 16 pages of review.pdf" in resume and 'at="2-16"' in resume
 
 
 def test_ordinary_answers_are_left_alone(tmp_path) -> None:
