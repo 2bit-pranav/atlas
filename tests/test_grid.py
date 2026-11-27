@@ -374,3 +374,14 @@ def test_a_full_path_glued_to_the_workspace_variable_is_checked_as_that_path(hom
     assert _call(policy, "delete_file", {"path": "$ATLAS_WORKSPACE" + model_path(target)})
     assert len(asked.calls) == 1 and target.exists()
     assert policy.scope.place("$ATLAS_WORKSPACE/report.docx") == policy.scope.workspace / "report.docx"
+
+
+def test_the_workspace_variable_before_an_allowed_folders_name_is_that_folder(home) -> None:
+    """`$ATLAS_WORKSPACE/Downloads/x.pdf`, with no Downloads in the workspace, was placed there: a delete
+    ran unasked and failed only because no such file was there (2026-11-27). It is the allowed folder's."""
+    policy, asked = _policy(home, answer="denied")
+    target = home / "Docs" / "notes.txt"
+    assert policy.scope.place("$ATLAS_WORKSPACE/Docs/notes.txt") == target
+    assert _call(policy, "delete_file", {"path": "$ATLAS_WORKSPACE/Docs/notes.txt"})
+    assert len(asked.calls) == 1 and target.exists()
+    assert policy.scope.place_new("$ATLAS_WORKSPACE/new.docx") == policy.scope.workspace / "new.docx"

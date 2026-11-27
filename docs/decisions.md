@@ -247,6 +247,25 @@ eye, missing a removed clause), and `edit_xlsx` over `replace_in_doc` for a name
 in two cells. And a summary of 16 dense pages lost its guarantee: a read shows
 about two of them, and the model stopped after four.
 
+**Tried and not kept: a long document's first read as every section in brief
+(2026-11-27; branch `experiment/summary-view`).** Code cut each document into
+sections (headings, outline, title lines; small neighbours joined to ~3k
+characters) and asked one checked question per section (a gist, up to five facts
+copied from it), stored by the section's hash and made in the background while
+idle. As an option the model never used it (0/6); as the default for a PDF over
+five pages it fixed summaries, 1/6 -> 10/10. It was not kept, because on the same
+tasks it made reading worse: a lookup in a 40-page manual 7 s -> 77 s; a question
+across sections of a real 36-page handbook 29-37 s -> 101 s (24 s once
+pre-summarised), with a worse answer, since the model answered from the summaries
+and stopped searching, and summaries lose the exact rule; and the background job
+added 4-6 s to most messages by holding the one GPU slot. What it taught:
+summaries navigate and sources answer; what the model is shown first changes how it
+behaves on every task, so a job's view must reach only that job; background work
+must wait for real idle time. Measured on the way: JSON-schema grammar costs ~11% of
+generation (88 -> 79 tok/s); a section summary takes 3-6 s; a yes/no scan over
+~52k tokens took 46 s. The tree, the summaries and their tests are kept on the
+branch for an overview job and the Ask job.
+
 **The model writes Markdown; code makes the file.** Hand-written JSON broke on
 the first apostrophe and the model then wrote text into a `.docx`. Every
 document is written to a temp file, reopened to prove it parses, then moved.

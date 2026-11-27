@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from agent.platform.winpaths import expand_workspace, windows_path
 from agent.safety.placement import locate
 from agent.safety.protected import Protected
+
+#: The workspace variable and its separator, as the model writes it.
+_WORKSPACE_PREFIX = re.compile(r"^(?:\$ATLAS_WORKSPACE|\$\{ATLAS_WORKSPACE\}|%ATLAS_WORKSPACE%)[/\\]+")
 
 
 @dataclass
@@ -34,7 +38,15 @@ class Scope:
         a relative one where the tools put it (`placement.locate`, else the
         workspace). The access check runs on this, so `../` cannot slip past.
         `$ATLAS_WORKSPACE/x` is the workspace's x, here as in the shell."""
-        raw = expand_workspace(raw, self.workspace)
+        expanded = expand_workspace(raw, self.workspace)
+        rest = _WORKSPACE_PREFIX.sub("", raw)
+        if expanded != raw and rest != raw and not Path(windows_path(expanded)).exists():
+            # `$ATLAS_WORKSPACE/Downloads/x.pdf` with no such folder in the workspace is placed like
+            # `Downloads/x.pdf`: placed in the workspace, a delete ran unasked and failed only because
+            # no such file was there (2026-11-27).
+            if found := locate(rest, self.workspace, self.folders):
+                return found
+        raw = expanded
         if raw.startswith("/") or Path(raw).is_absolute():
             return Path(windows_path(raw))
         return locate(raw, self.workspace, self.folders) or self.workspace / raw
