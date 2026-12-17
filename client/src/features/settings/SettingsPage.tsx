@@ -6,23 +6,13 @@ import { usePrefs } from "@/state/prefs"
 import { SECTIONS } from "@/features/settings/schema"
 import { Button } from "@/components/ui/Button"
 import { cn } from "@/lib/cn"
-import { Group, SectionHead } from "@/features/settings/layout"
+import { Group } from "@/features/settings/layout"
+import { own, type Field } from "@/features/settings/controls"
 import { FieldRow, OtherKeys } from "@/features/settings/FieldRow"
-import { GeneralSection } from "@/features/settings/sections/General"
-import { ConversationsSection } from "@/features/settings/sections/Conversations"
-import { ShortcutsSection } from "@/features/settings/sections/Shortcuts"
 
-const navItem = (id: string) => ({ id, title: SECTIONS.find((s) => s.id === id)?.title ?? id })
-/** Most-used first: what changes results, then the model; tuning under Advanced, in developer mode only. */
-const NAV = [
-  { id: "general", title: "General" },
-  navItem("agent"),
-  navItem("access"),
-  navItem("model"),
-  { id: "conversations", title: "Conversations" },
-  { id: "shortcuts", title: "Shortcuts" },
-]
-const ADVANCED = SECTIONS.filter((s) => s.advanced).map((s) => ({ id: s.id, title: s.title }))
+/** Most-used first; tuning under Advanced, in developer mode only. */
+const NAV = SECTIONS.filter((s) => !s.advanced)
+const ADVANCED = SECTIONS.filter((s) => s.advanced)
 /** A settings key as the user knows it: "model.name" -> "Model". */
 const LABELS = new Map(SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.fields.map((f) => [f.key, f.label] as const))))
 const labelOf = (key: string) => LABELS.get(key) ?? key
@@ -66,9 +56,10 @@ export function SettingsPage() {
   const answering = useAtlas((s) => s.run !== null)
   const [query, setQuery] = useState("")
   const q = query.trim().toLowerCase()
+  const shown = (f: Field) => own(f) || f.key in values
   // Every described field that matches, with its section, across all sections.
   const matches = useMemo(() => !q ? [] : SECTIONS.filter((s) => devMode || !s.advanced).flatMap((s) => s.groups.flatMap((g) =>
-    g.fields.filter((f) => f.key in values &&
+    g.fields.filter((f) => shown(f) &&
       [f.label, f.help ?? "", f.key, g.title].some((t) => t.toLowerCase().includes(q)))
       .map((f) => ({ field: f, where: `${s.title} · ${g.title}` })))), [q, values, devMode])
 
@@ -116,7 +107,7 @@ export function SettingsPage() {
 
             {q && (
               <div>
-                <SectionHead title={`Results for "${query.trim()}"`} text={matches.length ? `${matches.length} setting${matches.length > 1 ? "s" : ""}` : "No setting matches. Try another word."} />
+                <p className="mt-2 text-sm text-muted-foreground">{matches.length ? `${matches.length} setting${matches.length > 1 ? "s" : ""}` : "No setting matches. Try another word."}</p>
                 {matches.length > 0 && (
                   <div className="mt-4 divide-y rounded-xl border bg-card">
                     {matches.map(({ field, where }) => (
@@ -130,23 +121,19 @@ export function SettingsPage() {
                 )}
               </div>
             )}
-            {!q && section === "general" && <GeneralSection />}
             {!q && SECTIONS.filter((s) => s.id === section && (devMode || !s.advanced)).map((s) => (
               <div key={s.id}>
-                <SectionHead title={s.title} text={s.description} />
                 {s.groups.map((g) => (
                   <Group key={g.title} title={g.title}>
-                    {g.fields.filter((f) => f.key in values).map((f) => (
+                    {g.fields.filter(shown).map((f) => (
                       <FieldRow key={f.key} field={f} value={value(f.key)} restart={settings?.tiers[f.key] === "restart"}
                                 changed={f.key in draft} onChange={(v) => set(f.key, v)} />
                     ))}
                   </Group>
                 ))}
-                {s.id === "storage" && <OtherKeys values={values} value={value} set={set} tiers={settings?.tiers ?? {}} />}
+                {s.id === "server" && <OtherKeys values={values} value={value} set={set} tiers={settings?.tiers ?? {}} />}
               </div>
             ))}
-            {!q && section === "conversations" && <ConversationsSection />}
-            {!q && section === "shortcuts" && <ShortcutsSection />}
           </div>
         </div>
 

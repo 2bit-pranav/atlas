@@ -34,9 +34,11 @@ src/
                              transcript.ts (fold run events into parts; mirrors server/transcript.py)
   features/composer/         Composer, FileChip, MentionMenu; audio.ts (record the microphone,
                              re-encode as 16 kHz mono WAV)
-  features/settings/         SettingsPage, FieldRow, layout, sections/ (General, Conversations,
-                             Shortcuts); schema.ts (how settings.json is grouped)
-  features/skills/, mcp/, extension-page/   the Skills, MCP and Browser extension pages
+  features/settings/         SettingsPage, FieldRow, layout; sections/: one file per page, each a
+                             Section of groups and fields with their help (browser preferences
+                             and actions like Export use the pref and custom controls);
+                             schema.ts (page order), controls.ts (the field types)
+  features/skills/, mcp/   the Skills and MCP pages
   components/ui/             one component per file: Button, Switch, Notice, Empty, PageShell, Kbd, tip
   lib/                       cn.ts, format.ts, download.ts, time.ts, shortcuts.ts (the shortcut table)
 ```
@@ -107,12 +109,13 @@ Shared with the browser extension: `api.configureApi({base, token})` (the
 extension's backend and pairing token), `atlas.page` and `atlas.onClientCall`
 (the attached tab, and running `client_call` events there), and the
 `AnswerExtras` slot under answers (`state/slots.ts`). The web UI sets none of
-them. The Browser extension page (`features/extension-page/ExtensionPage.tsx`, `/extension`) finds
-the extension and connects it with `postMessage` (`atlas:hello`, `atlas:pair`;
-the content script answers `atlas:here`), and holds "Your details".
+them. Settings > Extension (`features/settings/sections/Extension.tsx`; the old `/extension`
+address, which the extension's Connect button opens, forwards there) finds the extension
+once per open Atlas and connects it with `postMessage` (`atlas:hello`, `atlas:pair`; the
+content script answers `atlas:here`). "Your details" is on Settings > General.
 
 "Show advanced settings" (Settings > General, a per-browser pref) shows the Advanced
-sections, the model overrides and the raw pairing token; it is off by default.
+sections, the model overrides and the raw pairing token (Server & storage); it is off by default.
 
 The tab's icon (`app/favicon.ts`) is the A mark with a dot: blue and pulsing
 while a task works, amber when it needs the user, green when one finished while
@@ -122,9 +125,8 @@ Control: Settings > Access holds the allowed folders, whether to ask outside
 them, and the approval timeout. The MCP page sets each tool On / Ask / Off.
 Approval cards ask in plain words ("OK to save invoices.xlsx in Reports?");
 a file operation keeps its exact path under Details, while a command, an
-install or anything after outside content always shows what runs. The
-Skills page shows each requirement as installed or missing, with one button
-for the missing ones.
+install or anything after outside content always shows what runs. A skill
+card shows only its name, description, switch, token cost and script count.
 
 ## The task view (web app only)
 
@@ -198,9 +200,9 @@ browser over DevTools with real waiting instead.
 ## Adding a setting to the UI
 
 Add the key to `agent/config/settings.py` (and `TIERS`). It appears under
-Storage → Other with a generic control straight away. To place it in a section
-with a label, help text and a proper control, add a `Field` to
-`features/settings/schema.ts`. RESTART-tier keys get the "restart" badge
+Server & storage → Other with a generic control straight away. To place it on a page
+with a label, help text and a proper control, add a `Field` to that page's file in
+`features/settings/sections/`. RESTART-tier keys get the "restart" badge
 automatically.
 
 ## Non-Obvious Invariants & Footguns
@@ -221,7 +223,7 @@ automatically.
   dependency (a route, `window.location`) breaks the side panel; use the slots in
   `state/slots.ts` and `configureApi` instead.
 - **Settings keys must exist in `TIERS`** (`agent/config/settings.py`) before
-  `schema.ts` can show them; a schema key the backend does not know is a 422 on save.
+  a page in `features/settings/sections/` can show them; a schema key the backend does not know is a 422 on save.
 - **Approval cards always show the exact text** for a command, an install, or
   anything after outside content. A friendlier summary there could hide what is
   being approved.

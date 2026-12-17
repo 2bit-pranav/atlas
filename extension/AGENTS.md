@@ -39,7 +39,7 @@ npm run dev          # Edge with the extension loaded and hot reload
 
 `edge://extensions` (or `chrome://extensions`), Developer mode, Load unpacked:
 `extension/.output/chrome-mv3`. Then Connect, from the panel or from Atlas's
-Browser extension page: the page posts `atlas:pair` with the token, the
+Settings > Extension page: the page posts `atlas:pair` with the token, the
 content script (only on a local http page, only from that page's own window)
 relays it to the background worker, which keeps it only if that address is the
 one the extension is set to (default `http://127.0.0.1:8000`) and the backend
@@ -168,7 +168,7 @@ file; a faked drop got nothing.
 types, options; never their contents) to `/api/extension/fill`. The backend
 asks the model once, constrained by a JSON schema of those fields and their
 options, against the user's details (`<data>/profile.md`, edited in Settings
-> Browser extension and never readable by the extension). The values appear
+> General and never readable by the extension). The values appear
 over the fields with Apply / Discard; Apply sets them with input and change
 events. The form is never submitted. Password, OTP, CVV, card and captcha
 fields are never collected, nor is a field a person could not see (`seen` in

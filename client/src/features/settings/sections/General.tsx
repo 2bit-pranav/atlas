@@ -1,54 +1,95 @@
+import { useEffect, useState } from "react"
 import { Monitor } from "lucide-react"
+import * as api from "@/api/client"
+import { Button } from "@/components/ui/Button"
 import { setPrefs, usePrefs } from "@/state/prefs"
-import { Switch } from "@/components/ui/Switch"
 import { cn } from "@/lib/cn"
-import { Group, Row, SectionHead } from "@/features/settings/layout"
+import { type Section, pref } from "@/features/settings/controls"
 
-export function GeneralSection() {
-  const prefs = usePrefs()
+function Theme() {
+  const { theme } = usePrefs()
   return (
-    <div>
-      <SectionHead title="General" text="How this browser shows Atlas. Stored in the browser, not in settings.json." />
-      <Group title="Appearance">
-        <Row label="Theme">
-          <div className="flex rounded-lg border p-0.5">
-            {(["system", "light", "dark"] as const).map((t) => (
-              <button key={t} type="button" onClick={() => setPrefs({ theme: t })}
-                      className={cn("flex items-center gap-1 rounded-md px-2.5 py-1 text-xs capitalize",
-                                    prefs.theme === t ? "bg-accent font-medium" : "text-muted-foreground")}>
-                {t === "system" && <Monitor className="h-3 w-3" />}{t}
-              </button>
-            ))}
-          </div>
-        </Row>
-        <Row label="Show generation stats" help="Tokens, speed and time under each answer.">
-          <Switch checked={prefs.showStats} onChange={(v) => setPrefs({ showStats: v })} />
-        </Row>
-        <Row label="Show context meter" help="How full the context window is, under the message box.">
-          <Switch checked={prefs.showContextMeter} onChange={(v) => setPrefs({ showContextMeter: v })} />
-        </Row>
-        <Row label="Expand reasoning" help="Show the model's thinking open by default once it finishes.">
-          <Switch checked={prefs.expandReasoning} onChange={(v) => setPrefs({ expandReasoning: v })} />
-        </Row>
-        <Row label="Expand tool calls" help="Show each tool's arguments and output open by default.">
-          <Switch checked={prefs.expandTools} onChange={(v) => setPrefs({ expandTools: v })} />
-        </Row>
-      </Group>
-      <Group title="Scrolling">
-        <Row label="Auto-scroll while generating" help="Off: your message moves to the top and the answer grows below it, so you can read from the start. On: the view follows the newest text.">
-          <Switch checked={prefs.autoScroll} onChange={(v) => setPrefs({ autoScroll: v })} />
-        </Row>
-      </Group>
-      <Group title="Input">
-        <Row label="Enter sends" help="Off: Enter adds a line and Ctrl+Enter sends.">
-          <Switch checked={prefs.sendOnEnter} onChange={(v) => setPrefs({ sendOnEnter: v })} />
-        </Row>
-      </Group>
-      <Group title="Advanced">
-        <Row label="Show advanced settings" help="Sampling, recovery and limits, llama-server and ports, the model overrides, and the extension's pairing token.">
-          <Switch checked={prefs.devMode} onChange={(v) => setPrefs({ devMode: v })} />
-        </Row>
-      </Group>
+    <div className="flex rounded-lg border p-0.5">
+      {(["system", "light", "dark"] as const).map((t) => (
+        <button key={t} type="button" onClick={() => setPrefs({ theme: t })}
+                className={cn("flex items-center gap-1 rounded-md px-2.5 py-1 text-xs capitalize",
+                              theme === t ? "bg-accent font-medium" : "text-muted-foreground")}>
+          {t === "system" && <Monitor className="h-3 w-3" />}{t}
+        </button>
+      ))}
     </div>
   )
+}
+
+/** The details the extension's form fill uses. They stay on this computer. */
+function Details() {
+  const [text, setText] = useState<string | null>(null)
+  const [saved, setSaved] = useState("")
+  useEffect(() => {
+    api.getProfile().then((r) => {
+      setText(r.text)
+      setSaved(r.text)
+    }).catch(() => setText(""))
+  }, [])
+  return (
+    <div className="space-y-2">
+      <textarea rows={6} value={text ?? ""} onChange={(e) => setText(e.target.value)}
+                placeholder={"Name: Your Name\nRoll no: 21CS045\nEmail: you@example.com\nPhone: +91 98765 43210\nAddress: 12 Lake Road, Pune 411001"}
+                className="w-full rounded-md border bg-background p-2.5 font-mono text-xs leading-relaxed outline-none focus:ring-2 focus:ring-ring/30" />
+      <div className="flex justify-end">
+        <Button size="sm" disabled={text === null || text === saved} onClick={async () => setSaved((await api.putProfile(text ?? "")).text)}>
+          {text !== null && text !== saved ? "Save details" : "Saved"}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export const general: Section = {
+  id: "general",
+  title: "General",
+  groups: [
+    {
+      title: "Appearance",
+      fields: [
+        { key: "pref.theme", label: "Theme", control: { type: "custom", component: Theme } },
+        { key: "pref.showStats", label: "Show generation stats", control: pref("showStats"),
+          help: "Shows speed and time under each answer." },
+        { key: "pref.showContextMeter", label: "Show context meter", control: pref("showContextMeter"),
+          help: "Shows how full the chat is, under the message box." },
+        { key: "pref.expandReasoning", label: "Expand reasoning", control: pref("expandReasoning"),
+          help: "Opens the model's thinking by default." },
+        { key: "pref.expandTools", label: "Expand tool calls", control: pref("expandTools"),
+          help: "Opens each step's details by default." },
+      ],
+    },
+    {
+      title: "Scrolling",
+      fields: [
+        { key: "pref.autoScroll", label: "Auto-scroll while generating", control: pref("autoScroll"),
+          help: "Follows the answer as it's written." },
+      ],
+    },
+    {
+      title: "Input",
+      fields: [
+        { key: "pref.sendOnEnter", label: "Enter sends", control: pref("sendOnEnter"),
+          help: "When off, Enter adds a new line and Ctrl+Enter sends." },
+      ],
+    },
+    {
+      title: "Your details",
+      fields: [
+        { key: "profile", label: "Personal details", control: { type: "custom", component: Details, wide: true },
+          help: "Used to fill forms in your browser. One per line. They stay on this computer." },
+      ],
+    },
+    {
+      title: "Advanced",
+      fields: [
+        { key: "pref.devMode", label: "Show advanced settings", control: pref("devMode"),
+          help: "Shows settings for tuning the model and the server." },
+      ],
+    },
+  ],
 }

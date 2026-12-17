@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, Download, FolderOpen, Loader2, Package, Trash2, Upload } from "lucide-react"
+import { Download, Loader2, Package, Trash2, Upload } from "lucide-react"
 
 import * as api from "@/api/client"
 import type { Skill, SkillInstallResult } from "@/api/types"
@@ -43,7 +43,7 @@ export function SkillsPage() {
   return (
     <PageShell
       title="Skills"
-      description="Folders with a SKILL.md. The model sees each skill's name and description, and loads the full instructions only when it decides one applies."
+      description="Skills teach Atlas how to do specific tasks. Atlas loads one only when it needs it."
     >
       <InstallCard
         onInstalled={(result) => {
@@ -82,13 +82,6 @@ export function SkillsPage() {
               }}
               onDelete={async () => {
                 const next = await run(() => api.deleteSkill(skill.folder))
-                if (next) setSkills(next)
-              }}
-              onRequirements={async () => {
-                const out = await run(() => api.installRequirements(skill.folder))
-                if (out) setNotice(out.ok ? `Installed what ${skill.name} needs.`
-                                          : `Install failed:\n${out.output}`)
-                const next = await run(api.listSkills)
                 if (next) setSkills(next)
               }}
             />
@@ -200,82 +193,32 @@ function InstallCard({ onInstalled, run }: {
   )
 }
 
-function SkillCard({ skill, onToggle, onDelete, onRequirements }: {
+function SkillCard({ skill, onToggle, onDelete }: {
   skill: Skill
   onToggle: (enabled: boolean) => void
   onDelete: () => void
-  onRequirements: () => void
 }) {
   const [confirm, setConfirm] = useState(false)
-  const heavy = skill.tokens > 2500
-  const missing = skill.requirements.filter((r) => !r.installed).length
   return (
     <div className={cn("flex flex-col rounded-xl border bg-card p-4", !skill.enabled && "opacity-70")}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold">{skill.name}</span>
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              {skill.bundled ? "bundled" : "installed"}
-            </span>
-          </div>
+          <span className="truncate text-sm font-semibold">{skill.name}</span>
           <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{skill.error ?? skill.description}</p>
         </div>
         <Switch checked={skill.enabled} disabled={Boolean(skill.error)} onChange={onToggle} label={`Enable ${skill.name}`} />
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        <span className={cn(heavy && "text-amber-600 dark:text-amber-400")} title="Tokens added to the context when the model loads this skill">
-          ~{skill.tokens.toLocaleString()} tokens when loaded
-        </span>
-        <span>{skill.scripts.length ? `${skill.scripts.length} script${skill.scripts.length > 1 ? "s" : ""}` : "no scripts"}</span>
-        {skill.origin?.source && <span className="truncate font-mono" title={skill.origin.command ?? skill.origin.source}>{skill.origin.source}</span>}
-      </div>
-
-      {(heavy || skill.requirements.length > 0) && (
-        <div className="mt-3 space-y-2 rounded-lg bg-muted/40 p-2.5 text-[11px]">
-          {heavy && (
-            <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-              <AlertTriangle className="mt-px h-3 w-3 shrink-0" />
-              Long instructions. A small model may follow them poorly, and they take a large share of a 32k window.
-            </p>
-          )}
-          {skill.requirements.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap gap-1">
-                {skill.requirements.map((r) => (
-                  <span key={r.manager + r.package}
-                        title={`${r.manager}${r.scope === "global" ? " (global)" : ""}: ${r.installed ? "installed" : "missing"}`}
-                        className={cn("rounded px-1.5 py-0.5 font-mono",
-                                      r.installed ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                                                  : "bg-amber-500/15 text-amber-700 dark:text-amber-400")}>
-                    {r.installed ? "✓" : "✗"} {r.package}
-                  </span>
-                ))}
-              </div>
-              {missing > 0 && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">{missing} missing: its scripts may fail.</span>
-                  <Button size="sm" variant="outline" onClick={onRequirements}>Install {missing}</Button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="mt-auto flex items-center justify-end gap-1 pt-3">
-        <span className="mr-auto flex items-center gap-1 truncate text-[11px] text-muted-foreground" title={skill.path}>
-          <FolderOpen className="h-3 w-3 shrink-0" />
-          <span className="truncate font-mono">skills/{skill.folder}</span>
-        </span>
+      <div className="mt-auto flex items-center gap-3 pt-3 text-[11px] text-muted-foreground">
+        <span title="Added to the chat when Atlas loads this skill">~{skill.tokens.toLocaleString()} tokens</span>
+        <span>{skill.scripts.length} script{skill.scripts.length === 1 ? "" : "s"}</span>
         {!skill.bundled && (confirm ? (
-          <>
+          <span className="ml-auto flex gap-1">
             <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button>
             <Button size="sm" variant="destructive" onClick={onDelete}>Delete</Button>
-          </>
+          </span>
         ) : (
-          <Button size="sm" variant="ghost" onClick={() => setConfirm(true)} title="Delete this skill">
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setConfirm(true)} title="Delete this skill">
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         ))}

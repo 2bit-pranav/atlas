@@ -16,7 +16,7 @@ deleted from the UI, because deleting them would show up as a source change.
 Community skills are written for large coding agents. Two things are reported
 so the user can judge fit for a 2B model before relying on one: how many tokens
 the SKILL.md body costs when loaded, and what it needs installed
-(`requirements.py`), which the user installs from the Skills page.
+(`requirements.py`; `POST /skills/{folder}/requirements` installs it, no longer offered on the page).
 """
 
 from __future__ import annotations

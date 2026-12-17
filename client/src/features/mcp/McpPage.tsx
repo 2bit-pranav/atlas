@@ -56,7 +56,7 @@ export function McpPage() {
   return (
     <PageShell
       title="MCP servers"
-      description="Model Context Protocol servers add tools to the agent. Local servers run on this machine; remote ones send what the agent passes them to another computer."
+      description="Connect apps and services to give Atlas more tools."
       actions={<Button onClick={() => setDraft({ name: "", config: '{\n  "command": "npx",\n  "args": ["-y", "package-name"]\n}' })}><Plus className="h-4 w-4" />Add server</Button>}
     >
       <div className="rounded-xl border bg-card p-4">

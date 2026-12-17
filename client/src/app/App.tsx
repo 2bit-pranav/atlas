@@ -9,7 +9,6 @@ import { Sidebar } from "@/app/Sidebar"
 import { SettingsPage } from "@/features/settings/SettingsPage"
 import { SkillsPage } from "@/features/skills/SkillsPage"
 import { McpPage } from "@/features/mcp/McpPage"
-import { ExtensionPage } from "@/features/extension-page/ExtensionPage"
 import { ChatRoute } from "@/app/ChatRoute"
 import { DeleteDialog } from "@/app/DeleteChatDialog"
 import { useFavicon } from "@/app/favicon"
@@ -147,7 +146,8 @@ export function App() {
               <Route path="/settings/:section" element={<SettingsPage />} />
               <Route path="/skills" element={<SkillsPage />} />
               <Route path="/mcp" element={<McpPage />} />
-              <Route path="/extension" element={<ExtensionPage />} />
+              {/* The extension's own Connect button opens /extension?connect=1. */}
+              <Route path="/extension" element={<ToExtensionSettings />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
@@ -161,4 +161,9 @@ export function App() {
       }} />
     </div>
   )
+}
+
+/** The old extension page's address, kept with its `?connect=1`. */
+function ToExtensionSettings() {
+  return <Navigate to={`/settings/extension${useLocation().search}`} replace />
 }

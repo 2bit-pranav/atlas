@@ -6,6 +6,7 @@ import type { ModelCaps, ModelList } from "@/api/types"
 import { cn } from "@/lib/cn"
 import { Group, Row } from "@/features/settings/layout"
 import { atlas, useAtlas } from "@/state/store"
+import { setPrefs, usePrefs } from "@/state/prefs"
 
 const inputClass = "h-8 rounded-md border bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring/30"
 
@@ -13,13 +14,14 @@ export function FieldRow({ field, value, restart, changed, onChange }: {
   field: Field; value: unknown; restart: boolean; changed: boolean; onChange: (v: unknown) => void
 }) {
   const c = field.control
+  const prefs = usePrefs()
   const badge = (
     <>
       {restart && <span className="rounded bg-amber-500/15 px-1.5 py-px text-[10px] font-medium text-amber-700 dark:text-amber-400">restart</span>}
       {changed && <span className="h-1.5 w-1.5 rounded-full bg-primary" title="Unsaved" />}
     </>
   )
-  const wide = c.type === "textarea" || c.type === "list" || (c.type === "text" && String(value ?? "").length > 24)
+  const wide = c.type === "textarea" || c.type === "list" || (c.type === "custom" && c.wide) || (c.type === "text" && String(value ?? "").length > 24)
   let control: React.ReactNode
   switch (c.type) {
     case "toggle":
@@ -52,6 +54,12 @@ export function FieldRow({ field, value, restart, changed, onChange }: {
       break
     case "model":
       control = <ModelSelect value={String(value ?? "")} onChange={onChange} />
+      break
+    case "pref":
+      control = <Switch checked={Boolean(prefs[c.pref])} onChange={(v) => setPrefs({ [c.pref]: v })} label={field.label} />
+      break
+    case "custom":
+      control = <c.component />
       break
     case "exaKey":
       control = <ExaKey />
