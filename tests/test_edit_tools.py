@@ -1,5 +1,4 @@
-"""Writing tools (agent/tools/documents/tool.py, blocks.py) and their registration
-with a skill (agent/runtime/skill_tools.py)."""
+"""Writing tools (agent/tools/documents/tool.py, blocks.py): addressed edits, moves, drafts."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ import pytest
 from helpers import text_of
 
 from agent.ingest.store import Store
-from agent.runtime.skill_tools import SkillTools
 from agent.tools.doc_reading import doc_read_tools
 from agent.tools.documents.tool import document_tools
 
@@ -59,71 +57,136 @@ def _owned(env, path: Path) -> None:
     assert sha and env.store.wait(sha, lambda e: e["status"] == "ready", 30)
 
 
-def test_edit_docx_changes_one_cell_and_nothing_else(env) -> None:
+def test_a_cell_id_changes_one_cell_and_nothing_else(env) -> None:
     from docx import Document
 
     path = _docx(env.ws / "s.docx")
     _owned(env, path)
-    out = env.edit_docx(path="s.docx", block="t1.r3.c3", text="18 days")
-    assert '"23 days" is now "18 days"' in out
+    out = text_of(env.edit_file(path="s.docx", old=["t1.r3.c3"], new=["18 days"]))
+    assert 'cell: "23 days" -> "18 days"' in out
     d = Document(str(path))
     assert [c.text for c in d.tables[0].rows[2].cells] == ["Brightline", "9.85", "18 days"]
     assert d.tables[0].rows[1].cells[2].text == "14 days"
     assert d.paragraphs[1].text == "Keep Northwind as the main supplier."
 
 
-def test_edit_docx_paragraph_keeps_its_style(env) -> None:
+def test_a_paragraph_id_keeps_its_style_and_several_lines_make_paragraphs(env) -> None:
     from docx import Document
 
     path = _docx(env.ws / "s.docx")
     _owned(env, path)
-    env.edit_docx(path="s.docx", block="b1", text="Supplier review 2026")
+    env.edit_file(path="s.docx", old=["b1"], new=["Supplier review 2026"])
     p = Document(str(path)).paragraphs[0]
     assert p.text == "Supplier review 2026" and p.style.name == "Heading 1"
+    _owned(env, path)
+    env.edit_file(path="s.docx", old=["b2"], new=["Keep Northwind.\nReview it in May."])
+    assert [q.text for q in Document(str(path)).paragraphs[1:3]] == ["Keep Northwind.", "Review it in May."]
 
 
-def test_reader_ids_are_the_edit_addresses(env) -> None:
-    """What read_docx prints for a cell is what edit_docx takes."""
+def test_reader_ids_are_the_edit_addresses_and_its_marks_are_never_written(env) -> None:
+    """What read_docx prints for a cell is what edit_file takes; the marks it prints around the text,
+    copied into an edit, are not the document's words (2026-12-17: four edits found nothing)."""
+    from docx import Document
+
     _docx(env.ws / "s.docx")
     _, read_docx, _ = doc_read_tools(env.store, "c1", lambda p: env.ws / p, env.ws)
     out = read_docx(path="s.docx")
     assert "r3: Brightline | 9.85 | 23 days" in out and "t1.rROW.cCOL" in out
-    env.edit_docx(path="s.docx", block="t1.r3.c3", text="18 days")
+    env.edit_file(path="s.docx", old=["t1.r3.c3"], new=["18 days"])
     assert "r3: Brightline | 9.85 | 18 days" in read_docx(path="s.docx")   # re-ingested after the edit
+    out = text_of(env.edit_file(path="s.docx", old=["[b2] Keep Northwind as the main supplier."],
+                                new=["[b2] Keep Brightline as the main supplier."]))
+    assert "Edited 1 of 1 file" in out, out
+    assert Document(str(env.ws / "s.docx")).paragraphs[1].text == "Keep Brightline as the main supplier."
 
 
 def test_bad_addresses_say_what_exists(env) -> None:
     path = _docx(env.ws / "s.docx")
     _owned(env, path)
-    assert "rows are r1-r3" in text_of(env.edit_docx(path="s.docx", block="t1.r9.c1", text="x"))
-    assert "paragraphs are b1-b" in text_of(env.edit_docx(path="s.docx", block="b99", text="x"))
-    assert "not a block id" in text_of(env.edit_docx(path="s.docx", block="| Brightline | 9.85 |", text="x"))
+    assert "rows are r1-r3" in text_of(env.edit_file(path="s.docx", old=["t1.r9.c1"], new=["x"]))
+    assert "paragraphs are b1-b" in text_of(env.edit_file(path="s.docx", old=["b99"], new=["x"]))
+    assert 'give new="" to delete it' in text_of(env.edit_file(path="s.docx", old=["t1"], new=["x"]))
 
 
 def test_an_unread_or_changed_file_is_not_edited_by_address(env) -> None:
     path = _docx(env.ws / "s.docx")
-    assert "Read it first" in text_of(env.edit_docx(path="s.docx", block="b1", text="x"))   # never read here
+    assert "Read it first" in text_of(env.edit_file(path="s.docx", old=["b1"], new=["x"]))   # never read here
     _owned(env, path)
     from docx import Document
 
     d = Document(str(path))
     d.add_paragraph("added elsewhere")
     d.save(str(path))                                                                    # changed since
-    assert "Read it first" in text_of(env.edit_docx(path="s.docx", block="b1", text="x"))
+    assert "Read it first" in text_of(env.edit_file(path="s.docx", old=["b1"], new=["x"]))
+    # Text needs no ids, so it needs no read.
+    assert "Edited 1 of 1 file" in text_of(env.edit_file(path="s.docx", old=["added elsewhere"], new=["added here"]))
 
 
-def test_set_cell_sets_a_number_and_keeps_the_rest(env) -> None:
+def test_a_cell_is_set_to_a_number_and_the_rest_is_kept(env) -> None:
     from openpyxl import load_workbook
 
     path = _xlsx(env.ws / "sales.xlsx")
     _owned(env, path)
-    out = env.edit_xlsx(path="sales.xlsx", cell="Mar!B2", value="5000")
-    assert "4100.5 is now '5000'" in out
+    out = text_of(env.edit_file(path="sales.xlsx", old=["Mar!B2", "B3"], new=["5000", "7"]))
+    assert "Mar!B2: 4100.5 -> 5000" in out and "Jan!B3: 3400.5 -> 7" in out
     wb = load_workbook(str(path))
     assert wb["Mar"]["B2"].value == 5000 and wb["Mar"]["B3"].value == 2950.25
-    assert wb["Jan"]["B2"].value == 1200 and wb["Jan"]["B3"].value == 3400.5
-    assert "Sheets: Jan, Mar" in text_of(env.edit_xlsx(path="sales.xlsx", cell="Apr!B2", value="1"))
-    assert "not a cell" in text_of(env.edit_xlsx(path="sales.xlsx", cell="North", value="1"))
+    assert wb["Jan"]["B2"].value == 1200 and wb["Jan"]["B3"].value == 7
+    _owned(env, path)
+    assert "Sheets: Jan, Mar" in text_of(env.edit_file(path="sales.xlsx", old=["Apr!B2"], new=["1"]))
+
+
+def _handbook(path: Path) -> Path:
+    from docx import Document
+
+    d = Document()
+    d.add_heading("Staff handbook", 0)
+    d.add_heading("Directory", 1)
+    t = d.add_table(rows=2, cols=2)
+    t.cell(0, 0).text, t.cell(0, 1).text, t.cell(1, 0).text, t.cell(1, 1).text = "Name", "Role", "Asha", "Engineer"
+    d.add_heading("Leave policy", 1)
+    d.add_paragraph("Every employee gets 24 days of paid leave.")
+    d.add_heading("Expenses", 1)
+    d.add_paragraph("Claims above 300 euros need a manager's sign-off.")
+    d.add_heading("Travel", 2)
+    d.add_paragraph("Book through the portal.")
+    d.save(str(path))
+    return path
+
+
+def test_a_section_moves_whole_with_its_formatting(env) -> None:
+    """Reordering by retyping lost the styles; refusing the retype left no way at all (2026-12-17)."""
+    from docx import Document
+
+    path = _handbook(env.ws / "h.docx")
+    _owned(env, path)
+    out = text_of(env.edit_file(path="h.docx", old=[], new=[], move="section 3", before="section 2"))
+    assert "moved before section 2" in out and "read it again" in out
+    d = Document(str(path))
+    heads = [(p.text, p.style.name) for p in d.paragraphs if p.style.name.startswith("Heading")]
+    assert heads == [("Directory", "Heading 1"), ("Expenses", "Heading 1"), ("Travel", "Heading 2"),
+                     ("Leave policy", "Heading 1")]
+    assert [p.text for p in d.paragraphs][-1] == "Every employee gets 24 days of paid leave."
+    assert len(d.tables) == 1 and d.tables[0].cell(1, 1).text == "Engineer"
+    _owned(env, path)
+    assert "is inside" in text_of(env.edit_file(path="h.docx", old=[], new=[], move="section 2", before="section 2.1"))
+    assert "no section 9" in text_of(env.edit_file(path="h.docx", old=[], new=[], move="section 9", before="end"))
+    # The place put where the text to change goes: the error names the call that works.
+    assert 'move="section 3", before="section 2"' in text_of(env.edit_file(path="h.docx", new=[], move="section 3",
+                                                                            old=["section 2"]))
+    out = text_of(env.edit_file(path="h.docx", old=[], new=[], move="b2", before="end"))
+    assert "moved to the end" in out and Document(str(path)).paragraphs[-1].text == "Directory"
+
+
+def test_blocks_are_deleted_by_id(env) -> None:
+    from docx import Document
+
+    path = _handbook(env.ws / "h.docx")
+    _owned(env, path)
+    env.edit_file(path="h.docx", old=["b5-b6", "t1"], new=["", ""])
+    d = Document(str(path))
+    assert "Expenses" not in [p.text for p in d.paragraphs] and not d.tables
+    assert "Travel" in [p.text for p in d.paragraphs]
 
 
 def test_create_document_never_replaces_a_file(env) -> None:
@@ -135,108 +198,6 @@ def test_create_document_never_replaces_a_file(env) -> None:
     assert "left unchanged, so this is saved as sales-2.xlsx" in out
     assert path.read_bytes() == before
     assert load_workbook(str(env.ws / "sales-2.xlsx"))["Mar"]["B2"].value == 1
-
-
-class _State:
-    """The agent's state as the skills plugin and SkillTools use it: get and set."""
-
-    def __init__(self, data: dict) -> None:
-        self.data = data
-
-    def get(self, key: str):
-        return self.data.get(key)
-
-    def set(self, key: str, value) -> None:
-        self.data[key] = value
-
-
-def _agent(tools: dict, active: list[str]):
-    from strands.tools.registry import ToolRegistry
-
-    registry = ToolRegistry()
-    registry.process_tools([t for name, t in tools.items() if name == "read_text"])
-    return SimpleNamespace(tool_registry=registry, state=_State({"agent_skills": {"activated_skills": active}}))
-
-
-def _writers(env) -> dict:
-    return {"edit_docx": env.edit_docx, "edit_xlsx": env.edit_xlsx, "replace_in_doc": env.replace_in_doc}
-
-
-def test_a_skill_brings_its_tools_in_one_fixed_order(env) -> None:
-    from agent.tools.reading import read_tools
-
-    text, _ = read_tools(lambda p: env.ws / p, lambda p: p.name, False)
-    hook = SkillTools(_writers(env))
-    a = _agent({"read_text": text}, [])
-    hook.sync(a)
-    assert list(a.tool_registry.registry) == ["read_text"]                    # nothing in play: read only
-    a = _agent({"read_text": text}, ["xlsx", "docx"])
-    hook.sync(a)
-    b = _agent({"read_text": text}, ["docx", "xlsx"])
-    hook.sync(b)
-    order = ["read_text", "edit_docx", "replace_in_doc", "edit_xlsx"]
-    assert list(a.tool_registry.registry) == list(b.tool_registry.registry) == order
-    hook.sync(b)                                                              # idempotent
-    assert list(b.tool_registry.registry) == order
-    off = SkillTools({k: v for k, v in _writers(env).items() if k != "edit_xlsx"})   # switched off in settings
-    c = _agent({"read_text": text}, ["xlsx"])
-    off.sync(c)
-    assert list(c.tool_registry.registry) == ["read_text", "replace_in_doc"]
-
-
-def test_a_message_naming_a_document_starts_with_its_tools(env) -> None:
-    """The model tried `write` on a .docx before the document tool in 8 of 19 writing runs (2026-11-12)."""
-    from agent.runtime.skill_tools import for_message
-    from agent.tools.reading import read_tools
-
-    assert for_message("Put the 12 invoices into one spreadsheet", ["inv01.pdf"]) == {"xlsx", "pdf"}
-    assert for_message("Make handbook_v2.docx from this", []) == {"docx"}
-    assert for_message("summarise this in a Word document", []) == {"docx"}
-    assert for_message("what is the capital of France?", ["notes.txt"]) == set()
-    assert for_message("filter orders", ["orders.csv"]) == {"xlsx"}
-
-    text, _ = read_tools(lambda p: env.ws / p, lambda p: p.name, False)
-    hook = SkillTools(_writers(env), preload={"xlsx"})
-    a = _agent({"read_text": text}, [])
-    hook.sync(a)
-    assert list(a.tool_registry.registry) == ["read_text", "edit_xlsx", "replace_in_doc"]
-    a.state.set("agent_skills", {"activated_skills": ["docx"]})              # loading a skill keeps them
-    hook.sync(a)
-    assert list(a.tool_registry.registry) == ["read_text", "edit_docx", "replace_in_doc", "edit_xlsx"]
-
-
-def test_reading_a_document_or_a_refused_edit_brings_its_tools_and_the_next_turn_keeps_them(env) -> None:
-    from agent.tools.reading import read_tools
-
-    text, _ = read_tools(lambda p: env.ws / p, lambda p: p.name, False)
-    hook = SkillTools(_writers(env))
-    a = _agent({"read_text": text}, [])
-    hook._after_tool(SimpleNamespace(tool_use={"name": "read_file", "input": {"path": "notes.csv"}}, agent=a, result={}))
-    assert list(a.tool_registry.registry) == ["read_text"]                    # a CSV brings no document tools
-    hook._after_tool(SimpleNamespace(tool_use={"name": "read_file", "input": {"path": "report.docx"}}, agent=a,
-                                     result={"status": "error"}))
-    assert list(a.tool_registry.registry) == ["read_text"]                    # a failed read brings nothing
-    hook._after_tool(SimpleNamespace(tool_use={"name": "read_file", "input": {"path": "report.docx"}}, agent=a, result={}))
-    assert list(a.tool_registry.registry) == ["read_text", "edit_docx", "replace_in_doc"]
-    hook._after_tool(SimpleNamespace(tool_use={"name": "edit_text", "input": {"path": "sales.xlsx"}}, agent=a, result={}))
-    assert list(a.tool_registry.registry) == ["read_text", "edit_docx", "replace_in_doc", "edit_xlsx"]
-    # The next turn is a new agent from the snapshot: the state brings the same tools, no message needed.
-    b = _agent({"read_text": text}, [])
-    b.state.data.update(a.state.data)
-    SkillTools(_writers(env)).sync(b)
-    assert list(b.tool_registry.registry) == ["read_text", "edit_docx", "replace_in_doc", "edit_xlsx"]
-
-
-def test_a_locked_tool_called_by_name_is_unlocked(env) -> None:
-    """policy._documents refuses it with "call it again"; by then it is registered."""
-    from agent.tools.reading import read_tools
-
-    text, _ = read_tools(lambda p: env.ws / p, lambda p: p.name, False)
-    hook = SkillTools(_writers(env))
-    a = _agent({"read_text": text}, [])
-    hook._after_tool(SimpleNamespace(tool_use={"name": "edit_xlsx", "input": {"path": "a.xlsx"}}, agent=a,
-                                     result={"status": "error"}))
-    assert list(a.tool_registry.registry) == ["read_text", "edit_xlsx", "replace_in_doc"]
 
 
 def test_a_draft_made_this_turn_may_be_made_again_but_never_a_file_from_before(tmp_path) -> None:
@@ -251,22 +212,6 @@ def test_a_draft_made_this_turn_may_be_made_again_but_never_a_file_from_before(t
     assert _free(draft, drafts) == draft
     assert _free(old, drafts) == tmp_path / "old-2.docx"
     assert _free(draft) == tmp_path / "summary-2.docx"          # no drafts known: never replaced
-
-
-def test_a_document_the_chat_read_is_not_retyped_into_a_new_one() -> None:
-    """Asked to change two cells of a PDF, the model typed the page out again (2026-11-16)."""
-    from agent.tools.documents.tool import retyped
-
-    page = [("journal.pdf", "Department of Information Technology LAB JOURNAL Academic Year 2026-27 Semester / "
-                            "Class VII / D20A,D20B Course Name Data Science Course Code 26ITPE741 Faculty Name "
-                            "Prof. Charusheela Nehete Batch / Division")]
-    again = ("# Department of Information Technology\n# LAB JOURNAL\n# Academic Year 2026-27 Semester / Class VII / "
-             "D20C\n# Course Name Data Science Course Code\n# 26ITPE741\n# Faculty Name Prof. Shilpa Wankhade")
-    assert retyped(again, page) == "journal.pdf"
-    summary = ("# Summary\n\nThe lab journal is for the Data Science course (26ITPE741) in the Department of "
-               "Information Technology, for the 2026-27 academic year.")
-    assert retyped(summary, page) is None
-    assert retyped("{{journal.pdf#t1}}\n\n![logo](asset:0123456789ab/p1-1.png)", page) is None
 
 
 def test_a_draft_asked_for_again_by_the_name_first_asked_is_made_again(tmp_path) -> None:
@@ -286,5 +231,5 @@ def test_a_draft_asked_for_again_by_the_name_first_asked_is_made_again(tmp_path)
 
 def test_pages_may_be_given_as_a_list(env) -> None:
     """pages=["1"] failed validation on every call of a six-PDF edit (2026-11-26)."""
-    schema = json.dumps(env.replace_in_doc.tool_spec["inputSchema"]["json"]["properties"]["pages"])
+    schema = json.dumps(env.edit_file.tool_spec["inputSchema"]["json"]["properties"]["pages"])
     assert '"array"' in schema and '"string"' in schema

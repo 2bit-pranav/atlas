@@ -77,14 +77,6 @@ def untrusted(text: str, source: str) -> str:
     return f'{_OPEN} source="{label}">\n{body}\n{_CLOSE}'
 
 
-_FENCED = re.compile(r"<untrusted\b[^>]*>.*?</untrusted>", re.S | re.I)
-
-
-def own_words(text: str) -> str:
-    """`text` without what is fenced inside it: a page sent with a message is not the user's words."""
-    return _FENCED.sub(" ", text)
-
-
 def unfenced(text: str) -> str:
     """The text inside a fence, as the tool returned it (for the UI and the trace)."""
     return FENCE.sub("", text)
@@ -92,8 +84,7 @@ def unfenced(text: str) -> str:
 
 #: Tools whose results are Atlas's own words (a sum, "Created x.docx"), not outside text.
 #: Every other tool's result is fenced, MCP tools and new tools included.
-OWN_WORDS = {"calculate", "dates", "create_file", "edit_text", "edit_docx", "edit_xlsx", "copy_file", "move_file",
-             "delete_file", "skills"}
+OWN_WORDS = {"calculate", "dates", "create_file", "copy_file", "move_file", "delete_file", "skills"}
 #: The argument that says where a result came from, for its label.
 _SOURCE_ARGS = ("path", "url", "query", "file", "old", "skill")
 
@@ -172,5 +163,5 @@ class InputFence:
                                            "and will ask before anything risky in this chat."})
 
 
-__all__ = ["FENCE", "OWN_WORDS", "PASS", "InputFence", "Rail", "Stage", "Verdict", "own_words", "run_rails",
+__all__ = ["FENCE", "OWN_WORDS", "PASS", "InputFence", "Rail", "Stage", "Verdict", "run_rails",
            "unfenced", "untrusted"]

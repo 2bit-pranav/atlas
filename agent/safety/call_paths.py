@@ -16,14 +16,11 @@ from agent.tools.documents.references import referenced
 #: What each of Atlas's file tools does to its `path`, for the floor and the grid.
 TOOL_ACTIONS = {
     **{name: "read" for name in ("read_file", "find_files", "list_folder", "copy_file")},
-    "create_file": "create", "edit_docx": "change", "edit_xlsx": "change", "edit_text": "change",
+    "create_file": "create", "edit_file": "change",
     "move_file": "change", "delete_file": "delete",
 }
 #: Other arguments that name files a tool reads.
-PIPELINE_INPUTS = {"read_file": ("against",),   # the earlier version it compares with
-                   # replace_in_doc reads `files` and writes changed copies into the workspace only
-                   # (documents/tool.py); grid.py adds its "change", so a tainted chat asks first.
-                   "replace_in_doc": ("files",)}
+PIPELINE_INPUTS = {"read_file": ("against",)}   # the earlier version it compares with
 
 
 def pipeline_inputs(name: str, args: dict[str, Any]) -> list[str]:

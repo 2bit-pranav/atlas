@@ -55,3 +55,17 @@ def test_a_hostile_header_is_refused_not_read(tmp_path: Path) -> None:
     (tmp_path / "not.gguf").write_bytes(b"PK\x03\x04")
     with pytest.raises(GGUFError):
         header(tmp_path / "not.gguf")
+
+
+def test_the_context_is_capped_at_the_setting_and_left_to_llama_cpp_to_fit(tmp_path: Path) -> None:
+    from agent.cli.launcher.services import context_args
+
+    model = _gguf(tmp_path / "q.gguf", {"general.architecture": "qwen35", "qwen35.context_length": 262144})
+    args = context_args(model, 32768)
+    assert "-c" not in args            # given -c, llama.cpp never shrinks it and the rest spills to shared memory
+    assert args[args.index("--override-kv") + 1] == "qwen35.context_length=int:32768"
+    assert args[args.index("--yarn-orig-ctx") + 1] == "262144"
+    # More than the model was trained on, or no header: exactly as asked.
+    assert context_args(_gguf(tmp_path / "s.gguf", {"general.architecture": "x", "x.context_length": 4096}),
+                        32768) == ["-c", "32768"]
+    assert context_args(tmp_path / "missing.gguf", 16384) == ["-c", "16384"]

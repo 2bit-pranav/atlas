@@ -75,7 +75,7 @@ search; the browser extension is in `extension/` (see its AGENTS.md to build and
 
 The same shape works for *"What changed between contract_v1.docx and
 contract_v2.docx?"* (`read_file` with `against`) and *"Fill in offer.docx from my
-details"* (`replace_in_doc` on its blanks). A summary of a long PDF covers only the
+details"* (`edit_file` on its blanks). A summary of a long PDF covers only the
 pages the model reads: two dense pages a read, and it stops early (an open problem,
 docs/decisions.md). In Edge, the side panel answers about the page you
 are on, fills Google Forms from your details (you click Apply; it never submits)

@@ -62,7 +62,7 @@ GRID: dict[str, dict[str, tuple[str, str, str, str, str]]] = {
 #: made to edit a document in place (below): it asks in every mode. A script the model
 #: wrote saved CSV text over an uploaded CSV (2026-11-12); the user's own copy elsewhere
 #: was safe, the one the chat was working from was not.
-EDITS_IN_PLACE = {"edit_docx", "edit_xlsx"}
+EDITS_IN_PLACE = {"edit_file"}   # its versions undo it (documents/versions.py)
 
 
 _HOME_FORMS = re.compile(r"^(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|\$USERPROFILE|\$\{USERPROFILE\})(?=$|[/\\])")
@@ -108,13 +108,13 @@ def verdict(mode: str, where: str, action: str) -> str:
     return GRID.get(mode, GRID["ask"])[where][ACTIONS.index(action)]
 
 
-def replace_card(args: dict[str, Any]) -> str:
-    """What a replace_in_doc call does, for its approval card."""
-    files, old, new = args.get("files"), args.get("old"), args.get("new")
-    names = ", ".join(Path(str(f)).name for f in files[:6]) if isinstance(files, list) else str(files)
+def edit_card(args: dict[str, Any]) -> str:
+    """What an edit_file call does, for its approval card: the words it will write."""
+    old, new = args.get("old"), args.get("new")
     words = ("; ".join(f'"{a}" -> "{b}"' for a, b in list(zip(old, new, strict=False))[:6])
-             if isinstance(old, list) and isinstance(new, list) else f"{old} -> {new}")
-    return f"change words in {names}: {words}"[:400]
+             if isinstance(old, list) and isinstance(new, list) else "")
+    moved = f"move {args['move']} before {args.get('before', '')}" if args.get("move") else ""
+    return "; ".join(w for w in (words, moved) if w)[:400]
 
 
 def effects(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[Effect]:
@@ -132,7 +132,12 @@ def _effects(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[E
 
     out: list[Effect] = []
     raw = args.get("path")
-    if name in TOOL_ACTIONS and isinstance(raw, str) and raw:
+    if name == "edit_file":
+        # One file, several, or a folder: each is changed in place, and the card shows the words.
+        for one in (raw if isinstance(raw, list) else [raw]):
+            if isinstance(one, str) and one:
+                out.append(Effect("change", scope.place(one), what=edit_card(args)))
+    elif name in TOOL_ACTIONS and isinstance(raw, str) and raw:
         place = scope.place_new if TOOL_ACTIONS[name] == "create" else scope.place   # as the tool places it
         out.append(Effect(TOOL_ACTIONS[name], place(raw)))
         dest = args.get("destination")
@@ -143,11 +148,6 @@ def _effects(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[E
         from agent.tools.read_file import fields_output
 
         out.append(Effect("create", scope.place_new(fields_output(raw))))   # the table it saves
-    if name == "replace_in_doc":
-        # It makes documents that look like the originals with other words in them. In the workspace
-        # that runs unasked; after outside content every change asks, and the card shows the words.
-        # Placed in the workspace, where the copies go: with no path it was "elsewhere" and asked every time.
-        out.append(Effect("change", scope.workspace / "edited", what=replace_card(args)))
     if name == "run_skill" and isinstance(args.get("args"), list):
         from agent.tools.skills_run import skill_effects
 

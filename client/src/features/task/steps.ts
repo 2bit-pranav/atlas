@@ -55,8 +55,8 @@ function host(url: string): string {
 /** The label for a run of calls to one tool. */
 /** A change not made yet (running, or waiting on its card) is not labelled as done: "Deleted X · Waiting for you" said otherwise. */
 const PENDING: Record<string, string> = { delete_file: "Delete", move_file: "Move", copy_file: "Copy", create_file: "Save",
-  create_document: "Save", write: "Save", edit_text: "Change", edit: "Change", edit_docx: "Change", edit_xlsx: "Change",
-  set_cell: "Change" }
+  create_document: "Save", write: "Save", edit_file: "Change", edit_text: "Change", edit: "Change", edit_docx: "Change",
+  edit_xlsx: "Change", set_cell: "Change" }
 
 function label(name: string, calls: ToolPart[]): string {
   const n = calls.length
@@ -95,6 +95,8 @@ function label(name: string, calls: ToolPart[]): string {
       return failed ? `Could not summarise ${base(arg(first, "file"))}` : `Summarised ${base(arg(first, "file"))}`
     case "compare_documents":
       return failed ? "Could not compare the documents" : `Compared ${base(arg(first, "old"))} and ${base(arg(first, "new"))}`
+    case "edit_file":
+      return failed ? `Did not change ${base(arg(first, "path"))}` : n === 1 ? `Changed ${base(arg(first, "path"))}` : `Made ${n} changes`
     case "replace_in_doc":
     case "replace_text":
       return failed ? "Did not change the documents" : "Changed words in the documents"

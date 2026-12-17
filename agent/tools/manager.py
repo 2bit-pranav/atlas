@@ -16,8 +16,8 @@ from agent.config.settings import Settings
 #: must exist in `BUILTIN_TOOL_NAMES`; a typo would otherwise be a tool that
 #: silently never appears. Deliberately absent: `write` (`create_file` makes
 #: every new file, and a second writer was a near-twin the model had to choose
-#: between), `edit` (registered by Atlas as `edit_text`, so its name says it is
-#: for text files: agent/tools/edit_text.py), `web_search` (needs a cloud
+#: between), `edit` (`edit_file` edits every format, text included, and keeps
+#: the version before), `web_search` (needs a cloud
 #: provider's search or Exa, a third party that would see every query),
 #: `programmatic_tool_caller` (lets the model run tools without asking),
 #: `read` (uncapped, and its name drew it onto PDFs: Atlas's `read_file`
@@ -28,12 +28,9 @@ from agent.config.settings import Settings
 SWITCHABLE: tuple[str, ...] = ("shell",)
 
 
-#: Atlas's own tools, given to the agent directly (not a skill, not MCP).
-#: The always-offered ones are `*_file` (any format); the `edit_<format>` and `*_in_doc` ones come
-#: with their skill (`SKILL_TOOLS`).
-ATLAS_TOOLS: tuple[str, ...] = ("find_files", "list_folder", "read_file", "create_file", "edit_text", "copy_file",
-                                "move_file", "delete_file", "web_search", "read_url", "edit_docx", "edit_xlsx",
-                                "replace_in_doc", "run_skill", "calculate", "dates")
+#: Atlas's own tools, given to the agent directly (not a skill, not MCP), all offered from the start.
+ATLAS_TOOLS: tuple[str, ...] = ("find_files", "list_folder", "read_file", "create_file", "edit_file", "copy_file",
+                                "move_file", "delete_file", "web_search", "read_url", "run_skill", "calculate", "dates")
 
 
 class ToolManager:

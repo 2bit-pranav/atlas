@@ -247,6 +247,48 @@ eye, missing a removed clause), and `edit_xlsx` over `replace_in_doc` for a name
 in two cells. And a summary of 16 dense pages lost its guarantee: a read shows
 about two of them, and the model stopped after four.
 
+**The ceiling we kept hitting is partly the model (2026-12-17).** Same harness,
+same 18 hard-document, editing, multi-tool and web tasks, 2 runs each, thinking
+on, llama.cpp b13360, all on the 4 GB card at 32k context: Gemma 4 E2B 27/36
+(median 14 s), Qwen3.5-4B Q4_K_M 33/36 (median 40 s, ~22 tok/s against Gemma's
+~85), LFM3-1.7B Q4_K_M 26/36 (median 53 s, ~104 tok/s but long turns and 152
+failed tool calls against Gemma's 19). Qwen passed what no Gemma run ever has: the
+handbook reorder 2/2, the 16-page summary 1/2, the workbook rename 1/2; but two of
+its runs took over 10 minutes. LFM3 typed numbers that are in no source in the
+research task and failed most calls of the six-PDF edit. So the harness carries
+over to other families without changes, a stronger small model clears tasks the
+harness alone did not, and speed, not accuracy, is the price of the 4B.
+
+**Qwen was slow because its context did not fit (2026-12-17).** Atlas passed `-c 32768`
+with every layer on the GPU; Qwen3.5-4B and a 32k cache need 3,783 MB against 3,367 free,
+so llama.cpp spilled into shared memory: 25 tok/s. At 16k it fits: 45. llama.cpp's `-fit`
+only adjusts what was not set, so the launcher no longer sets `-c`: it caps the model's
+trained length at `model.context_size` (`--override-kv <arch>.context_length`, YaRN base
+kept) and lets the fit lower the context to what fits, at least 8k, 128 MiB spare
+(`launcher/services.py`). Each turn takes the context llama-server reports (`server/state.py`).
+Gemma and LFM3 still get 32k at the same speed; Qwen gets 15,872 at 41–46 tok/s and its median
+task fell from 40 s to 18 s. The price: a turn that reads 16 dense pages overflows 16k. A
+refused request now trims this turn's older reads, newest kept (`runtime/context.py`), and
+both summary runs finished with every fact; one still ran out of room for its last answer.
+Which to trade, context or speed, is a setting for later (restart tier).
+
+**One `edit_file`, in place, every edit kept (2026-12-17).** Qwen's 51 failed calls were
+mostly the harness's: 35 were the retype guard, which refused it revising its own draft.
+The guards (a retype detector, "only the user's own words") and the four editing tools
+(`edit_text`, `edit_docx`, `edit_xlsx`, `replace_in_doc` with its `edited/` copies) were
+tuned on one 2B model's mistakes. Production editors share one shape instead: an exact
+text and its replacement, applied to the file itself, made safe by being reversible, not
+by policing what is written. So `edit_file(path, old, new, pages, move, before)` is always
+offered: words, a Word id or an Excel cell as `old`, a section moved with its formatting.
+The version before each edit is kept in the chat's `.versions/`, and the turn's download
+chip has an Undo. Three things the traces showed, none specific to one model:
+an `undo` flag on the tool was set beside 6 of Gemma's 13 edits, which then did nothing
+(Anthropic's own editor tool dropped its undo command too; the undo is the user's now); an
+optional `new` was left out on 9 of 26 (now required, a move passes `[]`; 0 of 18 since);
+and six edits sent at once raced on the versions' index (now locked). Failed tool calls,
+18 tasks × 2: Gemma 19 → 12, Qwen 51 → 7, LFM3 152 → 42; passed 27 → 25, 33 → 31, 26 → 29
+(Gemma's edits 6/6 once `new` was required; benchmarks/BENCHMARKS.md).
+
 **Tried and not kept: a long document's first read as every section in brief
 (2026-11-27; branch `experiment/summary-view`).** Code cut each document into
 sections (headings, outline, title lines; small neighbours joined to ~3k

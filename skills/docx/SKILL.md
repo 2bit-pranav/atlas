@@ -8,34 +8,40 @@ description: Change words inside existing Word documents keeping their formattin
 Reading is the `read_file` tool, not this skill. Use `run_skill` to run the
 script below. Do not write `python-docx` code yourself.
 
-## Change words in a Word document that exists
+## Change a Word document that exists
 
-A name, a number, a date to change, in one file or many: call **`replace_in_doc`**.
-It changes only those words inside a copy of each file; the layout, fonts,
-pictures and tables stay exactly as they were. Do not read the files first, and
-never make the document again with `create_file` to change it: that loses
-its formatting and pictures.
+Call **`edit_file`**. It changes the file itself, only what you name; the layout,
+fonts, pictures and tables stay as they were, and the version before is kept, so the user can undo it.
 
 ```
-replace_in_doc(files=["offer.docx"], old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"])
+edit_file(path="offer.docx", old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"])
 ```
 
-Give every file in one call, and one `new` text for each `old` one, in the same
-order. For a short value put the word before it in both ("Invoice no 104", not
-"104"), so only that one changes. The new text must be what the user wrote.
-The copies are saved in a folder named `edited`.
+One `new` text for each `old` one, in the same order; each is changed everywhere it
+appears, headers included. For a short value put the word before it in both
+("Invoice no 104", not "104"), so only that one changes. Several files: give a list
+in `path`. For a changed version under another name, `copy_file` first and edit the copy.
 
 To add text, put the words it goes after in `old` and the same words followed
-by the new text in `new`, in the same call as any other change:
+by the new text in `new`:
 
 ```
-replace_in_doc(files=["form.pdf"], old=["Faculty Name Prof. A", "Batch / Division"], new=["Faculty Name Prof. B", "Batch / Division D20C"])
-replace_in_doc(files=["form.pdf"], old=["Sign"], new=["Sign\nSubmitted on 10 Nov 2026"])
+edit_file(path="form.docx", old=["Batch / Division"], new=["Batch / Division D20C"])
+edit_file(path="form.docx", old=["Sign"], new=["Sign\nSubmitted on 10 Nov 2026"])
 ```
 
 The first fills the empty table cell beside "Batch / Division"; the second, with
-a line break, adds a line below "Sign". A PDF cannot move its content down, so
-an addition needs blank space there; if there is none, the result says so.
+a line break, adds a line below "Sign".
+
+By the ids `read_file` printed: a paragraph (`b12`) or a table cell (`t1.r3.c3`,
+table 1, row 3, column 3) gets the new text; several lines make several paragraphs.
+A range (`b6-b9`) or a table (`t1`) with `new=""` is deleted. To reorder, move a
+section or blocks, formatting and all:
+
+```
+edit_file(path="report.docx", old=["t1.r3.c3"], new=["18 days"])
+edit_file(path="handbook.docx", old=[], new=[], move="section 3", before="section 2")
+```
 
 ## Convert to PDF
 
@@ -71,17 +77,7 @@ with the whole document as **Markdown**:
 To keep a source document's images, copy the `![...](asset:...)` lines its
 reader printed, exactly.
 
-To rewrite one whole paragraph or table cell of an existing document, read it
-with `read_file`, then call **`edit_docx`** with the id it printed and the new text. A paragraph is `b12`;
-a table cell is `t1.r3.c3` (table 1, row 3, column 3), read off the row
-numbers `read_file` shows:
-
-```
-edit_docx(path="report.docx", block="t1.r3.c3", text="18 days")
-```
-
-Change one paragraph or cell per call. Do not rebuild the whole document
-with `create_file` to change part of it: it is saved as a new file and
-everything you did not copy exactly is lost.
+To change part of an existing document, use `edit_file` (above): a document
+rebuilt with `create_file` is a new file, and everything not copied exactly is lost.
 
 Legacy `.doc` is not supported: ask the user to save it as `.docx`.

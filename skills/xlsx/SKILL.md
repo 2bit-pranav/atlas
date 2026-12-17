@@ -14,22 +14,20 @@ a setup problem to report to the user.
 
 ## Change words in a workbook that exists
 
-A name, a number, a date to change, in one file or many: call **`replace_in_doc`**.
-It changes only those words inside a copy of each file; the layout, fonts,
-pictures and tables stay exactly as they were. Do not read the files first, and
-never make the document again with `create_file` to change it: that loses
-its formatting and pictures.
+A name or a word to change, in one file or many: call **`edit_file`**. It changes
+every text cell that has it, in the file itself; numbers, formulas, charts and
+formatting stay as they were, and the version before is kept, so the user can undo it.
 
 ```
-replace_in_doc(files=["marks.xlsx"], old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"])
+edit_file(path="marks.xlsx", old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"])
 ```
 
-Give every file in one call, and one `new` text for each `old` one, in the same
-order. For a short value put the word before it in both ("Invoice no 104", not
-"104"), so only that one changes. The new text must be what the user wrote.
-The copies are saved in a folder named `edited`.
+To set a cell, a number included, give its address as `old` (`read_file` shows the
+row numbers and column letters):
 
-Only text cells change this way; set a number with `edit_xlsx`.
+```
+edit_file(path="sales.xlsx", old=["Mar!B2", "Mar!B3"], new=["5000", "2950"])
+```
 
 ## Combine and export
 
@@ -79,16 +77,8 @@ sheet, named after the heading above it; numbers become real numbers.
 | North | 4100.5 |
 ```
 
-To change a value in an existing workbook, call **`edit_xlsx`** with the cell
-and the new value; `read_file` shows the row numbers and column letters:
-
-```
-edit_xlsx(path="sales.xlsx", cell="Mar!B2", value="5000")
-```
-
-One cell per call. Do not rebuild the workbook with `create_file` to
-change part of it: it is saved as a new file and anything not copied exactly
-is lost.
+To change part of an existing workbook, use `edit_file` (above): a workbook rebuilt
+with `create_file` is a new file, and anything not copied exactly is lost.
 
 ## Things that bite
 

@@ -6,9 +6,9 @@ place a tool call is inspected before it runs, as ordered steps:
 
     1. normalise   MCP servers get Windows paths, not `/c/Users/...`
     2. floor       Atlas's own files, the shell rules (rules.toml): refused
-    3. documents   `edit_text` on a .docx/.pdf/.xlsx is redirected to the
-                   document tools (before the grid: no card for a call that
-                   would be redirected anyway)
+    3. documents   a shell text write on a .docx/.pdf/.xlsx is redirected to
+                   edit_file (before the grid: no card for a call that would
+                   be redirected anyway)
     4. grid        each (place, action) the call has, looked up in the mode's
                    grid (grid.py): runs, asks, or is refused. Outside content
                    in the chat makes runs, changes and deletes ask
@@ -56,7 +56,6 @@ from agent.safety.rules import floor
 from agent.safety.scope import Scope, _absolute
 from agent.safety.shell import classify, is_install
 from agent.tools.documents.base import GUARDED
-from agent.tools.documents.tool import skill_of
 from agent.tools.web import TOOLS as WEB_TOOLS
 
 logger = logging.getLogger(__name__)
@@ -139,10 +138,6 @@ class ToolPolicy(HookProvider):
     async def _normalise(self, event: BeforeToolCallEvent) -> Decision | None:
         """Paths in the form each tool takes.
 
-        The harness file tool behind `edit_text` refuses any path not
-        starting with `/`, so a Windows path the user pasted (`C:\\Users\\...`)
-        failed as "not absolute"; it becomes `/c/Users/...` (`model_path`).
-
         MCP servers are separate programs: give them Windows paths. The
         filesystem server read `/c/Users/x` as `C:\\c\\Users\\x` and refused it
         as outside its allowed folders. And it resolves a relative path
@@ -150,15 +145,6 @@ class ToolPolicy(HookProvider):
         an allowed folder) was "no such directory". Relative paths are placed
         by `locate`, as for every other tool.
         """
-        if event.tool_use.get("name") == "edit_text":
-            args = event.tool_use.get("input") or {}
-            raw = args.get("path")
-            if isinstance(raw, str) and raw and not raw.startswith("/"):
-                # Absolute: the form they take. Relative: placed like every tool's (the workspace,
-                # then the folders); the harness resolved it against Atlas's own folder.
-                return Decision(rewrite={**args, "path": model_path(raw if Path(raw).is_absolute()
-                                                                    else self.scope.place(raw))})
-            return None
         if event.tool_use.get("name") == "shell":
             args = event.tool_use.get("input") or {}
             command = args.get("command")
@@ -398,47 +384,24 @@ class ToolPolicy(HookProvider):
     async def _documents(self, event: BeforeToolCallEvent) -> Decision | None:
         """Keep text writers off binary documents: writing text into one corrupts it.
 
-        `edit_text`, and in a shell command `sed -i`, `tee` and
-        redirections (`>`, `>>`): after two failed document edits the model
-        ran `sed -i` on a .docx and destroyed it (decisions.md, 2026-11-03). Copying
-        one (`cp`) and the skill scripts are not text writes and still run.
-        Answered at once with the tool that does work.
+        In a shell command `sed -i`, `tee` and redirections (`>`, `>>`): after two failed
+        document edits the model ran `sed -i` on a .docx and destroyed it (decisions.md,
+        2026-11-03). Copying one (`cp`) and the skill scripts are not text writes and still
+        run. Answered at once with the tool that does work.
         """
-        name = event.tool_use.get("name")
-        if event.selected_tool is None and skill_of(str(name)) is not None:
-            # Writing tools come with their skill; this refusal registers them (runtime/skill_tools.py).
-            return Decision(refuse=(f"`{name}` was not open yet; it is now. Call `{name}` again with the "
-                                    "same arguments."))
-        if name == "shell":
-            command = str((event.tool_use.get("input") or {}).get("command", ""))
-            for effect in classify(command).effects:
-                if effect.kind != "write" or not (effect.program in ("sed", "tee") or effect.program.startswith((">", "&>"))):
-                    continue
-                hit = next((p for p in effect.paths if Path(p.strip("\"'")).suffix.lower() in GUARDED), None)
-                if hit is not None:
-                    return Decision(refuse=(f"{Path(hit).name} is a binary {Path(hit).suffix.lower()} file; "
-                                            f"writing text into it with `{effect.program}` would corrupt it. Use "
-                                            "`replace_in_doc` to change words in it, keeping its layout, or "
-                                            "`create_file` to write a new one."))
+        if event.tool_use.get("name") != "shell":
             return None
-        if name != "edit_text":
-            return None
-        path = str((event.tool_use.get("input") or {}).get("path", ""))
-        ext = Path(path).suffix.lower()
-        if ext not in GUARDED:
-            return None
-        args = event.tool_use.get("input") or {}
-        if ext == ".docx" and "block" in args:
-            # The model called `edit` with edit_docx's arguments, was refused, and gave up.
-            return Decision(refuse=(f"`edit_text` is for text files. Call edit_docx(path=\"{Path(path).name}\", "
-                                    f"block=\"{args.get('block')}\", text=...) instead, with the same arguments."))
-        # An existing document is changed in place, never typed out again (2026-11-17). The tools named
-        # here are registered by this refusal (runtime/skill_tools.py).
-        one = {".docx": "`edit_docx` for one paragraph or table cell, ", ".xlsx": "`edit_xlsx` for one cell, ",
-               ".xlsm": "`edit_xlsx` for one cell, "}.get(ext, "")
-        return Decision(refuse=(f"{Path(path).name} is a binary {ext} file; writing text into it would "
-                                f"corrupt it. Use {one}or `replace_in_doc` to change words anywhere in it (it "
-                                "keeps the layout and pictures)."))
+        command = str((event.tool_use.get("input") or {}).get("command", ""))
+        for effect in classify(command).effects:
+            if effect.kind != "write" or not (effect.program in ("sed", "tee") or effect.program.startswith((">", "&>"))):
+                continue
+            hit = next((p for p in effect.paths if Path(p.strip("\"'")).suffix.lower() in GUARDED), None)
+            if hit is not None:
+                return Decision(refuse=(f"{Path(hit).name} is a binary {Path(hit).suffix.lower()} file; "
+                                        f"writing text into it with `{effect.program}` would corrupt it. Use "
+                                        "`edit_file` to change it, keeping its layout, or `create_file` to write "
+                                        "a new one."))
+        return None
 
 
 def _noted(approver: Approver, note: Callable[..., None]) -> Approver:
@@ -456,7 +419,7 @@ def _describe(tool: str, effect: Effect) -> str:
         return effect.what or tool
     verb = {"read": "read", "create": "create", "change": "change", "delete": "delete (to the Recycle Bin)",
             "run": "run"}[effect.action]
-    if tool == "replace_in_doc" and effect.what:
+    if tool == "edit_file" and effect.what:
         return effect.what            # the words it will write: what the user is agreeing to
     return f"{verb} {_absolute(effect.path)}" + (f"   ({effect.what})" if effect.what and tool == "shell" else "")
 

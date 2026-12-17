@@ -18,10 +18,8 @@ skills/
 
 Documents are *read* with Atlas's own `read_file`, from what was parsed at upload, and
 made with `create_file`; no skill is loaded for either. The bundled skills are for
-what those are not: merging, splitting and converting. The tools that change an
-existing document (`replace_in_doc`, `edit_docx`, `edit_xlsx`) arrive on their own once
-a document of that type is attached, named or read (agent/runtime/skill_tools.py);
-loading the skill adds them too.
+what those are not: merging, splitting and converting. An existing document is
+changed with `edit_file`, always offered.
 What a skill needs is listed on the Skills page with an install button.
 
 ## Writing one for a 2B model
@@ -92,6 +90,6 @@ Switch a skill off instead of deleting it to keep it around; the switch is
 - **Option names starting with `--out` are treated as written folders** by the
   policy (`skills_run.path_args`). Name an output-folder option that way, or the
   policy will check it as a read.
-- PyMuPDF is AGPL-3.0. `pdf2docx` brings it in, and `replace_in_doc` edits PDFs with it
+- PyMuPDF is AGPL-3.0. `pdf2docx` brings it in, and `edit_file` edits PDFs with it
   (`agent/tools/documents/pdf_edit.py`): before Atlas is distributed as anything but
   AGPL-compatible source, it needs a commercial licence or another PDF engine.

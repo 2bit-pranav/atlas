@@ -49,6 +49,18 @@ def test_an_overflow_with_nothing_left_to_trim_is_raised() -> None:
         TrimToolResults(32768, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
 
 
+def test_an_overflow_inside_one_turn_shortens_its_older_reads_and_keeps_the_newest() -> None:
+    """16 dense pages read in one turn overflowed a 16k window, and the turn failed (2026-12-17)."""
+    messages = _turn(0, 20_000)[:3] + _turn(1, 20_000)[1:3] + _turn(2, 20_000)[1:3]   # one turn, three reads
+    agent = SimpleNamespace(messages=messages)
+    TrimToolResults(16_000, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
+    reads = [b["toolResult"]["content"][0]["text"] for m in messages for b in m["content"] if "toolResult" in b]
+    assert reads[0].startswith("[Earlier result") and reads[2] == "x" * 20_000
+    before = repr(messages)
+    TrimToolResults(16_000, 0.75, 0.5).apply_management(agent)        # no overflow: this turn's reads stay
+    assert repr(messages) == before
+
+
 
 def _writing_turn(n: int) -> list[dict]:
     """This turn so far: documents written with their whole text as an argument."""

@@ -19,7 +19,6 @@ agent/
   runtime/      factory.py       build_agent(): the one place that calls create_harness
                 restore.py       restore a snapshot, then set the prompt again
                 model_call.py    ModelCall: one schema-constrained question asked by code
-                skill_tools.py   a document's editing tools, unlocked by its type (message, read, refusal)
                 context.py       TrimToolResults: earlier tool results stubbed near the window
                 memory.py        long-term memory: the four switches that keep it off
   safety/       policy.py        ToolPolicy (normalise, floor, documents, grid, install, sensitive); TaintTracker
@@ -41,11 +40,10 @@ agent/
                 read_file.py     read_file: routes by type, `at` per reader, the map, fields, against
                 reading.py       the text and image readers behind it (capped; copy hints for CSV)
                 doc_reading.py   the PDF, Word, Excel readers: from the ingest store; sealed DuckDB SQL
-                edit_text.py     edit_text: the harness's exact-string edit, renamed for text files
                 documents/       create_file (markdown.py parses, references.py fills {{...}},
-                                 docx/pdf/xlsx write, base.py atomic), edit_docx, edit_xlsx (blocks.py),
-                                 replace_in_doc: words changed inside an existing file (replace.py finds a
-                                 phrase; pdf_edit.py + pdf_stream.py for PDFs, ooxml.py for Office files)
+                                 docx/pdf/xlsx write, base.py atomic); edit_file: any existing file changed
+                                 in place (replace.py finds a phrase; pdf_edit.py + pdf_stream.py for PDFs,
+                                 ooxml.py for Office files; blocks.py ids, cells, moves; versions.py undo)
                 pipelines.py     read_file's fields (one checked question per file) and against (changes)
                 skills_run.py    run_skill: a skill's script as an argv list, no shell
                 files.py         delete_file (Recycle Bin), copy_file, move_file (never over a file)
@@ -96,13 +94,9 @@ place. The UI shows unknown keys under Storage → Other; to place one, add it t
 
 ## Tools and skills
 
-Tool names are `<verb>_<scope>`: `*_file` works on any format and is always offered
-(`read_file`, `create_file`, `copy_file`, ...); `edit_<format>` and `replace_in_doc` change
-an existing document and arrive with its type (`SKILL_TOOLS` in `tools/documents/tool.py`):
-when a message names or attaches one (`skill_tools.for_message`), when `read_file` opens
-one, or when `edit_text` or a locked tool is refused on one. No `skills` call is needed.
-Unlocked types are kept in the agent's state (`atlas_unlocked`), so later turns are rebuilt
-with the same tools. Atlas's tools are switched one by one in `tools.atlas`;
+Tool names are `<verb>_<scope>`: `*_file` works on any format and every one is offered from
+the start (`read_file`, `create_file`, `edit_file`, `copy_file`, ...). No `skills` call is needed
+to read, create or edit a document. Atlas's tools are switched one by one in `tools.atlas`;
 `tools.builtin` has only the harness's `shell` (off).
 
 ## Non-Obvious Invariants & Footguns
@@ -117,7 +111,7 @@ with the same tools. Atlas's tools are switched one by one in `tools.atlas`;
   builder; the snapshot's stored prompt wins otherwise.
 - **The prompt prefix must stay stable within a day** for llama.cpp's cache: no
   time of day, chat id or workspace path in the system prompt; tools always
-  registered in the same order (`ATLAS_TOOLS`, `SKILL_TOOLS`).
+  registered in the same order (`ATLAS_TOOLS`).
 - **Pass the current turn's reasoning back** (`reasoning_content`); stripping it
   made the model lose its plan after every tool call. Read reasoning from the raw
   stream event only: it arrives twice.
@@ -126,7 +120,7 @@ with the same tools. Atlas's tools are switched one by one in `tools.atlas`;
 
 **Tools for a 2B model**
 - **No dictionary argument with free keys**: Gemma's string marks (`<|"|>`) stay on the
-  keys. Use strings and lists of strings (`replace_in_doc(old=[...], new=[...])`).
+  keys. Use strings and lists of strings (`edit_file(old=[...], new=[...])`).
 - **A tool that takes many files is called once per file as often as once for all**:
   the result must be the same either way (one output folder per turn, not per call).
 - **No near-twins.** Two tools that could both do a job are a choice the model gets wrong
@@ -157,10 +151,11 @@ with the same tools. Atlas's tools are switched one by one in `tools.atlas`;
   and `run_skill`'s arguments `place_new` (its tool, `call_paths` and `grid` alike).
 - **Every binary document is written atomically and reopened before it is moved
   into place** (`documents/base._atomic`); a failure leaves the old file.
-- **A document that exists is changed in place, never read and made again**
-  (`replace_in_doc`). Its copies go into the turn's one folder (`edited/`), under the
-  originals' names; called again for a file in the same turn it re-makes that copy
-  from the original with the earlier replacements too (`tool.replaced`).
+- **A file that exists is changed in place, never read and made again** (`edit_file`), and
+  the version before is kept first (`documents/versions.py`, the workspace's `.versions/`):
+  every edit can be undone. No content guard refuses what the model writes: guards tuned on
+  one 2B model's mistakes (a retype detector, "only the user's own words") cost a stronger
+  model most of its failed calls (decisions.md, 2026-12-17).
 - **pypdfium belongs to the ingest worker's thread.** Anything else that opens a PDF
   uses PyMuPDF: two threads in pypdfium is an access violation that poisons the process.
 - **A PDF's new text must be spliced into the page's stream** (`pdf_edit._reorder`), not

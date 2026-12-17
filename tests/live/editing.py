@@ -122,42 +122,53 @@ def _pages(path: Path) -> list[tuple[str, int]]:
         return [(" ".join(str(page.get_text("text")).split()), len(page.get_images())) for page in doc]
 
 
+def _original(run: Any, name: str) -> Path:
+    """The upload as it was sent: the suite's fixture (the upload itself may be edited in place)."""
+    upload = run.workspace / name
+    kept = Path(getattr(run, "data_dir", upload.parent)) / "bench" / "fixtures" / name
+    return kept if kept.is_file() else upload
+
+
+def _changed(run: Any, name: str) -> tuple[Path, Path, int] | None:
+    """(the original, its changed version, how many files were made or changed): the upload itself
+    when it was changed in place (edit_file), else the newest file of its kind the run made."""
+    upload = run.workspace / name
+    original = _original(run, name)
+    made = _made(run.workspace, upload.suffix, [name])
+    in_place = original != upload and upload.is_file() and upload.read_bytes() != original.read_bytes()
+    if in_place:
+        return original, upload, len(made) + 1
+    if made:
+        return original, made[-1], len(made)
+    return None
+
+
 def g_pdfs(run: Any) -> dict[str, bool]:
     made = _made(run.workspace, ".pdf", REPORTS)
     pairs = []
     for name in REPORTS:
-        stem = Path(name).stem
-        copy = next((p for p in reversed(made) if p.stem.startswith(stem)), None)
-        pairs.append((run.workspace / name, copy))
+        upload, original = run.workspace / name, _original(run, name)
+        if original != upload and upload.read_bytes() != original.read_bytes():
+            pairs.append((original, upload))                       # changed in place
+            continue
+        copy = next((p for p in reversed(made) if p.stem.startswith(Path(name).stem)), None)
+        pairs.append((original, copy))
     found = [(src, copy) for src, copy in pairs if copy is not None]
     try:
         read = [(_pages(src), _pages(copy)) for src, copy in found]
-    except Exception:  # noqa: BLE001 - a copy that does not open fails every fact below
+    except Exception:  # noqa: BLE001 - a file that does not open fails every fact below
         read = []
     return {
-        "a changed copy of each of the 6": len(found) == 6 and len(read) == 6,
+        "each of the 6 changed": len(found) == 6 and len(read) == 6,
         "the new name and roll number on each cover": bool(read) and all(
             NEW in b[0][0] and "Roll no 43" in b[0][0] and OLD not in b[0][0] for _a, b in read),
         "the same pages and pictures": bool(read) and all([n for _t, n in a] == [n for _t, n in b] for a, b in read),
         "every other word kept (Room 33 too)": bool(read) and all(
             [t for t, _n in a[1:]] == [t for t, _n in b[1:]]
             and a[0][0].replace(OLD, NEW).replace("Roll no 33", "Roll no 43") == b[0][0] for a, b in read),
-        "6 files made, not more": len(made) == 6,
+        "6 files changed or made, not more": len(made) + sum(1 for src, c in found if c.parent == run.workspace
+                                                              and c.name in REPORTS) <= 6,
     }
-
-
-def _changed(run: Any, name: str) -> tuple[Path, Path, int] | None:
-    """(the original, its changed version, how many files were made): a copy the run made, or
-    the upload itself when it was changed in place (edit_docx, edit_xlsx)."""
-    upload = run.workspace / name
-    kept = Path(getattr(run, "data_dir", upload.parent)) / "bench" / "fixtures" / name
-    original = kept if kept.is_file() else upload
-    made = _made(run.workspace, upload.suffix, [name])
-    if made:
-        return original, made[-1], len(made)
-    if original != upload and upload.is_file() and upload.read_bytes() != original.read_bytes():
-        return original, upload, 0
-    return None
 
 
 def _zip(path: Path) -> dict[str, str]:
@@ -169,7 +180,7 @@ def g_docx(run: Any) -> dict[str, bool]:
     from docx import Document
 
     if (found := _changed(run, "memo.docx")) is None:
-        return {"a changed copy of memo.docx": False}
+        return {"memo.docx changed": False}
     src, copy, count = found
     try:
         d = Document(str(copy))
@@ -178,14 +189,14 @@ def g_docx(run: Any) -> dict[str, bool]:
         bold = [r.text for p in d.paragraphs for r in p.runs if r.bold]
         before, after = _zip(src), _zip(copy)
     except Exception:  # noqa: BLE001
-        return {"a changed copy of memo.docx": False}
+        return {"memo.docx changed": False}
     return {
-        "a changed copy of memo.docx": True,
+        "memo.docx changed": True,
         "the new name everywhere, the header included": text.count("Halden Freight") == 4 and "Northwind" not in text,
         "the bold run is still bold": "Halden Freight" in bold,
         "the picture and every part without text are the original's": list(before) == list(after) and all(
             before[n] == after[n] for n in before if n not in ("word/document.xml", "word/header1.xml", "docProps/core.xml")),
-        "one file made, not more": count <= 1,
+        "one file changed or made, not more": count <= 1,
     }
 
 
@@ -193,19 +204,19 @@ def g_xlsx(run: Any) -> dict[str, bool]:
     from openpyxl import load_workbook
 
     if (found := _changed(run, "marks.xlsx")) is None:
-        return {"a changed copy of marks.xlsx": False}
+        return {"marks.xlsx changed": False}
     _src, copy, count = found
     try:
         ws = load_workbook(str(copy))["Marks"]
         parts = _zip(copy)
     except Exception:  # noqa: BLE001
-        return {"a changed copy of marks.xlsx": False}
+        return {"marks.xlsx changed": False}
     return {
-        "a changed copy of marks.xlsx": True,
+        "marks.xlsx changed": True,
         "the name changed in both cells": ws["A2"].value == NEW and ws["A6"].value == f"Prepared by {NEW}",
         "numbers and the formula untouched": [c.value for c in ws[2]][1:] == [33, 91] and ws["C5"].value == "=SUM(C2:C4)",
         "the chart is still there": any(n.startswith("xl/charts/") for n in parts) and len(ws._charts) == 1,
-        "one file made, not more": count <= 1,
+        "one file changed or made, not more": count <= 1,
     }
 
 

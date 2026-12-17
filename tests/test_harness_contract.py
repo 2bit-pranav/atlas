@@ -67,23 +67,12 @@ def test_the_four_switches_keep_memory_and_its_tools_out(settings) -> None:
     assert "run_skill" in names and "shell" not in names        # the shell is off by default
 
 
-def test_one_reader_one_creator_and_no_near_twins(settings) -> None:
-    """Five readers and two writers were near-twins a 2B model had to choose between (2026-11-26)."""
+def test_one_reader_one_creator_one_editor_and_no_near_twins(settings) -> None:
+    """Five readers, two writers and four editors were near-twins to choose between (2026-11-26, 2026-12-17)."""
     names = set(_agent(settings).tool_names)
-    assert {"read_file", "create_file", "edit_text"} <= names
+    assert {"read_file", "create_file", "edit_file"} <= names
     assert not names & {"read", "write", "edit", "read_text", "read_image", "read_pdf", "read_docx", "read_xlsx",
-                        "create_document", "edit_docx", "edit_xlsx", "replace_in_doc"}   # the last three: a document's
-
-
-def test_document_tools_unlocked_in_a_turn_come_back_after_a_restore(settings) -> None:
-    session = SessionManager(settings, "c1")
-    manager = session.manager()
-    agent = _agent(settings, session_manager=manager)
-    agent("hi")
-    agent.state.set("atlas_unlocked", ["docx"])               # what SkillTools records when a .docx is read
-    snap = asyncio.run(manager.save_snapshot(agent, is_latest=False))
-    restored = _agent(settings, session_manager=session.manager(), restore_snapshot_id=snap)
-    assert {"edit_docx", "replace_in_doc"} <= set(restored.tool_names) and "edit_xlsx" not in restored.tool_names
+                        "create_document", "edit_text", "edit_docx", "edit_xlsx", "replace_in_doc"}
 
 
 def test_the_hook_events_have_the_fields_atlas_sets() -> None:

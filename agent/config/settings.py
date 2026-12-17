@@ -99,10 +99,7 @@ class AtlasToolSettings(StrictModel):
     web_search: bool = True  # agent/tools/web.py; offered only once an Exa key is set
     read_url: bool = True
     create_file: bool = True  # agent/tools/documents/: any new file, from Markdown
-    edit_text: bool = True  # the harness's exact-string edit, for text and code files only
-    edit_docx: bool = True  # with the docx skill
-    edit_xlsx: bool = True  # with the xlsx skill
-    replace_in_doc: bool = True  # words changed inside an existing PDF or Office file (documents/replace.py)
+    edit_file: bool = True  # agent/tools/documents/: any existing file changed in place, undoable
     run_skill: bool = True  # agent/tools/skills_run.py: a skill's script, no shell
     calculate: bool = True  # agent/tools/maths/
     dates: bool = True
@@ -324,10 +321,7 @@ TIERS: dict[str, Tier] = {
     "tools.atlas.web_search": Tier.LIVE,
     "tools.atlas.read_url": Tier.LIVE,
     "tools.atlas.create_file": Tier.LIVE,
-    "tools.atlas.edit_text": Tier.LIVE,
-    "tools.atlas.edit_docx": Tier.LIVE,
-    "tools.atlas.edit_xlsx": Tier.LIVE,
-    "tools.atlas.replace_in_doc": Tier.LIVE,
+    "tools.atlas.edit_file": Tier.LIVE,
     "tools.atlas.run_skill": Tier.LIVE,
     "tools.atlas.calculate": Tier.LIVE,
     "tools.atlas.dates": Tier.LIVE,

@@ -85,7 +85,7 @@ export function AssistantMessage({ turn, chatId, parts, stats, running, isLast }
         </p>
       )}
 
-      {!running && stats?.files && stats.files.length > 0 && <div className={inPanel}><ProducedFiles files={stats.files} chatId={chatId} /></div>}
+      {!running && stats?.files && stats.files.length > 0 && <div className={inPanel}><ProducedFiles files={stats.files} chatId={chatId} turnId={turn.id} /></div>}
 
       {!running && extras && turn.status === "completed" && extras(turn, answerText(parts))}
 

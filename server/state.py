@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from agent.common import trace
 from agent.config import paths
 from agent.config.settings import (
+    Settings,
     load_settings,
 )
 from agent.extension.basket import Basket
@@ -27,7 +28,6 @@ from agent.platform.winpaths import model_path
 from agent.prompt.notes import clock_note, retry_hint
 from agent.prompt.page import inline_limit, page_hash, page_note
 from agent.runtime.factory import build_agent
-from agent.runtime.skill_tools import for_message
 from agent.store.chats import CANCELLED, COMPLETED, FAILED, INTERRUPTED, ChatStore
 from agent.store.snapshots import SessionManager
 from agent.tools.page import page_file_name, page_tools
@@ -61,7 +61,7 @@ class Atlas:
         self.runs = RunManager()
         # Mcp connections are per-process, not per-turn
         self.mcp = McpManager(self.settings)
-        self._modalities: dict[str, bool] | None = None
+        self._props: dict[str, Any] | None = None
         # "Allow for this chat" answers, per chat. In memory: a restart asks again.
         self.chat_grants: dict[str, list] = {}
         #: Files Fill found for upload fields, as cards the extension drags onto a page (in memory).
@@ -96,28 +96,41 @@ class Atlas:
         except Exception:  # noqa: BLE001 - a bad trace must not stop the backend starting
             logger.warning("could not show interrupted turn %s from its trace", turn_id, exc_info=True)
 
-    def modalities(self) -> dict[str, bool]:
-        """What the loaded model can take in (vision, audio), from llama-server.
-
-        Asked once and remembered: it changes only with the model, which needs
-        a restart, and a restart starts a new backend. Not remembered while
-        llama-server is still loading.
-        """
-        if self._modalities is None:
+    def _served(self) -> dict[str, Any]:
+        """llama-server's /props, asked once it answers and remembered: what it serves changes
+        only with a restart, which starts a new backend. Empty while it is still loading."""
+        if self._props is None:
             try:
                 import httpx
 
                 response = httpx.get(f"http://127.0.0.1:{self.boot.ports.llama}/props", timeout=2,
                                      headers=llama.auth_headers())
-                modalities = response.json().get("modalities") if response.status_code == 200 else None
+                props = response.json() if response.status_code == 200 else None
             except Exception:  # noqa: BLE001 - not up yet: ask again next time
                 return {}
             # The backend starts beside the model: while it loads, /props answers
             # 503 with no modalities. Remembering that hid the mic for the whole run.
-            if not isinstance(modalities, dict):
+            if not isinstance(props, dict) or not isinstance(props.get("modalities"), dict):
                 return {}
-            self._modalities = {k: bool(v) for k, v in modalities.items()}
-        return self._modalities
+            self._props = props
+        return self._props
+
+    def modalities(self) -> dict[str, bool]:
+        """What the loaded model can take in (vision, audio), from llama-server."""
+        return {k: bool(v) for k, v in (self._served().get("modalities") or {}).items()}
+
+    def served_settings(self) -> Settings:
+        """The settings with the context llama-server actually gave. The launcher lets it fit
+        `model.context_size` down to the GPU (`launcher/services.py`); a window larger than what
+        it holds would send requests it refuses."""
+        s = self.settings
+        n_ctx = (self._served().get("default_generation_settings") or {}).get("n_ctx")
+        if not isinstance(n_ctx, int) or not 0 < n_ctx < s.model.context_size:
+            return s
+        return s.model_copy(update={
+            "model": s.model.model_copy(update={"context_size": n_ctx}),
+            "context": s.context.model_copy(update={"window": min(s.context.window, n_ctx)}),
+        })
 
     def close(self) -> None:
         self.index.stop()
@@ -167,7 +180,7 @@ class Atlas:
     ) -> Run:
         try:
             run = self.runs.start(turn["chat_id"], turn["id"],
-                                  context_size=self.settings.model.context_size)
+                                  context_size=self.served_settings().model.context_size)
         except RunConflict as exc:
             raise HTTPException(409, str(exc)) from exc
         run.page = page.model_dump() if page else None
@@ -238,7 +251,7 @@ class Atlas:
         # included: an exception before it once left the run holding the only
         # slot, and every later message got 409 until a restart.
         try:
-            settings = self.settings
+            settings = self.served_settings()
             files = json.loads(turn["files_json"] or "[]")
             # A passage selected in the preview names its file relative to the
             # workspace; the model is given the full path, ready for edit_document.
@@ -279,8 +292,7 @@ class Atlas:
                 uploads=[f["path"] for row in self.store.path(run.chat_id)
                          for f in json.loads(row["files_json"] or "[]") if isinstance(f, dict) and f.get("path")],
                 request=turn["user_text"],
-                writes=for_message(turn["user_text"], [str(f.get("name") or f.get("path") or "") for f in
-                                                      json.loads(turn["files_json"] or "[]") if isinstance(f, dict)]),
+                turn_id=turn["id"],
             )
             run.agent = agent
             if run.cancel.is_set():
@@ -326,7 +338,7 @@ class Atlas:
         stats = {**run.transcript.final_stats(), "run_id": run.id}
         try:
             stats["files"] = _changed(run.workspace_before,
-                                      _scan(self.chat_dir(run.chat_id)), self.chat_dir(run.chat_id))
+                                      _scan(self.chat_dir(run.chat_id)), self.chat_dir(run.chat_id), turn=run.turn_id)
         except OSError:
             logger.warning("could not scan the workspace of chat %s", run.chat_id, exc_info=True)
         try:

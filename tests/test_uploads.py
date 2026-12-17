@@ -145,7 +145,7 @@ def test_importing_atlas_own_data_as_a_pdf_is_refused(client, tmp_path) -> None:
 
 
 def test_a_folder_downloads_as_one_zip_and_never_one_outside_the_chat(client) -> None:
-    """The changed copies of several files sit in one folder (replace_in_doc): one chip, one zip."""
+    """Several files a run made in one folder: one chip, one zip."""
     import io
     import zipfile
 
@@ -161,3 +161,40 @@ def test_a_folder_downloads_as_one_zip_and_never_one_outside_the_chat(client) ->
         assert sorted(z.namelist()) == ["edited/a.pdf", "edited/b.pdf"] and z.read("edited/a.pdf") == b"%PDF-a"
     assert client.get(f"/api/chats/{client.chat}/files/..%2F..?download=1").status_code in (400, 404)
     assert client.get(f"/api/chats/{client.chat}/files/nothing?download=1").status_code == 404
+
+
+def test_a_turns_edit_shows_an_undo_and_the_undo_puts_the_file_back(client) -> None:
+    """edit_file changes a file in place and keeps the version before (documents/versions.py): its chip
+    offers Undo, which puts back the file as it was before that turn."""
+    from agent.tools.documents.versions import Versions
+    from server.services.workspace import _changed, _scan
+
+    notes = client.workspace / "notes.md"
+    client.workspace.mkdir(parents=True, exist_ok=True)
+    notes.write_text("before the turn")
+    before = _scan(client.workspace)
+    turn = Versions(client.workspace, turn="t1")
+    turn.save(notes)
+    notes.write_text("first edit")
+    turn.save(notes)
+    notes.write_text("second edit, same turn")
+    files = _changed(before, _scan(client.workspace), client.workspace, turn="t1")
+    assert files == [{"name": "notes.md", "size": notes.stat().st_size, "change": "modified", "undo": True}]
+    assert client.post(f"/api/chats/{client.chat}/undo", json={"name": "notes.md", "turn": "t2"}).status_code == 404
+    r = client.post(f"/api/chats/{client.chat}/undo", json={"name": "notes.md", "turn": "t1"})
+    assert r.status_code == 200 and notes.read_text() == "before the turn"
+    assert client.post(f"/api/chats/{client.chat}/undo", json={"name": "notes.md", "turn": "t1"}).status_code == 404
+    assert client.post(f"/api/chats/{client.chat}/undo", json={"name": "../x", "turn": "t1"}).status_code in (400, 404)
+
+
+def test_each_turn_gets_the_context_llama_server_actually_gave(client, monkeypatch) -> None:
+    """The launcher lets llama.cpp fit the context down to the GPU (launcher/services.py): a window
+    larger than what it holds would send requests it refuses."""
+    state = client.app.state.atlas
+    asked = state.settings.model.context_size
+    monkeypatch.setattr(state, "_served", lambda: {"default_generation_settings": {"n_ctx": 15872}, "modalities": {}})
+    served = state.served_settings()
+    assert served.model.context_size == 15872 and served.context.window == min(state.settings.context.window, 15872)
+    assert state.settings.model.context_size == asked                     # never saved, never changed in place
+    monkeypatch.setattr(state, "_served", lambda: {})                     # still loading: as configured
+    assert state.served_settings() is state.settings

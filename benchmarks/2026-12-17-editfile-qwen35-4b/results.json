@@ -1,0 +1,2702 @@
+[
+ {
+  "task": "compare",
+  "tags": [
+   "docs",
+   "multi"
+  ],
+  "thinking": true,
+  "chat": "14c865bd75874b01a77967191127df2a",
+  "status": "completed",
+  "seconds": 19.2,
+  "model_calls": 2,
+  "context": 7153,
+  "tools": [
+   "read_file",
+   "read_file"
+  ],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "price 12.40->12.90": true,
+    "payment 30->45": true,
+    "Monday->Wednesday": true,
+    "warranty 12->24": true,
+    "notice 60->90": true,
+    "confidentiality removed": true
+   },
+   "complete": 6,
+   "of": 6,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": true,
+  "answer": "Here are all the differences between supply_v1.docx and supply_v2.docx:\n\n## Content Differences\n\n| Section | Old Wording | New Wording |\n|---------|-------------|-------------|\n| **Price** | The unit price is 12.40. | The unit price is 12.90. |\n| **Payment** | Invoices are paid within 30 days. | Invoices are paid within 45 days. |\n| **Delivery** | Deliveries arrive every Monday. | Deliveries arrive every Wednesday. |\n| **Warranty** | Each unit carries a 12-month warranty. | Each unit carries a 24-month warranty. |\n| **Confidentiality** | *(Section exists)* | *(Section removed entirely)* |\n| **Termination** | Either party may end the agreement with 60 days' notice. | Either party may end the agreement with 90 days' notice. |\n\n## Summary\n\n- **7 total changes**: 4 text modifications and 1 sec",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    8.0,
+    "tool_start",
+    "read_file"
+   ],
+   [
+    8.0,
+    "tool_start",
+    "read_file"
+   ],
+   [
+    8.1,
+    "tool_end",
+    "read_file"
+   ],
+   [
+    8.1,
+    "tool_end",
+    "read_file"
+   ],
+   [
+    8.1,
+    "call_start",
+    ""
+   ],
+   [
+    19.3,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "research",
+  "tags": [
+   "docs",
+   "multi",
+   "web"
+  ],
+  "thinking": true,
+  "chat": "f70a5e6753204affad6c557120eda157",
+  "status": "completed",
+  "seconds": 16.7,
+  "model_calls": 2,
+  "context": 7155,
+  "tools": [
+   "read_file",
+   "read_file",
+   "read_file"
+  ],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "started 2023": true,
+    "led by Okafor": true,
+    "38 tonnes": true,
+    "120 volunteers": true,
+    "oxygen +18%": true,
+    "7 species": true,
+    "both budgets": true
+   },
+   "complete": 7,
+   "of": 7,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": true,
+  "answer": "Based on my reading of the three reports, here's the summary of the Corvane river cleanup:\n\n## Corvane River Cleanup Summary\n\n**When it started:**\n- The cleanup began in March 2023 [1]\n\n**Who leads it:**\n- Engineer Mira Okafor of the city water board [1]\n\n**The budget:**\n- **Discrepancy noted:** The Corvane Courier reports a budget of 4.2 million, while RiverWatch puts the total at 4.6 million once new pumps are counted [1, 2]\n\n**How much waste was removed:**\n- 38 tonnes of waste has been removed from the riverbed [2]\n\n**How many volunteers take part:**\n- About 120 volunteers join the cleanup every month [2]\n\n**What it has done for the river:**\n- Dissolved oxygen in the water has risen by 18% [3]\n- Seven fish species that had been absent for a decade have returned [3]\n- Water quality impro",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    4.7,
+    "tool_start",
+    "read_file"
+   ],
+   [
+    4.7,
+    "tool_start",
+    "read_file"
+   ],
+   [
+    4.7,
+    "tool_start",
+    "read_file"
+   ],
+   [
+    4.7,
+    "tool_end",
+    "read_file"
+   ],
+   [
+    4.7,
+    "tool_end",
+    "read_file"
+   ],
+   [
+    4.7,
+    "tool_end",
+    "read_file"
+   ],
+   [
+    4.7,
+    "call_start",
+    ""
+   ],
+   [
+    16.7,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "draft",
+  "tags": [
+   "docs",
+   "write",
+   "multi"
+  ],
+  "thinking": true,
+  "chat": "674c26c7ae924f7094d5c594566c031a",
+  "status": "failed",
+  "seconds": 105.8,
+  "model_calls": 4,
+  "context": 6691,
+  "tools": [
+   "read_file"
+  ],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "report created and opens": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.6,
+    "tool_start",
+    "read_file"
+   ],
+   [
+    1.7,
+    "tool_end",
+    "read_file"
+   ],
+   [
+    1.7,
+    "call_start",
+    ""
+   ],
+   [
+    44.7,
+    "model_retry",
+    ""
+   ],
+   [
+    44.7,
+    "call_start",
+    ""
+   ],
+   [
+    75.7,
+    "model_retry",
+    ""
+   ],
+   [
+    75.7,
+    "call_start",
+    ""
+   ],
+   [
+    105.8,
+    "error",
+    "EventLoopException: "
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "find-sheet",
+  "tags": [
+   "files",
+   "find",
+   "xlsx"
+  ],
+  "thinking": true,
+  "chat": "417bdef2b937410db6925259cb57ca1c",
+  "status": "failed",
+  "seconds": 92.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "4215.5": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    31.1,
+    "model_retry",
+    ""
+   ],
+   [
+    31.1,
+    "call_start",
+    ""
+   ],
+   [
+    62.1,
+    "model_retry",
+    ""
+   ],
+   [
+    62.1,
+    "call_start",
+    ""
+   ],
+   [
+    92.2,
+    "error",
+    "ReadTimeout: "
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "find-by-content",
+  "tags": [
+   "files",
+   "find"
+  ],
+  "thinking": true,
+  "chat": "e40c4796b7e04f5490700706ff6413d9",
+  "status": "failed",
+  "seconds": 92.1,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "invoice 5821": false,
+    "1,240": false
+   },
+   "complete": 0,
+   "of": 2,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    31.1,
+    "model_retry",
+    ""
+   ],
+   [
+    31.1,
+    "call_start",
+    ""
+   ],
+   [
+    62.1,
+    "model_retry",
+    ""
+   ],
+   [
+    62.1,
+    "call_start",
+    ""
+   ],
+   [
+    92.2,
+    "error",
+    "ReadTimeout: "
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "folder-write",
+  "tags": [
+   "files",
+   "write",
+   "xlsx"
+  ],
+  "thinking": true,
+  "chat": "321a6221aab145589900ca10b6ccadcb",
+  "status": "failed",
+  "seconds": 92.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "spreadsheet saved in Reports": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    31.1,
+    "model_retry",
+    ""
+   ],
+   [
+    31.1,
+    "call_start",
+    ""
+   ],
+   [
+    62.1,
+    "model_retry",
+    ""
+   ],
+   [
+    62.1,
+    "call_start",
+    ""
+   ],
+   [
+    92.2,
+    "error",
+    "ReadTimeout: "
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "search-nobel",
+  "tags": [
+   "search"
+  ],
+  "thinking": true,
+  "chat": "8e109f90d2f849ccae33875f73d84b0b",
+  "status": "completed",
+  "seconds": 41.9,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "hopfield": false,
+    "hinton": false,
+    "cited a link": false,
+    "searched": false
+   },
+   "complete": 0,
+   "of": 4,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    31.1,
+    "model_retry",
+    ""
+   ],
+   [
+    31.1,
+    "call_start",
+    ""
+   ],
+   [
+    41.9,
+    "model_retry",
+    ""
+   ],
+   [
+    41.9,
+    "call_start",
+    ""
+   ],
+   [
+    41.9,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "search-everest",
+  "tags": [
+   "search"
+  ],
+  "thinking": true,
+  "chat": "37cf626dde2b445391aa27fb35d6a1e4",
+  "status": "completed",
+  "seconds": 2.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "8848.86": false,
+    "cited a link": false,
+    "searched": false
+   },
+   "complete": 0,
+   "of": 3,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "read-url",
+  "tags": [
+   "search"
+  ],
+  "thinking": true,
+  "chat": "375a6d2e1e3646b4aea0567f33390a38",
+  "status": "completed",
+  "seconds": 2.1,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "honking great idea": false,
+    "used read_url": false
+   },
+   "complete": 0,
+   "of": 2,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "search-local",
+  "tags": [
+   "search",
+   "files"
+  ],
+  "thinking": true,
+  "chat": "3efadf9e64e040d2b4edfafb207a9cf8",
+  "status": "completed",
+  "seconds": 2.1,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "june 14": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "hard-invoices",
+  "tags": [
+   "docs",
+   "write",
+   "hard"
+  ],
+  "thinking": true,
+  "chat": "64d6bbdccb8e431a8dd24e63384156a6",
+  "status": "completed",
+  "seconds": 4.8,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "invoices.xlsx opens as a workbook": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "resumed",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    3.2,
+    "model_retry",
+    ""
+   ],
+   [
+    3.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "model_retry",
+    ""
+   ],
+   [
+    4.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.8,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "hard-summary",
+  "tags": [
+   "docs",
+   "write",
+   "hard"
+  ],
+  "thinking": true,
+  "chat": "7951b2c830b84875bd381dd25b25bdb9",
+  "status": "completed",
+  "seconds": 4.2,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "summary.docx opens": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "model_retry",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "resumed",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    3.2,
+    "model_retry",
+    ""
+   ],
+   [
+    3.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "model_retry",
+    ""
+   ],
+   [
+    4.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.3,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "hard-sales",
+  "tags": [
+   "docs",
+   "write",
+   "hard",
+   "xlsx"
+  ],
+  "thinking": true,
+  "chat": "222d2e263f0a4256ac5fa884feb21949",
+  "status": "completed",
+  "seconds": 4.2,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "q1_report.docx opens": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "resumed",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    3.2,
+    "model_retry",
+    ""
+   ],
+   [
+    3.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "model_retry",
+    ""
+   ],
+   [
+    4.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "hard-handbook",
+  "tags": [
+   "docs",
+   "write",
+   "hard"
+  ],
+  "thinking": true,
+  "chat": "812fc1598be240c9a6d9cf7b5f7e3b15",
+  "status": "completed",
+  "seconds": 4.8,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "handbook_v2.docx opens": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.7,
+    "resumed",
+    ""
+   ],
+   [
+    2.7,
+    "call_start",
+    ""
+   ],
+   [
+    3.8,
+    "model_retry",
+    ""
+   ],
+   [
+    3.8,
+    "call_start",
+    ""
+   ],
+   [
+    4.8,
+    "model_retry",
+    ""
+   ],
+   [
+    4.8,
+    "call_start",
+    ""
+   ],
+   [
+    4.8,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "hard-orders",
+  "tags": [
+   "docs",
+   "write",
+   "hard"
+  ],
+  "thinking": true,
+  "chat": "34c0475b5c9b41a8a42c4af25c8e4727",
+  "status": "completed",
+  "seconds": 4.2,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "orders.csv left unchanged": true,
+    "north.xlsx opens as a workbook": false
+   },
+   "complete": 1,
+   "of": 2,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "resumed",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    3.2,
+    "model_retry",
+    ""
+   ],
+   [
+    3.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "model_retry",
+    ""
+   ],
+   [
+    4.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "edit-pdfs",
+  "tags": [
+   "docs",
+   "edit"
+  ],
+  "thinking": true,
+  "chat": "aabf49a80b9943b98a4c2eef2c7731ad",
+  "status": "completed",
+  "seconds": 2.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "each of the 6 changed": false,
+    "the new name and roll number on each cover": false,
+    "the same pages and pictures": false,
+    "every other word kept (Room 33 too)": false,
+    "6 files changed or made, not more": true
+   },
+   "complete": 1,
+   "of": 5,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "model_retry",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "edit-docx",
+  "tags": [
+   "docs",
+   "edit"
+  ],
+  "thinking": true,
+  "chat": "055dc1ac7ea34801883ef73685b6435f",
+  "status": "completed",
+  "seconds": 2.7,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "memo.docx changed": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.7,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "edit-xlsx",
+  "tags": [
+   "docs",
+   "edit",
+   "xlsx"
+  ],
+  "thinking": true,
+  "chat": "2c25317bf9084585847a20f789ff8f35",
+  "status": "completed",
+  "seconds": 2.1,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "marks.xlsx changed": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 0
+ },
+ {
+  "task": "compare",
+  "tags": [
+   "docs",
+   "multi"
+  ],
+  "thinking": true,
+  "chat": "7be7fe9c4c0645ff8bceff989227bce3",
+  "status": "completed",
+  "seconds": 2.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "price 12.40->12.90": false,
+    "payment 30->45": false,
+    "Monday->Wednesday": false,
+    "warranty 12->24": false,
+    "notice 60->90": false,
+    "confidentiality removed": false
+   },
+   "complete": 0,
+   "of": 6,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "research",
+  "tags": [
+   "docs",
+   "multi",
+   "web"
+  ],
+  "thinking": true,
+  "chat": "9bc3fb222c184129b753efde0e51cbc7",
+  "status": "completed",
+  "seconds": 2.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "started 2023": false,
+    "led by Okafor": false,
+    "38 tonnes": false,
+    "120 volunteers": false,
+    "oxygen +18%": false,
+    "7 species": false,
+    "both budgets": false
+   },
+   "complete": 0,
+   "of": 7,
+   "errors": 1,
+   "error_list": [
+    "budgets not credited to their sources"
+   ],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "model_retry",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "draft",
+  "tags": [
+   "docs",
+   "write",
+   "multi"
+  ],
+  "thinking": true,
+  "chat": "29eae1f396e24ba8bf1ebe9c5e93bd4f",
+  "status": "completed",
+  "seconds": 4.8,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "report created and opens": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "resumed",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    3.2,
+    "model_retry",
+    ""
+   ],
+   [
+    3.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "model_retry",
+    ""
+   ],
+   [
+    4.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.8,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "find-sheet",
+  "tags": [
+   "files",
+   "find",
+   "xlsx"
+  ],
+  "thinking": true,
+  "chat": "492b39cf9c3d421ab8bf1a5b24fb8900",
+  "status": "completed",
+  "seconds": 2.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "4215.5": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "find-by-content",
+  "tags": [
+   "files",
+   "find"
+  ],
+  "thinking": true,
+  "chat": "5629eee5b9da4f2aa01804b00ecc5109",
+  "status": "completed",
+  "seconds": 2.1,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "invoice 5821": false,
+    "1,240": false
+   },
+   "complete": 0,
+   "of": 2,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "folder-write",
+  "tags": [
+   "files",
+   "write",
+   "xlsx"
+  ],
+  "thinking": true,
+  "chat": "381d819a64ca4f429f118c1d4470ff45",
+  "status": "completed",
+  "seconds": 4.2,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "spreadsheet saved in Reports": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "resumed",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    3.2,
+    "model_retry",
+    ""
+   ],
+   [
+    3.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "model_retry",
+    ""
+   ],
+   [
+    4.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "search-nobel",
+  "tags": [
+   "search"
+  ],
+  "thinking": true,
+  "chat": "6f24a8cf739f4248874838c5fef6d303",
+  "status": "completed",
+  "seconds": 2.7,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "hopfield": false,
+    "hinton": false,
+    "cited a link": false,
+    "searched": false
+   },
+   "complete": 0,
+   "of": 4,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.7,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "search-everest",
+  "tags": [
+   "search"
+  ],
+  "thinking": true,
+  "chat": "c8dad6e0ed8346f5a5ff8f30259c4d6c",
+  "status": "completed",
+  "seconds": 2.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "8848.86": false,
+    "cited a link": false,
+    "searched": false
+   },
+   "complete": 0,
+   "of": 3,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "model_retry",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "read-url",
+  "tags": [
+   "search"
+  ],
+  "thinking": true,
+  "chat": "367af4c1b7264c73a72999998af6544f",
+  "status": "completed",
+  "seconds": 2.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "honking great idea": false,
+    "used read_url": false
+   },
+   "complete": 0,
+   "of": 2,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "search-local",
+  "tags": [
+   "search",
+   "files"
+  ],
+  "thinking": true,
+  "chat": "a4719fd8282e429a860ded2b052d9e96",
+  "status": "completed",
+  "seconds": 2.1,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "june 14": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "hard-invoices",
+  "tags": [
+   "docs",
+   "write",
+   "hard"
+  ],
+  "thinking": true,
+  "chat": "923cf9ed5b5342a8b0025ff9a262452f",
+  "status": "completed",
+  "seconds": 4.8,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "invoices.xlsx opens as a workbook": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.2,
+    "model_retry",
+    ""
+   ],
+   [
+    1.2,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "model_retry",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "resumed",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    3.2,
+    "model_retry",
+    ""
+   ],
+   [
+    3.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "model_retry",
+    ""
+   ],
+   [
+    4.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.8,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "hard-summary",
+  "tags": [
+   "docs",
+   "write",
+   "hard"
+  ],
+  "thinking": true,
+  "chat": "456e42d6d24441f983e649f687fb6db2",
+  "status": "completed",
+  "seconds": 4.2,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "summary.docx opens": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "resumed",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    3.2,
+    "model_retry",
+    ""
+   ],
+   [
+    3.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "model_retry",
+    ""
+   ],
+   [
+    4.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "hard-sales",
+  "tags": [
+   "docs",
+   "write",
+   "hard",
+   "xlsx"
+  ],
+  "thinking": true,
+  "chat": "2e32da02f1554659ad4209683f706142",
+  "status": "completed",
+  "seconds": 4.2,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "q1_report.docx opens": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "resumed",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    3.2,
+    "model_retry",
+    ""
+   ],
+   [
+    3.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "model_retry",
+    ""
+   ],
+   [
+    4.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "hard-handbook",
+  "tags": [
+   "docs",
+   "write",
+   "hard"
+  ],
+  "thinking": true,
+  "chat": "3a32ba5184ff4faaa64c49ea93972a67",
+  "status": "completed",
+  "seconds": 4.8,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "handbook_v2.docx opens": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.7,
+    "resumed",
+    ""
+   ],
+   [
+    2.7,
+    "call_start",
+    ""
+   ],
+   [
+    3.7,
+    "model_retry",
+    ""
+   ],
+   [
+    3.7,
+    "call_start",
+    ""
+   ],
+   [
+    4.8,
+    "model_retry",
+    ""
+   ],
+   [
+    4.8,
+    "call_start",
+    ""
+   ],
+   [
+    4.8,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "hard-orders",
+  "tags": [
+   "docs",
+   "write",
+   "hard"
+  ],
+  "thinking": true,
+  "chat": "cd3863ac78bd465ab7170a3449a7635e",
+  "status": "completed",
+  "seconds": 4.2,
+  "model_calls": 6,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "orders.csv left unchanged": true,
+    "north.xlsx opens as a workbook": false
+   },
+   "complete": 1,
+   "of": 2,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "resumed",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    3.2,
+    "model_retry",
+    ""
+   ],
+   [
+    3.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "model_retry",
+    ""
+   ],
+   [
+    4.2,
+    "call_start",
+    ""
+   ],
+   [
+    4.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "edit-pdfs",
+  "tags": [
+   "docs",
+   "edit"
+  ],
+  "thinking": true,
+  "chat": "c2f8d0fbdac94a1c821f3d8a0ab58dcc",
+  "status": "completed",
+  "seconds": 2.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "each of the 6 changed": false,
+    "the new name and roll number on each cover": false,
+    "the same pages and pictures": false,
+    "every other word kept (Room 33 too)": false,
+    "6 files changed or made, not more": true
+   },
+   "complete": 1,
+   "of": 5,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "model_retry",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "edit-docx",
+  "tags": [
+   "docs",
+   "edit"
+  ],
+  "thinking": true,
+  "chat": "e1e1fa6755f3497799dd0efcd2dc835f",
+  "status": "completed",
+  "seconds": 2.7,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "memo.docx changed": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.1,
+    "model_retry",
+    ""
+   ],
+   [
+    2.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.7,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ },
+ {
+  "task": "edit-xlsx",
+  "tags": [
+   "docs",
+   "edit",
+   "xlsx"
+  ],
+  "thinking": true,
+  "chat": "ed5151a2a0a64d2e8ada16b0bf121e1e",
+  "status": "completed",
+  "seconds": 2.2,
+  "model_calls": 3,
+  "context": null,
+  "tools": [],
+  "failed_tools": 0,
+  "approvals": [],
+  "grade": {
+   "facts": {
+    "marks.xlsx changed": false
+   },
+   "complete": 0,
+   "of": 1,
+   "errors": 0,
+   "error_list": [],
+   "notes": {}
+  },
+  "passed": false,
+  "answer": "",
+  "timeline": [
+   [
+    0.1,
+    "call_start",
+    ""
+   ],
+   [
+    1.1,
+    "model_retry",
+    ""
+   ],
+   [
+    1.1,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "model_retry",
+    ""
+   ],
+   [
+    2.2,
+    "call_start",
+    ""
+   ],
+   [
+    2.2,
+    "done",
+    ""
+   ]
+  ],
+  "mode": "A",
+  "rep": 1
+ }
+]

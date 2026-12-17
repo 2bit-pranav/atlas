@@ -21,7 +21,10 @@ copies of document text among it (2026-11-15).
 It changes the history only when the trigger is crossed, so llama.cpp's cached
 prompt prefix survives every ordinary turn. The trimmed history is what the
 next snapshot saves: the chat goes on from it. A context overflow trims
-everything it may at once; if that is not enough the error stands.
+everything it may at once and, only then, this turn's own results too, oldest
+first, its newest kept: Qwen3.5-4B, fitted to 16k on the 4 GB card, read 16
+dense pages in one turn and the turn failed with no answer (2026-12-17). If even
+that is not enough the error stands.
 """
 
 from __future__ import annotations
@@ -148,8 +151,13 @@ class TrimToolResults(ConversationManager):
             logger.info("context near the window: %d earlier tool results and arguments shortened", n)
 
     def reduce_context(self, agent: Any, e: Exception | None = None, **kwargs: Any) -> None:
-        if not trim(agent.messages, 0 if e is not None else self.target_chars) and e is not None:
-            raise e
+        done = trim(agent.messages, 0 if e is not None else self.target_chars)
+        if e is not None:
+            newest = max((i for i, m in enumerate(agent.messages)
+                          if any("toolResult" in b for b in m.get("content") or [])), default=0)
+            done += _stub_results(agent.messages, newest, self.target_chars)
+            if not done:
+                raise e
 
 
 __all__ = ["TrimToolResults", "trim"]

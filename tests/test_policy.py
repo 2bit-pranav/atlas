@@ -116,8 +116,8 @@ def test_sensitive_mcp_tool_asks(tmp_path) -> None:
 
 def test_documents_redirected_after_access(tmp_path) -> None:
     policy = _policy(tmp_path, approver=Asked())
-    write = _run(policy, _event("edit_text", {"path": "report.docx", "old_str": "a", "new_str": "b"}))
-    assert "replace_in_doc" in write.cancel_tool and "edit_docx" in write.cancel_tool
+    write = _run(policy, _event("shell", {"command": "sed -i s/a/b/ report.docx"}))
+    assert "edit_file" in write.cancel_tool
     # A denied access check refuses before the document step is reached.
     outside = _run(_policy(tmp_path, approver=Asked("denied")),
                    _event("read_file", {"path": (tmp_path / "x.pdf").as_posix()}))
@@ -130,9 +130,8 @@ def test_documents_redirected_after_access(tmp_path) -> None:
 def test_pasted_windows_path_works_in_file_tools(tmp_path) -> None:
     policy = _policy(tmp_path, approver=Asked())
     inside = str(tmp_path / "docs" / "notes.txt")                 # C:\Users\...\notes.txt
-    event = _run(policy, _event("edit_text", {"path": inside, "old_str": "a", "new_str": "b"}))
-    assert event.cancel_tool is False
-    assert event.tool_use["input"]["path"].startswith("/")        # /c/Users/... for the harness
+    event = _run(policy, _event("edit_file", {"path": inside, "old": ["a"], "new": ["b"]}))
+    assert event.cancel_tool is False                             # Atlas's tools place a Windows path themselves
 
 
 def test_unquoted_backslash_paths_in_shell_become_forward_slashes(tmp_path) -> None:
@@ -181,7 +180,7 @@ def test_relative_escape_from_the_workspace_asks(tmp_path) -> None:
     """`../` in a relative path was never access-checked."""
     (tmp_path / "settings.json").write_text("{}")
     for name, args in (("create_file", {"path": "../settings.json.md", "content": "x"}),
-                       ("edit_docx", {"path": "../settings.json", "block": "b1", "text": "x"}),
+                       ("edit_file", {"path": "../settings.json", "old": ["b1"], "new": ["x"]}),
                        ("create_file", {"path": "../../x.txt", "content": "x"}),
                        ("read_file", {"path": "../settings.json"})):
         asked = Asked("denied")
@@ -266,7 +265,7 @@ def test_a_file_at_a_drive_root_or_home_grants_only_itself(tmp_path, monkeypatch
 def test_shell_text_writes_into_binary_documents_are_refused(tmp_path, command) -> None:
     """The model ran `sed -i` on a .docx after edit_document failed, and destroyed it."""
     event = _run(_policy(tmp_path, approver=Asked()), _event("shell", {"command": command}))
-    assert event.cancel_tool and "would corrupt it" in event.cancel_tool and "replace_in_doc" in event.cancel_tool
+    assert event.cancel_tool and "would corrupt it" in event.cancel_tool and "edit_file" in event.cancel_tool
 
 
 @pytest.mark.parametrize("command", [
@@ -278,20 +277,9 @@ def test_copies_scripts_and_text_edits_still_run(tmp_path, command) -> None:
     assert _run(_policy(tmp_path, approver=Asked()), _event("shell", {"command": command})).cancel_tool is False
 
 
-def test_a_document_tool_before_its_type_is_open_says_call_it_again(tmp_path) -> None:
-    """The tools that change a document come with its type; the refusal unlocks them (runtime/skill_tools.py)."""
-    policy = _policy(tmp_path, approver=Asked())
-    event = _run(policy, _event("edit_xlsx", {"path": "a.xlsx", "cell": "B2", "value": "1"}, registered=False))
-    assert "Call `edit_xlsx` again" in event.cancel_tool
-    unknown = _run(policy, _event("no_such_tool", {}, registered=False))
+def test_an_unknown_tool_is_left_to_strands(tmp_path) -> None:
+    unknown = _run(_policy(tmp_path, approver=Asked()), _event("no_such_tool", {}, registered=False))
     assert unknown.cancel_tool is False                  # left to Strands' own "not found"
-
-
-def test_edit_with_edit_docx_arguments_names_the_exact_call(tmp_path) -> None:
-    """The model called `edit` with edit_docx's arguments, was refused, and gave up."""
-    event = _run(_policy(tmp_path, approver=Asked()),
-                 _event("edit_text", {"path": "suppliers.docx", "block": "t1.r3.c3", "text": "18 days"}))
-    assert 'edit_docx(path="suppliers.docx", block="t1.r3.c3"' in event.cancel_tool
 
 
 def test_create_document_images_are_reads_like_any_other(tmp_path) -> None:

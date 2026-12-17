@@ -14,27 +14,24 @@ versions: `read_file` with `against`. Never merge or split for those.
 
 ## Change words in a PDF that exists
 
-A name, a number, a date to change, in one file or many: call **`replace_in_doc`**.
-It changes only those words inside a copy of each file; the layout, fonts,
-pictures and tables stay exactly as they were. Do not read the files first, and
-never make the document again with `create_file` to change it: that loses
-its formatting and pictures.
+A name, a number, a date to change, in one file or many: call **`edit_file`**.
+It changes only those words in the file itself; the layout, fonts, pictures and
+tables stay as they were, and the version before is kept, so the user can undo it.
 
 ```
-replace_in_doc(files=["a.pdf", "b.pdf"], old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"], pages="1")
+edit_file(path=["a.pdf", "b.pdf"], old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"], pages="1")
 ```
 
-Give every file in one call, and one `new` text for each `old` one, in the same
-order. For a short value put the word before it in both ("Invoice no 104", not
-"104"), so only that one changes. The new text must be what the user wrote.
-The copies are saved in a folder named `edited`.
+One `new` text for each `old` one, in the same order. For a short value put the
+word before it in both ("Invoice no 104", not "104"), so only that one changes.
+For a changed version under another name, `copy_file` first and edit the copy.
 
 To add text, put the words it goes after in `old` and the same words followed
 by the new text in `new`, in the same call as any other change:
 
 ```
-replace_in_doc(files=["form.pdf"], old=["Faculty Name Prof. A", "Batch / Division"], new=["Faculty Name Prof. B", "Batch / Division D20C"])
-replace_in_doc(files=["form.pdf"], old=["Sign"], new=["Sign\nSubmitted on 10 Nov 2026"])
+edit_file(path="form.pdf", old=["Faculty Name Prof. A", "Batch / Division"], new=["Faculty Name Prof. B", "Batch / Division D20C"])
+edit_file(path="form.pdf", old=["Sign"], new=["Sign\nSubmitted on 10 Nov 2026"])
 ```
 
 The first fills the empty table cell beside "Batch / Division"; the second, with
@@ -84,4 +81,4 @@ with the whole document as **Markdown**:
 
 To keep a source document's images, copy the `![...](asset:...)` lines
 `read_file` printed into the Markdown, exactly. This is for a new PDF: to change
-words in one that exists, use `replace_in_doc` (above).
+words in one that exists, use `edit_file` (above).

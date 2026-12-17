@@ -97,11 +97,9 @@ def _tool_sources(builtin: list[str], skills: list[str], extra: list[Any]) -> st
     lines.append(f"- Built in: {', '.join(builtin) or 'none'}.")
     if "read_file" in builtin:
         # No skill is needed to read or create: loading one cost a call and 1-1.5k tokens per document task.
-        lines.append("- Read any file with read_file and make new files with create_file; no skill is needed. "
-                     "Once a .docx, .xlsx or .pdf is attached, named or read, the tools that change it are "
-                     "added: replace_in_doc (words anywhere in it, keeping its layout and pictures), edit_docx "
-                     "and edit_xlsx (one paragraph, table cell or cell). Never read a document and create it "
-                     "again to change it. Change a text or code file with edit_text.")
+        lines.append("- Read any file with read_file, make a new one with create_file, and change one that exists "
+                     "with edit_file, in place: it keeps the layout and pictures, and the version before, so an "
+                     "edit can be undone. No skill is needed for any of them.")
     if "find_files" in builtin:
         lines.append("- Find files with find_files (by words) and list_folder (a folder's tree), not with shell "
                      "commands. Copy, move or rename with copy_file and move_file, delete with delete_file.")

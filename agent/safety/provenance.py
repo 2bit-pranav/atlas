@@ -12,7 +12,7 @@ such number appears in no tool result. So:
   finished turn back to make six documents again (2026-11-15);
 - checked are the numbers the model typed into a document (`create_file`
   content without its {{references}}, which code fills from the files;
-  `edit_docx` and `edit_xlsx` values), and its answer when the turn used a tool;
+  `edit_file`'s new texts), and its answer when the turn used a tool;
 - a figure matches a source loosely: 1,340 is 1340, and 59,657.4 or 59,658 is
   59,657.38 rounded. Small whole numbers (up to 10), years, dates, times and
   digits inside a file name are not checked.
@@ -39,7 +39,7 @@ _NUMBER = re.compile(r"(?<![\w.\-/:])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w/:])|(?
 _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:am|pm)?\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b", re.I)
 _LIST_MARK = re.compile(r"^\s*(?:\d+[.)]|r\d+:|\|?\s*#?\s*\d+\s*\|)\s", re.M)
 #: Typed into these tools, a figure is the model's own.
-WRITERS = {"create_file": ("content",), "edit_docx": ("text",), "edit_xlsx": ("value",)}
+WRITERS = {"create_file": ("content",), "edit_file": ("new",)}
 #: A request for figures nobody has: "100 rows of dummy invoice data" was sent back for typing its
 #: own numbers, and the model was told to make them from references to files that do not exist
 #: (2026-11-21). Narrow on purpose: "a sample report from invoices.pdf" is still checked.
@@ -140,8 +140,10 @@ class Provenance(HookProvider):
         if name not in WRITERS or (event.result or {}).get("status") == "error":
             return
         args = event.tool_use.get("input") or {}
-        typed = " ".join(str(args.get(k) or "") for k in WRITERS[name])
-        where = str(args.get("path") or name)
+        values = [args.get(k) or "" for k in WRITERS[name]]
+        typed = " ".join(" ".join(map(str, v)) if isinstance(v, list) else str(v) for v in values)
+        # Each edit is its own: a second edit of a file does not replace the first's figures.
+        where = str(args.get("path") or name) + (f"#{len(self._typed)}" if name == "edit_file" else "")
         # The file's figures come from its references, filled in by code: only what was typed is the model's.
         self._typed = [(w, t) for w, t in self._typed if w != where] + [(where, REFERENCE.sub(" ", typed))]
 

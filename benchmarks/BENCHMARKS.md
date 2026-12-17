@@ -98,6 +98,29 @@ word to reorder them, refused as retyping; there is no reference for a paragraph
 placed in the workspace, so the delete was not asked about (fixed: a drive path glued
 to the variable is that path).
 
+**Three small models, same harness** (2026-12-17; llama.cpp b13360; 18 tasks: the 5 hard documents, the 3
+edits, compare, research, draft, folder-write, find-by-content, find-sheet and the 4 search tasks; 2 runs
+each, thinking on, shell off):
+
+| model | passed | hard | edit | multi | median | mean | failed tool calls |
+|---|---|---|---|---|---|---|---|
+| Gemma 4 E2B (`models-e2b`) | 27/36 | 5/10 | 4/6 | 5/6 | 14 s | 24 s | 19 |
+| Qwen3.5-4B Q4_K_M (`models-qwen35-4b`) | 33/36 | 8/10 | 5/6 | 6/6 | 40 s | 94 s | 51 |
+| LFM3-1.7B Q4_K_M (`models-lfm3-1.7b`) | 26/36 | 6/10 | 3/6 | 3/6 | 53 s | 81 s | 152 |
+
+Then one `edit_file` for every format and the context fitted to the GPU (decisions.md, same day):
+
+| model | passed | hard | edit | multi | median | mean | failed tool calls |
+|---|---|---|---|---|---|---|---|
+| Gemma 4 E2B (`editfile-e2b-r2`) | 25/36 | 6/10 | 4/6 | 4/6 | 15 s | 21 s | 12 |
+| Qwen3.5-4B, 16k (`editfile-qwen35-4b-r2`) | 31/36 | 7/10 | 6/6 | 5/6 | 18 s | 23 s | 7 |
+| LFM3-1.7B (`editfile-lfm3-1.7b`) | 29/36 | 9/10 | 5/6 | 1/6 | 56 s | 77 s | 42 |
+
+With `old` and `new` required, Gemma's edits and the handbook again (`required-e2b`): edits 6/6, handbook 1/2,
+0 of 18 edit calls without `new`. Qwen's first full run (`editfile-qwen35-4b`) is void: the GPU was lost
+(Vulkan `ErrorDeviceLost`) in its third task and every later request failed; the rerun did not repeat it,
+VRAM peaking at 3,274 of 4,096 MiB.
+
 **Earlier milestones** (folders removed; numbers kept here):
 
 | date | run | result | what changed |

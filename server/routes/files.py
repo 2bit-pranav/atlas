@@ -18,8 +18,10 @@ from fastapi.responses import FileResponse, Response
 from agent.config import paths
 from agent.ingest.store import PENDING, store_for
 from agent.safety.protected import Protected
+from agent.tools.documents.versions import Versions
 from server.schemas import (
     ImportFile,
+    UndoEdit,
 )
 from server.security import EXTENSION_SCHEMES
 from server.services.workspace import _scan, safe_name, unique_path
@@ -169,6 +171,20 @@ def register(api: Any, state: Any) -> None:
                 raise HTTPException(409, f"{target.name} was sent with a message and is kept")
         target.unlink()
         return {"deleted": name}
+
+    @api.post("/chats/{chat_id}/undo")
+    async def undo_edit(chat_id: str, body: UndoEdit) -> dict[str, Any]:
+        """Put a file back as it was before `turn` edited it (the Undo on its chip). What it holds
+        now is kept as a version first, so the undo can itself be undone by the model."""
+        if state.runs.active_for_chat(chat_id) is not None:
+            raise HTTPException(409, "wait for the answer to finish, then undo")
+        target = workspace_file(chat_id, body.name)
+        versions = Versions(paths.chat_dir(state.settings, chat_id), turn="undo")
+        record = versions.first_of_turn(target, body.turn)
+        if record is None or versions.restore(target, record) is None:
+            raise HTTPException(404, f"no earlier version of {target.name} from that answer")
+        await asyncio.to_thread(store_for(paths.data_dir(state.settings)).submit, target, chat_id)
+        return {"name": body.name, "restored": True}
 
     @api.get("/chats/{chat_id}/workspace")
     async def workspace(chat_id: str) -> list[dict[str, Any]]:
