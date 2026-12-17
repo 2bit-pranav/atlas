@@ -16,8 +16,24 @@ from typing import Any
 
 from strands import tool
 
-#: About 1,500 tokens, the same budget as the skill readers (skills/_shared.py).
+#: A read's budget at least: about 1,500 tokens, the same as the skill readers (skills/_shared.py).
 MAX_CHARS = 6000
+#: A read shows up to this share of the context: a fixed ~1,500 tokens, sized for Gemma E2B, made a
+#: 16-page summary 8+ reads on any model (2026-12-17). 32k: ~11k characters; 16k: the floor.
+READ_SHARE = 0.10
+#: shortcut: module state set per turn (one run at a time, server/runs.py); pass it down if runs go parallel.
+_budget = MAX_CHARS
+
+
+def set_window(tokens: int) -> None:
+    """Size every read for this turn's context window (agent/runtime/factory.py)."""
+    global _budget
+    _budget = max(MAX_CHARS, int(tokens * READ_SHARE * 3.5))
+
+
+def budget() -> int:
+    """Characters one read may show."""
+    return _budget
 #: A longer line is cut, so one minified line cannot take the whole budget.
 MAX_LINE = 400
 IMAGES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp"}
@@ -55,7 +71,7 @@ def _window(name: str, lines: list[str], start: int, end: int | None) -> str:
     out, size = [], 0
     for n in range(start, last + 1):
         row = _line(n, lines[n - 1])
-        if out and size + len(row) > MAX_CHARS:
+        if out and size + len(row) > budget():
             break
         out.append(row)
         size += len(row) + 1
@@ -96,7 +112,7 @@ def _search(name: str, lines: list[str], query: str) -> str:
     out, size = [], 0
     for n in hits:
         row = _line(n, lines[n - 1])
-        if out and size + len(row) > MAX_CHARS:
+        if out and size + len(row) > budget():
             break
         out.append(row)
         size += len(row) + 1
@@ -123,7 +139,7 @@ def read_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str], vis
 
     @tool(name="read_text")
     def read_text(path: str, start_line: int = 1, end_line: int = 0, search: str = "", sql: str = "") -> Any:
-        """Read a text file (.txt, .md, .csv, .log, .json, code): numbered lines, capped near 1,500 tokens.
+        """Read a text file (.txt, .md, .csv, .log, .json, code): numbered lines, capped in size.
 
         Not for .pdf/.docx/.xlsx (use read_pdf, read_docx, read_xlsx) or images (use read_image).
         Long files: read in steps with start_line, or find lines with search, e.g. search="error timeout".
@@ -189,4 +205,4 @@ def read_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str], vis
     return [read_text, read_image]
 
 
-__all__ = ["DOCUMENTS", "MAX_CHARS", "read_tools"]
+__all__ = ["DOCUMENTS", "MAX_CHARS", "budget", "read_tools", "set_window"]

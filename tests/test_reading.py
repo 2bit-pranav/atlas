@@ -6,7 +6,7 @@ from pathlib import Path
 
 from helpers import text_of
 
-from agent.tools.reading import MAX_CHARS, read_tools
+from agent.tools.reading import budget, read_tools
 
 
 def _tools(ws: Path, vision: bool = True):
@@ -19,7 +19,7 @@ def test_a_long_file_is_capped_and_says_how_to_go_on(tmp_path) -> None:
     (tmp_path / "server.log").write_text("\n".join(f"line {i} " + "x" * 50 for i in range(3000)))
     text, _ = _tools(tmp_path)
     out = text(path="server.log")
-    assert len(out) < MAX_CHARS + 400
+    assert len(out) < budget() + 400
     assert out.startswith("server.log: lines 1-")
     shown = int(out.split("lines 1-", 1)[1].split(" ", 1)[0])
     assert f'at="{shown + 1}-' in out
@@ -91,3 +91,13 @@ def test_an_attached_image_is_named_and_a_wrong_name_gets_the_right_one(tmp_path
     _, image = read_tools(lambda p: tmp_path / p, lambda p: p.name, True, tmp_path)
     wrong = image(path="image.png")
     assert wrong["status"] == "error" and f'Images in your workspace: "{shot}"' in text_of(wrong)
+
+
+def test_a_read_is_sized_for_the_context_window() -> None:
+    """A fixed ~1,500 tokens, sized for Gemma, made a 16-page summary 8+ reads on any model (2026-12-17)."""
+    from agent.tools.reading import MAX_CHARS, set_window
+    set_window(32768)
+    assert budget() > 10_000
+    set_window(15872)
+    assert budget() == MAX_CHARS                 # never below the old size
+    set_window(32768)

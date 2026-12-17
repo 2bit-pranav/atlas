@@ -40,6 +40,9 @@ class ToolFailureRecovery(HookProvider):
         self._where = where
         self._crashes: Counter[str] = Counter()
         self._failures = 0
+        #: Errors already counted this turn: six edits sent at once with one mistake used up a budget of 3
+        #: on the same error, and the model was told to stop (2026-12-17).
+        self._errors: set[str] = set()
         self._last_failed = False
         self._nudged = False
         self._resuming = False
@@ -56,6 +59,7 @@ class ToolFailureRecovery(HookProvider):
             return
         self._crashes.clear()
         self._failures = 0
+        self._errors.clear()
         self._last_failed = False
         self._nudged = False
 
@@ -80,7 +84,10 @@ class ToolFailureRecovery(HookProvider):
             self._last_failed = False
             return
 
-        self._failures += 1
+        error = next((str(b.get("text", "")).strip()[:300] for b in event.result.get("content") or []
+                      if isinstance(b, dict) and str(b.get("text", "")).strip()), "")
+        self._failures += error not in self._errors or not error
+        self._errors.add(error)
         self._last_failed = True
         limit = self.settings.tool_failure_limit
         if self._failures < limit:

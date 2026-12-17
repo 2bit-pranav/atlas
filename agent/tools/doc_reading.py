@@ -1,7 +1,7 @@
 """The PDF, Word and Excel readers behind `read_file`: fetch from the ingest store, never parse.
 
 The file was parsed at upload (agent/ingest/). These tools find its entry,
-wait briefly for pages still in progress, and print blocks: capped near 1,500
+wait briefly for pages still in progress, and print blocks: capped by the read budget (reading.budget()), at least 1,500
 tokens, with a header saying what is shown of how much and a footer giving the
 exact next call. `search` finds blocks by their words (FTS5), not the phrase.
 A file not ingested yet (found in an allowed folder, saved by a script) is
@@ -23,7 +23,7 @@ from strands import tool
 
 from agent.ingest.store import PENDING, Store, kind_of
 from agent.tools.documents.references import TABLE_HINT
-from agent.tools.reading import MAX_CHARS, copy_hint
+from agent.tools.reading import budget, copy_hint
 
 #: A document this short is shown whole when no pages/section is asked for.
 SHORT_PAGES = 5
@@ -76,10 +76,10 @@ def _fit(parts: list[str]) -> tuple[list[str], bool]:
     """As many parts as fit in the budget; a first part longer than it is cut."""
     out, size = [], 0
     for part in parts:
-        if out and size + len(part) > MAX_CHARS:
+        if out and size + len(part) > budget():
             return out, True
-        if not out and len(part) > MAX_CHARS:
-            return [part[:MAX_CHARS] + " [... cut]"], True
+        if not out and len(part) > budget():
+            return [part[:budget()] + " [... cut]"], True
         out.append(part)
         size += len(part) + 2
     return out, False

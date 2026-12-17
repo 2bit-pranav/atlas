@@ -76,3 +76,20 @@ def test_a_failed_call_is_told_where_its_file_is(tmp_path) -> None:
     recovery._after_tool(event)
     texts = [b["text"] for b in event.result["content"]]
     assert any("it is at" in t and "demo/sales.xlsx" in t for t in texts) and "allowed failures" in texts[-1]
+
+
+def test_one_mistake_made_in_parallel_counts_once() -> None:
+    """Six edits sent at once with the same mistake used up a budget of 3 (2026-12-17)."""
+    recovery = ToolFailureRecovery(ResilienceSettings(tool_failure_limit=3))
+    recovery._before_invocation(SimpleNamespace())
+
+    def fail(text: str) -> str:
+        event = SimpleNamespace(tool_use={"toolUseId": text, "name": "edit_file", "input": {}}, exception=None,
+                                cancel_message=None, result={"status": "error", "content": [{"text": text}]})
+        recovery._after_tool(event)
+        return event.result["content"][-1]["text"]
+
+    for _ in range(6):
+        assert "1 of 3 allowed" in fail("Error: old has 2 texts and new has 0")
+    assert "2 of 3 allowed" in fail("Error: no file a.pdf")
+    assert "Stop calling tools" in fail("Error: something else")

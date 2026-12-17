@@ -8,7 +8,11 @@ tasks (2026-11-12) that was often too early, in ways code can see:
 - the file the user asked for was never made (5 of 19 runs);
 - the last message only says what it will do next ("Now I will create the
   spreadsheet.") and stops;
-- asked for a summary, it read page 1 of 16.
+- asked for a summary, it read page 1 of 16 and stopped.
+
+Checks of what the model did, not how: "read every page" sent Qwen3.5-4B back to read 16 dense pages
+into a 16k context, which overflowed; the file asked for was looked for in the workspace only, and a
+file saved in the user's folder by its full path was called missing in every run (2026-12-17).
 
 At the end of a turn the first of these that holds sends the model back once,
 saying exactly what is missing. One resume per turn, and none after the
@@ -42,6 +46,8 @@ _INTENT = re.compile(r"(?:^|[.!:\n]\s*)(?:ok(?:ay)?[,.!]?\s*|sure[,.!]?\s*|now,?
 _PAGE = re.compile(r"^--- page (\d+) of (\d+)", re.M)
 #: A summary of a PDF longer than this is not expected to read every page.
 SUMMARY_PAGES = 40
+#: Files a tool reports making: "Created report.docx (...)", a skill's "created: merged.pdf".
+_CREATED = re.compile(r"\b[Cc]reated:?\s+(\S+?\.\w{2,5})\b")
 
 
 def document_problem(path: Path) -> str | None:
@@ -70,6 +76,8 @@ class DoneCheck(HookProvider):
         self._notify = notify
         self._before: dict[str, tuple[int, int]] = {}
         self._pages: dict[str, tuple[set[int], int]] = {}
+        #: Names of the files this turn's tools made, wherever they were saved.
+        self._made: set[str] = set()
         self._resumed = False
         self._resuming = False
 
@@ -84,10 +92,17 @@ class DoneCheck(HookProvider):
             return
         self._before = scan(self.workspace)
         self._pages.clear()
+        self._made.clear()
         self._resumed = False
 
     def _after_tool(self, event: AfterToolCallEvent) -> None:
-        path = str((event.tool_use.get("input") or {}).get("path", ""))
+        args = event.tool_use.get("input") or {}
+        if (event.result or {}).get("status") != "error":
+            told = " ".join(str(b.get("text", "")) for b in (event.result or {}).get("content") or [] if isinstance(b, dict))
+            named = [str(args.get(k, "")) for k in ("path", "destination")
+                     if event.tool_use.get("name") in ("create_file", "copy_file", "move_file")]
+            self._made |= {Path(n.replace("\\", "/")).name.lower() for n in (*named, *_CREATED.findall(told)) if n}
+        path = str(args.get("path", ""))
         if (event.tool_use.get("name") != "read_file" or not path.lower().endswith(".pdf")
                 or (event.result or {}).get("status") == "error"):
             return
@@ -124,7 +139,8 @@ class DoneCheck(HookProvider):
         inputs = re.compile(r"\b(?:of|from|in|on|about|with|using)\s+$", re.I)   # "a summary of review.pdf"
         for asked in dict.fromkeys(m.group(1) for m in _ASKED.finditer(self.request)
                                    if not inputs.search(self.request[:m.start(1)])):
-            if asked.lower() in made or asked.lower() in had or Path(self.place(asked)).is_file():
+            if (asked.lower() in made or asked.lower() in had or asked.lower() in self._made
+                    or Path(self.place(asked)).is_file()):
                 continue
             return (f"you were asked for {asked} and it does not exist. Make it now "
                     "(create_file), then tell the user it is ready.")
@@ -133,12 +149,16 @@ class DoneCheck(HookProvider):
                     "tool, then answer.")
         if _SUMMARY.search(self.request):
             for name, (seen, total) in self._pages.items():
-                if total <= SUMMARY_PAGES and len(seen) < total:
-                    rest = sorted(set(range(1, total + 1)) - seen)
-                    return (f"you were asked for a summary and read {len(seen)} of {total} pages of {name}. "
-                            f"Read the rest (read_file(path=\"{name}\", at=\"{rest[0]}-{rest[-1]}\")), "
-                            "then write the summary from all of it.")
+                # Stopped in the first quarter: what Gemma did. Not "every page": that overflows a small context.
+                if total <= SUMMARY_PAGES and max(seen) * 4 < total:
+                    return (f"you were asked for a summary and read only pages {_span(seen)} of {total} of {name}. "
+                            f"Read on (read_file(path=\"{name}\", at=\"{max(seen) + 1}-{total}\")), noting each part's "
+                            "key points as you go, then write the summary from the whole document.")
         return None
+
+
+def _span(pages: set[int]) -> str:
+    return f"{min(pages)}-{max(pages)}" if len(pages) > 1 else str(min(pages))
 
 
 def scan(root: Path) -> dict[str, tuple[int, int]]:

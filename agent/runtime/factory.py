@@ -45,6 +45,7 @@ from agent.tools.finding import finding_tools, where_are
 from agent.tools.manager import ToolManager
 from agent.tools.maths.tool import maths_tools
 from agent.tools.read_file import read_file_tool
+from agent.tools.reading import set_window
 from agent.tools.skills_run import skill_run_tools
 from agent.tools.web import read_key, web_tools
 
@@ -106,6 +107,7 @@ def build_agent(
     memory_manager = MemoryManager(settings)
     workspace_dir = paths.chat_dir(settings, chat_id)
     skill_manager = SkillManager(settings)
+    set_window(settings.context.window or settings.model.context_size)   # the served window (server/state.py)
 
     if session_manager is None:
         session_manager = SessionManager(settings, chat_id).manager()

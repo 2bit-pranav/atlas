@@ -188,7 +188,7 @@ class ResilienceSettings(StrictModel):
     model_attempts: int = Field(default=3, ge=1, le=10)
     model_retry_delay: float = Field(default=1.0, ge=0.0, le=30.0)
     tool_crash_retries: int = Field(default=1, ge=0, le=5)
-    tool_failure_limit: int = Field(default=3, ge=1, le=10) # failed tool calls PER TURN
+    tool_failure_limit: int = Field(default=10, ge=1, le=30) # different failed tool calls PER TURN (one error repeated counts once)
     nudge_after_failure: bool = True # re-invoke failed tool call with the failure in front of the model
 
 

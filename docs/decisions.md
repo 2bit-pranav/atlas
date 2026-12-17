@@ -289,6 +289,20 @@ and six edits sent at once raced on the versions' index (now locked). Failed too
 18 tasks × 2: Gemma 19 → 12, Qwen 51 → 7, LFM3 152 → 42; passed 27 → 25, 33 → 31, 26 → 29
 (Gemma's edits 6/6 once `new` was required; benchmarks/BENCHMARKS.md).
 
+**The checks that judge a turn, reviewed for one model's habits (2026-12-17).** Of 14 places where
+code judges or rewrites the model's document work, five were tuned on Gemma and cost other models:
+a summary had to read every page (Qwen at 16k overflowed doing it; now: sent back only if it stopped
+in the first quarter); the file asked for was looked for in the workspace only (a file saved in the
+user's folder by full path was called missing in every run, all three models; now any file a tool
+reports making counts); 3 failed calls ended the turn (six parallel edits with one mistake used it
+up; now 10, one error repeated counts once); reads were a fixed ~1,500 tokens (now 10% of the
+served window, never less: ~11k characters at 32k); and the configured prompt said to read files
+"with the skills" (Qwen loaded a skill first in 12 of 36 runs). Five targeted tasks, once each: Gemma
+and Qwen 4/5, both failing only the 16-page summary (Gemma 7/11 facts, before 4–5/11; Qwen 10/11
+with no overflow); no false "missing file", no turn ended by the failure budget; a skill still loaded
+first in 2 of 5 runs each. Kept unchanged: the broken-file check, the "announced and stopped" check,
+figures needing a source, the repeat and time limits, and the silent mark stripping.
+
 **Tried and not kept: a long document's first read as every section in brief
 (2026-11-27; branch `experiment/summary-view`).** Code cut each document into
 sections (headings, outline, title lines; small neighbours joined to ~3k

@@ -207,7 +207,9 @@ def g_sales(run: Any) -> dict[str, bool]:
     for (key, value) in DATA["totals"].items():
         month, region = key.split("/")
         # In the row of its region (or the row of its month, if the table is the other way round).
-        facts[key] = any(any(_near(_num(c), value) for c in r) and (region in r or month in r) for r in rows)
+        # "January" counts for Jan: Qwen's correct table failed on the month's full name (2026-12-17).
+        facts[key] = any(any(_near(_num(c), value) for c in r)
+                         and (region in r or any(c[:3].lower() == month.lower() for c in r)) for r in rows)
     return facts
 
 

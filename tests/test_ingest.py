@@ -11,7 +11,7 @@ from helpers import text_of
 from agent.ingest.store import Store
 from agent.tools.doc_reading import doc_read_tools, parse_pages
 from agent.tools.documents.create import create
-from agent.tools.reading import MAX_CHARS
+from agent.tools.reading import budget
 
 
 def _pdf(path: Path, pages: list[str], image: bool = False) -> Path:
@@ -188,7 +188,7 @@ def test_read_pdf_long_document_shows_page_one_and_says_what_is_left(store, ws) 
     _pdf(ws / "manual.pdf", pages)
     read_pdf, _, _ = _tools(store, ws)
     out = read_pdf(path="manual.pdf")
-    assert out.startswith("manual.pdf: page 1 of 40") and "NOT shown" in out and len(out) < MAX_CHARS + 800
+    assert out.startswith("manual.pdf: page 1 of 40") and "NOT shown" in out and len(out) < budget() + 800
     assert out.index('search=') < out.index('To read on')                 # search is offered first
     hit = read_pdf(path="manual.pdf", search="sensor K7 calibration")
     assert "page 27" in hit and "4.183" in hit
