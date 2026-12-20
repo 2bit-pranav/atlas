@@ -109,6 +109,15 @@ def test_outside_content_leaves_atlass_own_workspace_alone(home) -> None:
     assert asked.calls == []
 
 
+def test_a_tool_set_to_ask_does_not_ask_inside_the_workspace(home) -> None:
+    policy, asked = _policy(home, answer="denied")
+    policy.sensitive = lambda name: name == "delete_file"
+    assert _call(policy, "delete_file", {"path": (home / ".data" / "chats" / "c1" / "draft.pdf").as_posix()}) is False
+    assert asked.calls == []
+    assert _call(policy, "delete_file", {"path": (home / "Docs" / "notes.txt").as_posix()})
+    assert asked.calls[-1][0] == "access"                 # outside it the grid's card still comes first
+
+
 def test_mcp_tools_by_their_servers_labels(home) -> None:
     policy, asked = _policy(home, answer="denied")
     path = (home / "Docs" / "notes.txt").as_posix()

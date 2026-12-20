@@ -110,7 +110,8 @@ def document_tools(ctx: ToolContext) -> dict[str, Any]:
         note = (f" These images were not found and were left out: {', '.join(missing)}. "
                 "Use the exact image lines the reader printed." if missing else "")
         return (f"Created {shown(target)} ({size:,} bytes{'; ' + detail if detail else ''}).{renamed}{note} "
-                "The user sees it as a download in the chat; tell them it is ready.")
+                "The user sees it as a download in the chat; tell them it is ready. To fix it, call "
+                f"create_file again with path {target.name}: that replaces this draft; never delete it first.")
 
     return {"create_file": create_file}
 

@@ -252,11 +252,16 @@ class ToolPolicy(HookProvider):
     async def _sensitive(self, event: BeforeToolCallEvent) -> Decision | None:
         """A tool set to Ask (an MCP tool unless set On, or one in `tools.ask`) asks first.
 
-        Skipped when the grid already asked about this call. "Allow for this
-        chat" covers the tool until outside content enters the chat.
+        Skipped when the grid already asked about this call, or when everything it touches is
+        in the workspace. "Allow for this chat" covers the tool until outside content enters the chat.
         """
         name = str(event.tool_use.get("name", ""))
         if not self.sensitive(name) or str(event.tool_use.get("toolUseId", "")) in self._approved:
+            return None
+        # Atlas's own workspace never asks: a card for its own draft reads as a file of the user's.
+        if not isinstance(event.selected_tool, MCPAgentTool) and (found := effects(
+                name, event.tool_use.get("input") or {}, event.selected_tool, self.scope)) \
+                and all(zone(e, self.scope) == "workspace" for e in found):
             return None
         key = f"tool:{name}"
         if self._held(key, 0):

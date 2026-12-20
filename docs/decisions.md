@@ -659,23 +659,35 @@ retry (27 model calls) and the first try was stopped. From its two traces:
   characters (newest kept whole), so the model keeps what it found rather
   than fetching it again. Its estimate was 3.5 characters a token; Qwen3.5
   measured 3.24 on this history, so it is 3.0.
-- **The egress budget refused 25 calls in a row.** 600 characters may leave
-  per turn once outside content is in the chat; five `read_url` calls spent
-  it. The budget exists so a page cannot drain a document of the user's a
-  query at a time, and this chat held none. It now applies only when the chat
-  holds one (an attached or read file). The refusal said "ask the user", which
-  nothing could do mid-turn; it now says to answer with what it has and offer
-  to search more next message. Refusals stay out of the failure count.
+- **The egress budget refused 25 calls in a row.** 600 characters could leave
+  per turn once outside content was in the chat; five `read_url` calls spent
+  it. Its refusal said "ask the user", which nothing could do mid-turn.
+  Removed with the copied-passage check: see "Egress: shape only".
 - **Stop waited for a tool call to be written.** `LlamaServerModel` holds
   tool-call deltas until the stream ends, so Strands' per-chunk stop check
   never ran while the model wrote a long `create_file`. The model now checks
   the run's stop signal on every line and ends the stream; leaving it closes
   the request, which stops llama-server.
 - **Deleting its own draft asked.** After outside content every delete asked,
-  the workspace's too. The workspace is Atlas's own (attached files are their
-  own zone and still ask), so it runs there now.
+  the workspace's too, and `delete_file` in `tools.ask` asked again. The
+  workspace is Atlas's own (attached files are their own zone and still ask):
+  neither asks there now, since a card for its own draft reads as a file of the
+  user's. The model deleted its draft only to remake it: `create_file` may
+  replace its own draft of the message, and now its result says so.
 - **The CLI's ready time missed the first attempt.** When the image projector
   does not fit, llama-server is started again with images on the CPU, and that
   attempt restarted the clock: the row counted 15 s, "ready in" said 5.7 s.
 - Not a rate limit: no web call failed at Exa.
+
+## Egress: shape only (2026-12-20)
+
+The budget (600 characters out per turn once outside content was in the chat)
+and the overlap check (no 12 words in a row from a document the chat read) are
+gone. The budget, even limited to chats holding a document, refused research
+again in the next message: the model's own draft, read back, counted as a
+document. The user's call: controlling what goes out by volume and wording is
+too much restriction for a local assistant that searches the web for them.
+What stays: no file path, long number or address carrying either in anything
+sent out (`egress.Shape`), and the taint rule that changes outside the
+workspace ask after outside content.
 

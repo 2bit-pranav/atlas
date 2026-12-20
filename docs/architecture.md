@@ -125,9 +125,7 @@ tool call ─► limits ─► EGRESS ─► ACTION (ToolPolicy) ─► tool run
 1. **Egress** (`agent/safety/egress.py`), before the policy so a refusal never
    shows a card. Every string about to leave the machine (`web_search` queries,
    `read_url` addresses, PDF links, `run_skill` links, untrusted MCP arguments):
-   no file paths or long numbers, at most 600 characters a turn once the chat is
-   tainted and holds a document of the user's, no run of 12 words copied from a
-   document the chat read.
+   no file paths or long numbers. How much leaves is not limited.
 2. **Action** (`agent/safety/policy.py`, ordered steps, first refusal wins):
    - *normalise* paths into the form each tool takes;
    - *floor* (`floor.py`): Atlas's own files and other chats are refused

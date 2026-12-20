@@ -182,7 +182,7 @@ def build_agent(
         # The input fence first: after-tool callbacks run in reverse, so it wraps results last.
         hooks=[InputFence(taint, observer), limits,
                # Everything that leaves the machine, before the policy could show a card for it.
-               EgressGuard(store=store, chat=chat_id, request=request, taint=taint, observer=observer),
+               EgressGuard(taint=taint, observer=observer),
                ToolPolicy(scope, approver=approver, observer=observer,
                           ask_outside=settings.access.ask_outside, sensitive=sensitive, taint=taint,
                           mode=settings.access.mode, chat_grants=chat_grants),

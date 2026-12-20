@@ -163,20 +163,6 @@ class IngestStore:
                 "JOIN files f ON f.sha=b.sha WHERE o.chat=? GROUP BY b.sha", (chat,)).fetchall()
         return [(r["name"] or "a document", r["text"] or "") for r in rows]
 
-    def holds_documents(self, chat: str) -> bool:
-        with self.lock:
-            return self.db.execute("SELECT 1 FROM owners WHERE chat=? LIMIT 1", (chat,)).fetchone() is not None
-
-    def holds_phrase(self, chat: str, words: list[str]) -> bool:
-        """Whether a document this chat owns has these words in a row (the egress gate)."""
-        clean = [w for w in (re.sub(r"\W", "", x) for x in words) if w]
-        if not clean:
-            return False
-        with self.lock:
-            return self.db.execute(
-                "SELECT 1 FROM fts JOIN owners o ON o.sha=fts.sha WHERE fts MATCH ? AND o.chat=? LIMIT 1",
-                ('"' + " ".join(clean) + '"', chat)).fetchone() is not None
-
     def find_text(self, query: str, limit: int = 200) -> list[tuple[str, str]]:
         """(file path, text) for every ingested document holding any of the words,
         best block first. The caller keeps only paths it may search."""
