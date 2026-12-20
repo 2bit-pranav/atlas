@@ -576,6 +576,21 @@ choice are deleted (numbers kept in BENCHMARKS.md), dependencies live in
 pyproject.toml, and `extension/` is frozen and out of CI until its scope is
 decided. Tagged `pre-streamline` at the start.
 
+**Two planned deepenings dropped once the others were in (2026-12-20).** A gate
+module owning the hook order: with the shell gone the order is one list in
+`harness/build.py`, each entry with its reason, so a wrapper would only move it.
+Running a turn as an `agent/` module: after `ToolContext`, `Taint` and `Chats`,
+`build_agent` is one call and the rest of a run (prompt text, stream, snapshot,
+finish) is about 80 lines with one caller that also needs the API's event
+shapes; there was one scripted-model copy in the tests, not several. Either
+can be done when a second caller appears.
+
+**API routes use the glossary's words (2026-12-20).** `POST /chats/{id}/turns`
+(was `/messages`), `GET /chats/{id}/files` (`/workspace`), `POST
+/runs/{id}/replay` (`/traces/...`), `PUT /settings/exa-key` (`/secrets/exa`),
+`GET /files/recent` (`/outputs`). The extension's own routes keep their URLs;
+the frozen extension still calls the old ones and needs updating with its scope.
+
 ## Tests
 
 **Tests live in the repository and run in CI on Windows.** `tests/check.py` runs

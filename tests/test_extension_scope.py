@@ -35,7 +35,7 @@ def _ext(client) -> dict[str, str]:
     ("GET", "/api/settings"),
     ("GET", "/api/chats"),
     ("GET", "/api/chats/{chat}"),
-    ("GET", "/api/chats/{chat}/workspace"),
+    ("GET", "/api/chats/{chat}/files"),
     ("GET", "/api/runs/nope"),
 ])
 def test_the_panel_can_do_its_work(client, method, path) -> None:
@@ -54,7 +54,7 @@ def test_the_panel_can_do_its_work(client, method, path) -> None:
     ("POST", "/api/chats/import", {}),
     ("GET", "/api/chats/{chat}/export", None),
     ("GET", "/api/chats/{chat}/ingest", None),          # the web UI's composer only
-    ("GET", "/api/outputs", None),                       # the home page: files across every chat
+    ("GET", "/api/files/recent", None),                       # the home page: files across every chat
 ])
 def test_everything_else_is_refused(client, method, path, body) -> None:
     r = client.request(method, path.format(chat=client.chat), headers=_ext(client), json=body)

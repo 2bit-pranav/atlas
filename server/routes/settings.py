@@ -44,8 +44,8 @@ def register(api: Any, backend: Any) -> None:
             "web": {"exa_key_set": bool(read_key(dirs.data_dir(backend.settings)))},
         }
 
-    @api.put("/secrets/exa")
-    async def put_exa_key(body: dict[str, Any]) -> dict[str, Any]:
+    @api.put("/settings/exa-key")
+    async def set_exa_key(body: dict[str, Any]) -> dict[str, Any]:
         """Set (or, empty, clear) the Exa key. The web UI's alone (not in EXTENSION_ROUTES);
         kept in the data folder, which the agent can never read."""
         key = body.get("key")

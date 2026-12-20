@@ -584,7 +584,7 @@ def run_task(client: httpx.Client, task: Task, thinking: bool, data_dir: Path, w
     timeline: list[tuple[float, str, str]] = []
     # The earlier messages first (the files go with the first), then the graded one.
     for i, text in enumerate([*task.before, prompt]):
-        sent = client.post(f"/chats/{cid}/messages", json={"text": text, "files": files if i == 0 else [],
+        sent = client.post(f"/chats/{cid}/turns", json={"text": text, "files": files if i == 0 else [],
                                                             "thinking": thinking})
         sent.raise_for_status()
         run_id = sent.json()["run"]["id"]

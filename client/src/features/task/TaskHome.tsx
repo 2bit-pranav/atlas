@@ -30,7 +30,7 @@ export function TaskHome() {
   const folders = useAtlas((s) => s.settings?.values["access.folders"]) as string[] | undefined
   const [outputs, setOutputs] = useState<RecentOutput[]>([])
   useEffect(() => {
-    api.listOutputs().then(setOutputs).catch(() => setOutputs([]))
+    api.listRecentFiles().then(setOutputs).catch(() => setOutputs([]))
   }, [])
   const names = (folders ?? []).filter((f) => f.trim()).map(base)
 

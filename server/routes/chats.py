@@ -19,8 +19,8 @@ def register(api: Any, backend: Any) -> None:
     async def list_chats() -> list[dict[str, Any]]:
         return backend.store.list_chats()
 
-    @api.get("/outputs")
-    async def recent_outputs() -> list[dict[str, Any]]:
+    @api.get("/files/recent")
+    async def list_recent_files() -> list[dict[str, Any]]:
         """Files runs made lately, across chats, for the home page. Still on disk only.
         The web UI's alone: not in the extension's routes."""
         files = backend.store.recent_files(limit=12)

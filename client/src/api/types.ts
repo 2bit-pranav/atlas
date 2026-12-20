@@ -84,7 +84,7 @@ export interface Ref {
   quote: string
 }
 
-/** A file a run made, for the home page's "Recently made" (GET /outputs). */
+/** A file a run made, for the home page's "Recently made" (GET /files/recent). */
 export interface RecentOutput {
   chat_id: string
   chat_title: string

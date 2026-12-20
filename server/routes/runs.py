@@ -30,7 +30,7 @@ def register(api: Any, backend: Any) -> None:
 
     # ------------------------------------------------------------- traces --
 
-    @api.post("/traces/{run_id}/replay")
+    @api.post("/runs/{run_id}/replay")
     async def replay(run_id: str, call: int = 1) -> dict[str, Any]:
         """Send one saved model request again, as it was, and return what comes back now.
 

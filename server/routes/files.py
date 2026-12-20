@@ -170,8 +170,8 @@ def register(api: Any, backend: Any) -> None:
         target.unlink()
         return {"deleted": name}
 
-    @api.get("/chats/{chat_id}/workspace")
-    async def workspace(chat_id: str) -> list[dict[str, Any]]:
+    @api.get("/chats/{chat_id}/files")
+    async def list_chat_files(chat_id: str) -> list[dict[str, Any]]:
         """Every file in the chat's workspace, newest first. Outlives any edit."""
         backend.require_chat(chat_id)
         root = backend.workspace(chat_id)

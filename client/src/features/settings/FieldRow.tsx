@@ -86,7 +86,7 @@ function ExaKey() {
   const [draft, setDraft] = useState("")
   const save = async (key: string) => {
     try {
-      await api.putExaKey(key)
+      await api.setExaKey(key)
       setDraft("")
       await atlas.refreshSettings()
     } catch (error) {

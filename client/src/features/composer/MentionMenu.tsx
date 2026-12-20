@@ -38,7 +38,7 @@ export function useMentionables(chatId: string | null, active: boolean): Mention
     if (!active) return
     // Skills and MCP servers change on their own pages; read them fresh each time the menu opens.
     void atlas.refreshSettings()
-    if (chatId) api.listWorkspace(chatId).then(setFiles).catch(() => setFiles([]))
+    if (chatId) api.listChatFiles(chatId).then(setFiles).catch(() => setFiles([]))
   }, [active, chatId])
 
   return useMemo(() => {

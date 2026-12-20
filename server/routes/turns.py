@@ -20,8 +20,8 @@ from server.schemas import (
 def register(api: Any, backend: Any) -> None:
     # -------------------------------------------------------------- turns --
 
-    @api.post("/chats/{chat_id}/messages")
-    async def send(chat_id: str, body: SendMessage) -> dict[str, Any]:
+    @api.post("/chats/{chat_id}/turns")
+    async def create_turn(chat_id: str, body: SendMessage) -> dict[str, Any]:
         backend.require_chat(chat_id)
         if not body.text.strip() and not body.files:
             raise HTTPException(422, "empty message")

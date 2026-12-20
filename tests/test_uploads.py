@@ -105,7 +105,7 @@ def test_a_message_can_only_attach_files_of_its_own_chat(client, tmp_path) -> No
     secret.write_bytes(b"not yours")
     other = client.post("/api/chats", json={"title": ""}).json()["id"]
     theirs = client.post(f"/api/chats/{other}/files", files={"file": ("theirs.txt", b"x")}).json()
-    url = f"/api/chats/{client.chat}/messages"
+    url = f"/api/chats/{client.chat}/turns"
     for path in (str(secret), "../../pairing-token", theirs["path"], "missing.txt"):
         r = client.post(url, json={"text": "look", "files": [{"name": "private.png", "path": path}]})
         assert r.status_code == 422 and "not a file of this chat" in r.text, path

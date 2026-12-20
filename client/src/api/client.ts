@@ -126,7 +126,7 @@ export const importFile = (chatId: string, url: string) =>
   request<ChatFile>(`/chats/${chatId}/files/import`, json("POST", { url }))
 export const deleteUpload = (chatId: string, name: string) =>
   request<unknown>(`/chats/${chatId}/files/${name.split("/").map(encodeURIComponent).join("/")}`, json("DELETE"))
-export const listWorkspace = (chatId: string) => request<WorkspaceFile[]>(`/chats/${chatId}/workspace`)
+export const listChatFiles = (chatId: string) => request<WorkspaceFile[]>(`/chats/${chatId}/files`)
 
 // ------------------------------------------------------------------ turns --
 
@@ -140,7 +140,7 @@ export interface PageRef {
 }
 
 export const send = (chatId: string, body: { text: string; files: ChatFile[]; thinking: boolean; page?: PageRef | null }) =>
-  request<StartedRun>(`/chats/${chatId}/messages`, json("POST", body))
+  request<StartedRun>(`/chats/${chatId}/turns`, json("POST", body))
 /** A video's key moments as a finished turn, made without an agent run (the side panel's Key moments). */
 export const keyMoments = (chatId: string, page: PageRef) =>
   request<{ chat: ChatView }>(`/chats/${chatId}/moments`, json("POST", { page }))
@@ -230,9 +230,9 @@ export const basketCards = (ids: string[]) => request<BasketCard[]>(`/extension/
 export const basketFile = (id: string) => requestBlob(`/extension/basket/${encodeURIComponent(id)}`)
 export const resetPairing = () => request<{ token: string }>("/pairing/reset", json("POST"))
 /** Set (or, empty, clear) the Exa key for web search. Write-only: it is never read back. */
-export const putExaKey = (key: string) => request<{ exa_key_set: boolean }>("/secrets/exa", json("PUT", { key }))
+export const setExaKey = (key: string) => request<{ exa_key_set: boolean }>("/settings/exa-key", json("PUT", { key }))
 /** Files runs made lately, across chats (web UI only). */
-export const listOutputs = () => request<RecentOutput[]>("/outputs")
+export const listRecentFiles = () => request<RecentOutput[]>("/files/recent")
 export const listModels = () => request<ModelList>("/models")
 export const restartStatus = () => request<RestartStatus>("/restart")
 export const restart = () => request<{ ok: boolean }>("/restart", json("POST"))
