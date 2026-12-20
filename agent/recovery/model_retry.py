@@ -33,7 +33,7 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
-from strands.event_loop._retry import ModelRetryStrategy
+from strands.retry import ModelRetryStrategy
 from strands.hooks.events import (
     AfterModelCallEvent,
 )

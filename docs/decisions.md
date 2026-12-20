@@ -193,6 +193,16 @@ to `<data>/traces/`. A crashed turn is shown from its trace; `atlas trace` and
 memory switches, the hook fields Atlas sets, reasoning stored once, the cancel
 signal, no latest snapshot, the prompt after a restore.
 
+**Strands 1.70, harness 0.8 (2026-12-20).** Upgraded from 1.58 / 0.3.1 with no
+code change; every check passed on both. Kept, after reading 1.70: Atlas's own
+llama.cpp model (1.70 still drops `chat_template_kwargs`, skips reasoning
+instead of sending it back, has no timings and its document blocks are refused
+by llama-server), its snapshot store (the storage view is still private), its
+run limits (Strands has none) and its date note (the `environment` plugin
+probes the sandbox and injects AGENTS.md). Not adopted: GoalLoop (one sender per
+agent; Atlas has two) and steering. Still to move: `conversation_manager` to
+`context_manager` (deprecated, removed in v2), with the context-budget work.
+
 ---
 
 ## Documents
