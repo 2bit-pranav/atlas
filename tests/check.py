@@ -94,6 +94,10 @@ def main() -> int:
             if not ok:
                 failed.append(name)
                 details.append(f"\n<details open><summary>{name}</summary>\n\n```\n{detail}\n```\n</details>\n")
+                if os.environ.get("GITHUB_ACTIONS"):
+                    # An error annotation: shown on the PR's checks, and public through the API.
+                    text = detail[-4000:].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+                    print(f"::error title={name} failed::{text}", flush=True)
     print("\nall checks passed" if not failed else f"\nfailed: {', '.join(failed)}")
     # On GitHub Actions, the same results on the run's page, readable without opening the log.
     if os.environ.get("GITHUB_STEP_SUMMARY"):
