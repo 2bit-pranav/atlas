@@ -62,9 +62,11 @@ rows and snapshots, never files. The chat tree is `turns` in `.data/atlas.db`.
   So only a new chat's first call reads the ~4.8k-token prefix; every later call
   reads just what is new. Questions asked by code (below) go through the same
   slot, and llama.cpp keeps the chat's prompt cached across them.
-- **Context.** Near the window (75% of 32k), earlier turns' tool results are
-  replaced by a one-line stub, oldest first, down to 50%
-  (`agent/harness/trim.py`). Answers are never touched; nothing is summarised.
+- **Context.** Before every model call, past 75% of the window, earlier turns'
+  tool results are replaced by a one-line stub, oldest first, down to 50%; if one
+  long turn is still over, its own older results are cut to their first 600
+  characters, its newest kept whole (`agent/harness/trim.py`). Answers are never
+  touched; nothing is summarised.
 - **Limits.** 40 model calls, 15 minutes and 3 identical tool calls per message
   (`agent/safety/limits.py`); past one, the turn ends with a message.
 
@@ -124,7 +126,8 @@ tool call ─► limits ─► EGRESS ─► ACTION (ToolPolicy) ─► tool run
    shows a card. Every string about to leave the machine (`web_search` queries,
    `read_url` addresses, PDF links, `run_skill` links, untrusted MCP arguments):
    no file paths or long numbers, at most 600 characters a turn once the chat is
-   tainted, no run of 12 words copied from a document the chat read.
+   tainted and holds a document of the user's, no run of 12 words copied from a
+   document the chat read.
 2. **Action** (`agent/safety/policy.py`, ordered steps, first refusal wins):
    - *normalise* paths into the form each tool takes;
    - *floor* (`floor.py`): Atlas's own files and other chats are refused

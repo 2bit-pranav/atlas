@@ -177,9 +177,9 @@ class Launcher:
 
     # ------------------------------------------------------------ services --
 
-    def _start_llama(self, rotate: bool, projector_on_gpu: bool = True) -> bool:
+    def _start_llama(self, rotate: bool, projector_on_gpu: bool = True, started: float | None = None) -> bool:
         s = self.settings
-        started = time.monotonic()
+        started = started or time.monotonic()
         self._set("llama", "starting")
         self.emit(Event("starting", "llama", text=f"{s.model.name} · loading"))
         binary = s.llamacpp.binary
@@ -206,7 +206,7 @@ class Launcher:
             if (proc.poll() is not None and projector_on_gpu and "--mmproj" in args
                     and out_of_gpu_memory(lines)):
                 self.emit(Event("starting", "llama", text=f"{s.model.name} · images on the CPU, the GPU is full"))
-                return self._start_llama(rotate=False, projector_on_gpu=False)
+                return self._start_llama(rotate=False, projector_on_gpu=False, started=started)
             if proc.poll() is not None:
                 return self._fail("llama", f"llama-server stopped while loading (exit {proc.returncode})",
                                   "The model may not fit: lower Context size or GPU layers.", lines[-12:])

@@ -163,6 +163,10 @@ class IngestStore:
                 "JOIN files f ON f.sha=b.sha WHERE o.chat=? GROUP BY b.sha", (chat,)).fetchall()
         return [(r["name"] or "a document", r["text"] or "") for r in rows]
 
+    def holds_documents(self, chat: str) -> bool:
+        with self.lock:
+            return self.db.execute("SELECT 1 FROM owners WHERE chat=? LIMIT 1", (chat,)).fetchone() is not None
+
     def holds_phrase(self, chat: str, words: list[str]) -> bool:
         """Whether a document this chat owns has these words in a row (the egress gate)."""
         clean = [w for w in (re.sub(r"\W", "", x) for x in words) if w]

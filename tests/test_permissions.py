@@ -102,6 +102,13 @@ def test_outside_content_makes_changes_ask_even_in_work_mode(home) -> None:
     assert _call(policy, "read_file", {"path": (home / "Docs" / "notes.txt").as_posix()}) is False
 
 
+def test_outside_content_leaves_atlass_own_workspace_alone(home) -> None:
+    """A file Atlas made in its workspace asked before it could delete it (2026-12-20)."""
+    policy, asked = _policy(home, mode="ask", answer="denied", tainted=True)
+    assert _call(policy, "delete_file", {"path": (home / ".data" / "chats" / "c1" / "draft.md").as_posix()}) is False
+    assert asked.calls == []
+
+
 def test_mcp_tools_by_their_servers_labels(home) -> None:
     policy, asked = _policy(home, answer="denied")
     path = (home / "Docs" / "notes.txt").as_posix()

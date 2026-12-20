@@ -158,6 +158,15 @@ def test_shape_and_budget(tmp_path) -> None:
     assert "at most" in _send(tainted, "web_search", {"query": query})
 
 
+def test_the_budget_guards_documents_so_research_alone_is_not_held(tmp_path) -> None:
+    """A web research turn was refused after 600 characters with no document in the chat (2026-12-20)."""
+    from agent.ingest.store import IngestStore
+
+    guard = EgressGuard(store=IngestStore(tmp_path / "ingest.db"), chat="c1", request="", taint=Taint(True))
+    for _ in range(5):
+        assert _send(guard, "web_search", {"query": "x" * 290}) is False
+
+
 # ----------------------------------------------------------------- output --
 
 

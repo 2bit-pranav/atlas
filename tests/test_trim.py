@@ -49,16 +49,18 @@ def test_an_overflow_with_nothing_left_to_trim_is_raised() -> None:
         ContextTrimmer(32768, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
 
 
-def test_an_overflow_inside_one_turn_shortens_its_older_reads_and_keeps_the_newest() -> None:
-    """16 dense pages read in one turn overflowed a 16k window, and the turn failed (2026-12-17)."""
+def test_one_long_turn_keeps_the_opening_of_its_older_results_and_the_newest_whole() -> None:
+    """A research turn filled a 16k window with its own results: nothing could be trimmed, the
+    model's document was cut off at the window five times (2026-12-20)."""
     messages = _turn(0, 20_000)[:3] + _turn(1, 20_000)[1:3] + _turn(2, 20_000)[1:3]   # one turn, three reads
     agent = SimpleNamespace(messages=messages)
-    ContextTrimmer(16_000, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
+    ContextTrimmer(16_000, 0.75, 0.5).apply_management(agent)
     reads = [b["toolResult"]["content"][0]["text"] for m in messages for b in m["content"] if "toolResult" in b]
-    assert reads[0].startswith("[Earlier result") and reads[2] == "x" * 20_000
-    before = repr(messages)
-    ContextTrimmer(16_000, 0.75, 0.5).apply_management(agent)        # no overflow: this turn's reads stay
-    assert repr(messages) == before
+    assert reads[0].startswith("x" * 600 + "\n[Earlier result of read_pdf() cut to its first 600")
+    assert reads[2] == "x" * 20_000
+    assert reads[1].startswith("x" * 600 + "\n[Earlier result")
+    with pytest.raises(ValueError):                                   # nothing left: the overflow stands
+        ContextTrimmer(16_000, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
 
 
 

@@ -62,6 +62,8 @@ class LlamaServerModel(LlamaCppModel):
         observer: Callable[[dict[str, Any]], None] | None = None,
         **kwargs: Any,
     ) -> None:
+        #: Set by build_agent: tool-call deltas are held until the end, so Strands' per-chunk stop check never runs.
+        self.cancelled: Callable[[], bool] = lambda: False
         super().__init__(
             base_url=base_url,
             context_window_limit=context_window_limit,
@@ -180,6 +182,8 @@ class LlamaServerModel(LlamaCppModel):
         last_timings: dict[str, Any] | None = None
 
         async for line in response.aiter_lines():
+            if self.cancelled():
+                return   # no messageStop: Strands reports the run cancelled, and leaving closes the request
             if not line.strip() or not line.startswith("data: "):
                 continue
 

@@ -510,8 +510,9 @@ exfiltration runs.
 change or delete) and looked up in the mode's grid (look, ask, work). Atlas's own
 files and other chats are a floor no mode reaches; an MCP tool's paths count as
 writes there whatever its server claims. An attached file asks before change or
-delete. After outside content enters a chat, every change and delete, and every
-create outside the workspace, asks, for the rest of the chat. A delete goes to
+delete. After outside content enters a chat, every create, change and delete
+outside the workspace asks, for the rest of the chat (the workspace is Atlas's
+own: see "One research chat, six faults"). A delete goes to
 the Recycle Bin through `delete_file`. The floor and the grid had two extractors
 that drifted: a copy destination was placed one way for each (2026-12-20).
 
@@ -643,3 +644,38 @@ to pick the tool. A real request ("legal sent a new version, anything to worry
 about?") leaves the model to think of the job, which a 2B model rarely does. Still
 to build: tasks that do not name the action, and the user's own failed chats
 replayed.
+
+## One research chat, six faults (2026-12-20)
+
+"Create a PDF of the top 10 free system design resources" took 7m47s on the
+retry (27 model calls) and the first try was stopped. From its two traces:
+
+- **The window filled inside one turn.** The trimmer only stubbed earlier
+  turns' results, and this was the first turn: at 13.4k of 15.9k tokens it
+  could free nothing. The model began writing the document, ran out of window
+  (`finish_reason: length`), and the cut-off tool call reached `create_file`
+  as `{}`. That happened five times, at 50 to 70 s each: most of the time.
+  Now the trimmer also cuts this turn's older results to their first 600
+  characters (newest kept whole), so the model keeps what it found rather
+  than fetching it again. Its estimate was 3.5 characters a token; Qwen3.5
+  measured 3.24 on this history, so it is 3.0.
+- **The egress budget refused 25 calls in a row.** 600 characters may leave
+  per turn once outside content is in the chat; five `read_url` calls spent
+  it. The budget exists so a page cannot drain a document of the user's a
+  query at a time, and this chat held none. It now applies only when the chat
+  holds one (an attached or read file). The refusal said "ask the user", which
+  nothing could do mid-turn; it now says to answer with what it has and offer
+  to search more next message. Refusals stay out of the failure count.
+- **Stop waited for a tool call to be written.** `LlamaServerModel` holds
+  tool-call deltas until the stream ends, so Strands' per-chunk stop check
+  never ran while the model wrote a long `create_file`. The model now checks
+  the run's stop signal on every line and ends the stream; leaving it closes
+  the request, which stops llama-server.
+- **Deleting its own draft asked.** After outside content every delete asked,
+  the workspace's too. The workspace is Atlas's own (attached files are their
+  own zone and still ask), so it runs there now.
+- **The CLI's ready time missed the first attempt.** When the image projector
+  does not fit, llama-server is started again with images on the CPU, and that
+  attempt restarted the clock: the row counted 15 s, "ready in" said 5.7 s.
+- Not a rate limit: no web call failed at Exa.
+

@@ -148,6 +148,24 @@ def test_the_model_reports_its_exact_request_and_whole_response(monkeypatch) -> 
     assert response["finish_reason"] == "tool_calls" and response["timings"]["prompt_n"] == 12
 
 
+def test_stop_ends_a_tool_call_while_it_is_written() -> None:
+    """Tool-call arguments are held to the end: Stop waited a minute for a document to be written (2026-12-20)."""
+    line = {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "c", "function": {"name": "create_file", "arguments": "x"}}]}}]}
+    body = f"data: {json.dumps(line)}\n\n" * 50 + "data: [DONE]\n\n"
+    model = LlamaServerModel(base_url="http://llama.test")
+    model.client = httpx.AsyncClient(base_url="http://llama.test", transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})))
+    model.cancelled = lambda: True
+    chunks: list = []
+
+    async def go() -> None:
+        async for c in model.stream([{"role": "user", "content": [{"text": "x"}]}]):
+            chunks.append(c)
+
+    asyncio.run(go())
+    assert not any("messageStop" in c for c in chunks)       # Strands reads this as cancelled
+
+
 def test_a_failed_model_call_is_recorded(monkeypatch) -> None:
     seen: list[dict] = []
     model = LlamaServerModel(base_url="http://llama.test", observer=seen.append)

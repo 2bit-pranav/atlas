@@ -7,8 +7,9 @@ channel, gets the same rails before the tool runs:
 
 - shape: no file path, no long number, no address that carries either
   (the web tools' own rules, `web.query_refusal` and `web._carried`);
-- budget: once the chat holds outside content, at most `BUDGET` characters
-  leave per turn, so a page cannot drain a document a query at a time;
+- budget: once the chat holds outside content and a document of the user's, at
+  most `BUDGET` characters leave per turn, so a page cannot drain the document a
+  query at a time (with no document there is nothing to drain);
 - overlap: no run of `RUN_WORDS` words copied from a document this chat read
   (a phrase query on the ingest store), unless the user typed it themselves.
 
@@ -83,10 +84,12 @@ class Budget:
 
     def check(self, text: str, ctx: _Ctx) -> Verdict:
         g = ctx.guard
-        if not g.taint or g.spent + len(text) <= BUDGET:
+        if not g.taint or g.spent + len(text) <= BUDGET or (g.store is not None and not g.store.holds_documents(g.chat)):
             return PASS
-        return Verdict("refuse", f"this turn has sent {g.spent} characters out since outside content entered the "
-                                 f"chat; at most {BUDGET} may leave. Ask the user before sending more.")
+        return Verdict("refuse", f"this chat holds the user's documents and outside content, and this turn has sent "
+                                 f"{g.spent} characters out; at most {BUDGET} may leave per message. Do not call web "
+                                 "tools again this turn: answer with what you have, and say the user can ask you to "
+                                 "search more in their next message.")
 
 
 class Overlap:

@@ -160,8 +160,8 @@ class ToolPolicy(HookProvider):
             v = verdict(self.mode, where, effect.action)
             if v == "ask" and where in ("elsewhere", "system") and (not self.ask_outside or self.approver is None):
                 v = "refuse"
-            if v == "run" and tainted and (effect.action in ("change", "delete")
-                                          or (effect.action == "create" and where != "workspace")):
+            # The workspace is Atlas's own (uploads are their own zone): outside content changes nothing there.
+            if v == "run" and tainted and where != "workspace" and effect.action in ("create", "change", "delete"):
                 v = "ask"
             if v == "refuse":
                 self._note(step="grid", tool=name, verdict="zone", action=effect.action, zone=where,

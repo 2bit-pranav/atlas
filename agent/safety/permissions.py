@@ -7,8 +7,8 @@
     mode     look (reads only), ask (the default), work (changes in the folders without
              asking; deleting there still asks)
 
-Once a chat has read outside content, every change and delete, and every create outside
-the workspace, asks (policy.py).
+Once a chat has read outside content, every create, change and delete outside the
+workspace asks (policy.py).
 """
 
 from __future__ import annotations

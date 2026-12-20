@@ -135,6 +135,8 @@ def build_agent(
     def cancelled() -> bool:
         return "agent" in built and built["agent"].cancel_signal.is_set()
 
+    model.cancelled = cancelled
+
     # The reads that loop (read_file's fields) ask the model through ModelCall: the run's limits, Stop
     # and trace hold.
     limits = RunLimits(settings.limits, observer=observer)
