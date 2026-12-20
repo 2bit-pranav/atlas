@@ -19,13 +19,12 @@ Guarantees:
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from strands import tool
 
-from agent.ingest.store import IngestStore
+from agent.tools.context import ToolContext
 from agent.tools.result import error
 from agent.tools.writing.base import DocumentError
 from agent.tools.writing.references import expand
@@ -63,11 +62,10 @@ def _free(target: Path, drafts: set[Path] | None = None) -> Path:
     return out
 
 
-def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Callable[[str], Path],
-                   store: IngestStore, chat: str, drafts: set[Path] | None = None,
-                   place_new: Callable[[str], Path] | None = None) -> dict[str, Any]:
-    """The writing tools for one chat, by name. `resolve` places a path as every
-    file tool does (`placement.locate`)."""
+def document_tools(ctx: ToolContext) -> dict[str, Any]:
+    """The writing tools for one chat, by name."""
+    workspace, shown, resolve, place_new = ctx.workspace, ctx.shown, ctx.scope.place, ctx.scope.place_new
+    store, chat, drafts = ctx.store, ctx.chat, ctx.drafts
 
     @tool(name="create_file")
     def create_file(path: str, content: str, title: str = "") -> Any:

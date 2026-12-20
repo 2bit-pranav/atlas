@@ -5,23 +5,24 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from agent.tools.reading.base import MAP_MARK, Reader, size_text
+from agent.tools.context import ToolContext
+from agent.tools.reading.base import MAP_MARK, size_text
 from agent.tools.result import error
 
 IMAGES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp"}
 MAX_IMAGE = 10 * 1024 * 1024
 
 
-def read(r: Reader, target: Path) -> Any:
-    if not r.vision:
+def read(ctx: ToolContext, target: Path) -> Any:
+    if not ctx.vision:
         return error("this model cannot see images.")
     if not target.is_file():
         # A guessed name: say which images there are, so the next call is right.
-        there = sorted(p.name for p in r.workspace.iterdir() if p.suffix.lower() in IMAGES) if r.workspace.is_dir() else []
+        there = sorted(p.name for p in ctx.workspace.iterdir() if p.suffix.lower() in IMAGES) if ctx.workspace.is_dir() else []
         if there:
             return error(f"no image {target.name}. Images in your workspace: "
                          + ", ".join(f'"{n}"' for n in there[:10]) + ".")
-        return r.missing(target)
+        return ctx.missing(target)
     if target.stat().st_size > MAX_IMAGE:
         return error(f"{target.name} is larger than {MAX_IMAGE // 1024 // 1024} MB.")
     fmt = IMAGES[target.suffix.lower()]

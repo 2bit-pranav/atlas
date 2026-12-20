@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 import pytest
+from helpers import tool_context
 
 from agent.safety.scope import Scope
 from agent.tools.files import file_tools
@@ -34,7 +35,7 @@ def tree(tmp_path) -> tuple[Path, Path]:
 
 def _find(ws: Path, docs: Path, store=None):
     scope = Scope(ws, folders=[docs])
-    return finding_tools(scope, lambda p: scope.place(p), lambda p: p.as_posix(), store)
+    return finding_tools(tool_context(ws, store, scope=scope, shown=lambda p: p.as_posix()))
 
 
 def test_finds_by_name_at_any_depth_newest_first_skipping_junk(tree) -> None:
@@ -94,7 +95,7 @@ def test_list_folder_is_a_tree_with_counts_past_the_depth(tree) -> None:
 
 
 def test_copy_and_move_never_replace_a_file(tmp_path) -> None:
-    _, copy, move = file_tools(lambda p: tmp_path / p, lambda p: p.name)
+    _, copy, move = file_tools(tool_context(tmp_path))
     (tmp_path / "a.txt").write_text("a")
     (tmp_path / "b.txt").write_text("b")
     assert "already exists" in str(copy(path="a.txt", destination="b.txt"))

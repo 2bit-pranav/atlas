@@ -16,7 +16,8 @@ from typing import Any
 
 from agent.ingest.store import PENDING, IngestStore, kind_of
 from agent.model.call import ModelCall, ModelCallError
-from agent.tools.reading.base import Reader, copy_hint, decode
+from agent.tools.context import ToolContext
+from agent.tools.reading.base import copy_hint, decode
 from agent.tools.result import error
 from agent.tools.writing.base import _atomic
 from agent.tools.writing.create_file import _free
@@ -129,23 +130,23 @@ def extract(ask: ModelCall, files: list[tuple[str, list[dict[str, Any]]]], colum
     return {"rows": rows, "flagged": flagged}
 
 
-def read_fields(r: Reader, raw: str, fields: list[str]) -> Any:
+def read_fields(ctx: ToolContext, raw: str, fields: list[str]) -> Any:
     """The same facts out of each file, one checked question per file, saved as a CSV."""
     columns = [" ".join(str(c).split()) for c in fields if str(c).strip()][:MAX_COLUMNS]
     if not columns:
         return error('give the facts to copy, e.g. fields=["vendor", "amount due"]. To combine workbooks '
                        'instead: run_skill(skill="xlsx", script="combine_xlsx.py", args=["combined.xlsx", ...]).')
-    if r.ask is None:
+    if ctx.ask is None:
         return error("fields cannot be read here.")
     p = Path(raw.replace("\\", "/"))
     if any(ch in p.name for ch in "*?"):
         if any(ch in str(p.parent) for ch in "*?"):
             return error("a pattern goes in the file name only, e.g. invoices/*.pdf.")
-        found = sorted(f for f in r.resolve(str(p.parent)).glob(p.name) if f.is_file())
-    elif (folder := r.resolve(raw)).is_dir():
+        found = sorted(f for f in ctx.scope.place(str(p.parent)).glob(p.name) if f.is_file())
+    elif (folder := ctx.scope.place(raw)).is_dir():
         found = sorted(folder.iterdir())
     else:
-        found = [r.resolve(raw)]
+        found = [ctx.scope.place(raw)]
     if len(found) > 1:
         found = [f for f in found if f.is_file() and not f.name.startswith(".")
                  and (kind_of(f) in ("pdf", "docx") or f.suffix.lower() in TEXT_SUFFIXES)]
@@ -154,7 +155,7 @@ def read_fields(r: Reader, raw: str, fields: list[str]) -> Any:
     if len(found) > MAX_FILES:
         return error(f"{len(found)} files; at most {MAX_FILES} at once.")
     try:
-        made = extract(r.ask, [(f.name, read_blocks(r.store, r.chat, f)) for f in found], columns)
+        made = extract(ctx.ask, [(f.name, read_blocks(ctx.store, ctx.chat, f)) for f in found], columns)
     except (PipelineError, ModelCallError) as exc:
         return error(str(exc))
     rows = made["rows"]
@@ -170,16 +171,16 @@ def read_fields(r: Reader, raw: str, fields: list[str]) -> Any:
             w.writerows([row[0], *(str(amount(v)) if money[i] and v else v for i, v in enumerate(row[1:]))] for row in rows)
         return {}
 
-    target = _free((r.place_new or r.resolve)(fields_output(raw)), r.drafts)
+    target = _free((ctx.scope.place_new or ctx.scope.place)(fields_output(raw)), ctx.drafts)
     try:
         _atomic(target, build, lambda p: None)
     except OSError as exc:
         return error(f"could not save the table: {exc}")
-    if r.drafts is not None:
-        r.drafts.add(target)
-    table, cut = r.fit(["file | " + " | ".join(columns)] + [" | ".join(row) for row in rows])
+    if ctx.drafts is not None:
+        ctx.drafts.add(target)
+    table, cut = ctx.fit(["file | " + " | ".join(columns)] + [" | ".join(row) for row in rows])
     lines = [f"Read {len(rows)} file{'s' * (len(rows) != 1)} for {', '.join(columns)}; every value was checked "
-             f"against its file. Saved as {r.shown(target)}"
+             f"against its file. Saved as {ctx.shown(target)}"
              + (f"; showing {len(table) - 1} of {len(rows)} rows (the rest are in the file)" if cut else "") + ".",
              "", *table]
     if totals:

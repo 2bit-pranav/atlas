@@ -14,13 +14,13 @@ from __future__ import annotations
 import ctypes
 import shutil
 import sys
-from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any
 
 from strands import tool
 
+from agent.tools.context import ToolContext
 from agent.tools.result import error
 
 
@@ -45,10 +45,8 @@ def recycle(path: Path) -> None:
         raise OSError(f"Windows could not move it to the Recycle Bin (code {code})")
 
 
-def file_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str],
-               target: Callable[[str], Path] | None = None) -> list[Any]:
-    """`target` places a copy or move's destination (`Scope.place_target`); `resolve` by default."""
-    target_of = target or resolve
+def file_tools(ctx: ToolContext) -> list[Any]:
+    resolve, shown, target_of = ctx.scope.place, ctx.shown, ctx.scope.place_target
 
     @tool(name="delete_file")
     def delete_file(path: str) -> Any:

@@ -33,11 +33,11 @@ def test_ordinary_markdown_is_left_alone() -> None:
 
 def test_a_csv_can_be_queried_and_sql_reads_no_other_file(tmp_path) -> None:
     import openpyxl
-    from helpers import reader
+    from helpers import tool_context
 
     from agent.tools.reading.excel import _query, query_csv
 
-    r = reader(tmp_path)
+    r = tool_context(tmp_path)
 
     (tmp_path / "secret.txt").write_text("TOP-SECRET-VALUE")
     rows = ["id,region,total"] + [f"{i},{'North' if i % 2 else 'South'},{i * 10.5}" for i in range(1, 61)]

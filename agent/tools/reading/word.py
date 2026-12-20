@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from agent.tools.reading.base import MAP_CHARS, MAP_MARK, Reader, first_line, listing
+from agent.tools.context import ToolContext
+from agent.tools.reading.base import MAP_CHARS, MAP_MARK, first_line, listing, open_document
 from agent.tools.result import error
 from agent.tools.writing.references import TABLE_HINT
 
@@ -29,21 +30,21 @@ def block_text(b: dict[str, Any], name: str = "the document.docx") -> str:
     return f"[{b['id']}] {b['text']}"
 
 
-def read(r: Reader, path: str, at: str = "", search: str = "") -> Any:
+def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
     """`at` is a section number from the outline, e.g. "3" or "3.2". A long document read
     without one shows its first section."""
-    got = r.open_document(path, "docx")
+    got = open_document(ctx, path, "docx")
     if isinstance(got, dict):
         return got
     target, e = got
     name, sha = target.name, e["sha"]
-    blocks = r.store.blocks(sha)
+    blocks = ctx.store.blocks(sha)
     marks = e["outline"] or []
     if search.strip():
-        hits = r.store.search(sha, search)
+        hits = ctx.store.search(sha, search)
         if not hits:
             return f"No paragraph or table in {name} holds any of: {search}."
-        parts, cut = r.fit([block_text(b, name) for b in hits])
+        parts, cut = ctx.fit([block_text(b, name) for b in hits])
         return (f"{name}: {len(hits)} blocks match \"{search}\", best first"
                 + (f", showing {len(parts)}" if cut else "") + ".\n\n" + "\n\n".join(parts))
     if at.strip():
@@ -55,11 +56,11 @@ def read(r: Reader, path: str, at: str = "", search: str = "") -> Any:
         head = f"{name}: section {s}"
     else:
         chosen, head = blocks, f"{name}"
-    parts, cut = r.fit([block_text(b, name) for b in chosen])
+    parts, cut = ctx.fit([block_text(b, name) for b in chosen])
     if cut and not at.strip() and marks:
         first = marks[0]["section"].split(".")[0]
         body = [b for b in blocks if (b["section"] or "") in ("", first) or (b["section"] or "").startswith(first + ".")]
-        parts, _ = r.fit([block_text(b, name) for b in body])
+        parts, _ = ctx.fit([block_text(b, name) for b in body])
         later = [o["section"] for o in marks if "." not in o["section"] and o["section"] != first]
         return (f"{name}: section {first} of {len(later) + 1}; the others are NOT shown"
                 + (f" (sections {', '.join(later[:12])})" if later else "") + ". Read one with "

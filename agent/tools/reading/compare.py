@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from agent.ingest.store import kind_of
-from agent.tools.reading.base import Reader, decode, size_text
+from agent.tools.context import ToolContext
+from agent.tools.reading.base import decode, size_text
 from agent.tools.reading.fields import PipelineError, read_blocks
 from agent.tools.reading.image import IMAGES
 from agent.tools.reading.text import LINES
@@ -20,12 +21,12 @@ from agent.tools.result import error
 MAX_CHANGES = 40
 
 
-def compare(r: Reader, raw: str, earlier: str, at: str = "") -> Any:
+def compare(ctx: ToolContext, raw: str, earlier: str, at: str = "") -> Any:
     """What changed from `earlier` to `raw`: the content, by code, and the properties."""
-    new, old = r.resolve(raw), r.resolve(earlier)
+    new, old = ctx.scope.place(raw), ctx.scope.place(earlier)
     for t in (new, old):
         if not t.is_file():
-            return error(f"no file {t.name} at {r.shown(t)}.")
+            return error(f"no file {t.name} at {ctx.shown(t)}.")
     a, b = properties(old), properties(new)
     props = [f"{k}: {a.get(k, '(none)')} -> {b.get(k, '(none)')}" for k in dict.fromkeys([*a, *b])
              if a.get(k) != b.get(k)]
@@ -34,7 +35,7 @@ def compare(r: Reader, raw: str, earlier: str, at: str = "") -> Any:
         return (f"{old.name} -> {new.name}: the images are {'identical' if same else 'different files'}.\n"
                 + ("Properties that differ:\n" + "\n".join(f"- {p}" for p in props) if props else "Same properties."))
     try:
-        found = changes(read_blocks(r.store, r.chat, old), read_blocks(r.store, r.chat, new))
+        found = changes(read_blocks(ctx.store, ctx.chat, old), read_blocks(ctx.store, ctx.chat, new))
     except PipelineError as exc:
         return error(str(exc))
     if not found and not props:
@@ -47,7 +48,7 @@ def compare(r: Reader, raw: str, earlier: str, at: str = "") -> Any:
         first, last = max(1, int(m[1])), min(len(found), int(m[2] or len(found)))
     listed = [f"{i}. {f'[{c['where']}] ' if c['where'] else ''}{change_text(c)}"
               for i, c in enumerate(found[first - 1:last][:MAX_CHANGES], first)]
-    shown_lines, _cut = r.fit(listed)
+    shown_lines, _cut = ctx.fit(listed)
     end = first + len(shown_lines) - 1
     head = f"Changes from {old.name} to {new.name}: {len(found)} in the content"
     if found and end < len(found):

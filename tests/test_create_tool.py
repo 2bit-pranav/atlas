@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from helpers import tool_context
 
 from agent.ingest.store import IngestStore
 from agent.tools.writing.create_file import document_tools
@@ -30,7 +31,7 @@ def env(tmp_path):
     ws = tmp_path / "ws"
     ws.mkdir()
     store = IngestStore(tmp_path / "parsed")
-    tools = document_tools(ws, lambda p: p.name, lambda p: ws / p, store, "c1")
+    tools = document_tools(tool_context(ws, store))
     return SimpleNamespace(ws=ws, store=store, **tools)
 
 

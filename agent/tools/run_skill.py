@@ -24,6 +24,7 @@ from typing import Any
 
 from strands import tool
 
+from agent.tools.context import ToolContext
 from agent.tools.result import error
 
 #: File types a script argument names, so "report.pdf:1-3" and "sales.xlsx:Mar" are paths.
@@ -99,8 +100,10 @@ def run(argv: list[str], cwd: Path, cancelled: Callable[[], bool], timeout: floa
                 return None, "stopped" if cancelled() else f"took longer than {int(timeout)} s and was ended"
 
 
-def skill_run_tools(skills_dir: Path, enabled: Callable[[], set[str]], workspace: Path,
-                    resolve: Callable[[str], Path], cancelled: Callable[[], bool]) -> list[Any]:
+def skill_run_tools(ctx: ToolContext, skills_dir: Path, enabled: Callable[[], set[str]]) -> list[Any]:
+    # A bare output name is the workspace's: placed like a read, it met an old download of that
+    # name and was merged in as an input.
+    workspace, resolve, cancelled = ctx.workspace, ctx.scope.place_new, ctx.cancelled
 
     @tool(name="run_skill")
     def run_skill(skill: str, script: str, args: list[str] | None = None) -> Any:

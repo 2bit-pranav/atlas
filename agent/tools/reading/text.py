@@ -12,10 +12,10 @@ import re
 from pathlib import Path
 from typing import Any
 
+from agent.tools.context import ToolContext
 from agent.tools.reading.base import (
     MAP_CHARS,
     MAP_MARK,
-    Reader,
     copy_hint,
     decode,
     listing,
@@ -35,7 +35,7 @@ def _line(n: int, text: str) -> str:
     return f"{n:>6}\t{text}"
 
 
-def _window(r: Reader, name: str, lines: list[str], start: int, end: int | None) -> str:
+def _window(ctx: ToolContext, name: str, lines: list[str], start: int, end: int | None) -> str:
     total = len(lines)
     if total == 0:
         return f"{name} is empty."
@@ -46,7 +46,7 @@ def _window(r: Reader, name: str, lines: list[str], start: int, end: int | None)
     out, size = [], 0
     for n in range(start, last + 1):
         row = _line(n, lines[n - 1])
-        if out and size + len(row) > r.budget:
+        if out and size + len(row) > ctx.budget:
             break
         out.append(row)
         size += len(row) + 1
@@ -60,12 +60,12 @@ def _window(r: Reader, name: str, lines: list[str], start: int, end: int | None)
     return head + "\n" + "\n".join(out)
 
 
-def _search(r: Reader, name: str, lines: list[str], query: str) -> str:
+def _search(ctx: ToolContext, name: str, lines: list[str], query: str) -> str:
     """Lines holding the most of the query's words (case ignored), in file order. Words, not the
     phrase: "sensor K7 calibration constant" must find "The calibration constant for sensor K7 is"."""
     words = [w for w in query.lower().split() if w]
     if not words:
-        return _window(r, name, lines, 1, None)
+        return _window(ctx, name, lines, 1, None)
     scored = [(sum(w in line.lower() for w in set(words)), n) for n, line in enumerate(lines, 1)]
     best = max((s for s, _ in scored), default=0)
     if best == 0:
@@ -74,7 +74,7 @@ def _search(r: Reader, name: str, lines: list[str], query: str) -> str:
     out, size = [], 0
     for n in hits:
         row = _line(n, lines[n - 1])
-        if out and size + len(row) > r.budget:
+        if out and size + len(row) > ctx.budget:
             break
         out.append(row)
         size += len(row) + 1
@@ -85,7 +85,7 @@ def _search(r: Reader, name: str, lines: list[str], query: str) -> str:
     return head + (f". Read around one with read_file(path=\"{name}\", at=\"N-M\")\n" + "\n".join(out))
 
 
-def read(r: Reader, target: Path, at: str = "", search: str = "", sql: str = "") -> Any:
+def read(ctx: ToolContext, target: Path, at: str = "", search: str = "", sql: str = "") -> Any:
     """`at` is a line or lines; a .csv takes sql, as a table named after the file."""
     start, end = 1, 0
     if at.strip():
@@ -94,20 +94,20 @@ def read(r: Reader, target: Path, at: str = "", search: str = "", sql: str = "")
             return error(f'at for a text file is a line or lines, e.g. at="40" or at="40-80", not {at.strip()!r}.')
         start, end = int(m[1]), int(m[2] or 0)
     if not target.is_file():
-        return r.missing(target)
+        return ctx.missing(target)
     if sql.strip():
         if target.suffix.lower() != ".csv":
             return error(f"sql works on a .csv; {target.name} is not one. Use search or at.")
         from agent.tools.reading.excel import query_csv
 
-        return query_csv(r, target, sql)
+        return query_csv(ctx, target, sql)
     text = decode(target.read_bytes())
     if text is None:
         return error(f"{target.name} is a binary file, not text, and not a type Atlas reads.")
     lines = text.splitlines()
     if search.strip():
-        return _search(r, target.name, lines, search)
-    out = _window(r, target.name, lines, start, end or None)
+        return _search(ctx, target.name, lines, search)
+    out = _window(ctx, target.name, lines, start, end or None)
     if target.suffix.lower() == ".csv":
         out += "\n\n" + copy_hint(target.name, "SELECT * FROM {table} WHERE ...")
     return out

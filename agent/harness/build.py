@@ -34,10 +34,10 @@ from agent.safety.provenance import ProvenanceCheck
 from agent.safety.scope import Scope, upload_key
 from agent.safety.taint import Taint
 from agent.skills.catalog import SkillCatalog
+from agent.tools.context import ToolContext, read_budget
 from agent.tools.files import file_tools
 from agent.tools.find import finding_tools, where_are
 from agent.tools.maths.tools import maths_tools
-from agent.tools.reading.base import Reader, read_budget
 from agent.tools.reading.read_file import read_file_tool
 from agent.tools.registry import enabled_tools
 from agent.tools.run_skill import skill_run_tools
@@ -124,8 +124,6 @@ def build_agent(
     skills = skill_manager.enabled()
     enabled = set(enabled_tools(settings))
     scope = _scope(settings, workspace_dir, uploads)
-    # The tools place a path exactly as the policy checks it: one rule (Scope.place).
-    resolve = scope.place
     shown = shown_in(workspace_dir)
     store = store_for(dirs.data_dir(settings))
     # Stop reaches a tool that loops (read_file's fields, run_skill) through the agent's cancel signal.
@@ -137,27 +135,18 @@ def build_agent(
     # The reads that loop (read_file's fields) ask the model through ModelCall: the run's limits, Stop
     # and trace hold.
     limits = RunLimits(settings.limits, observer=observer)
-    ask = ModelCall(settings, observer=observer, limits=limits, cancelled=cancelled)
-    # Files the writing tools made this turn: the turn may make them again (documents/tool._free).
-    drafts = Drafts()
-
-    writers = document_tools(workspace_dir, shown, resolve, store, chat_id, drafts, place_new=scope.place_new)
-    atlas_tools = [t for t in (*finding_tools(scope, resolve, shown, store),
-                               read_file_tool(Reader(
-                                   store, chat_id, resolve, shown, workspace_dir, bool(effective(settings)["vision"]),
-                                   # Sized for the served window (server/state.py).
-                                   read_budget(settings.context.window or settings.model.context_size),
-                                   taint.set, ask, scope.place_new, drafts)),
-                               writers["create_file"],
-                               *file_tools(resolve, shown, scope.place_target),
+    # The tools place a path exactly as the policy checks it: one rule (the scope).
+    ctx = ToolContext(scope, store, chat_id, shown, vision=bool(effective(settings)["vision"]),
+                      # Sized for the served window (server/state.py).
+                      budget=read_budget(settings.context.window or settings.model.context_size),
+                      taint=taint.set, ask=ModelCall(settings, observer=observer, limits=limits, cancelled=cancelled),
+                      drafts=Drafts(), cancelled=cancelled)
+    atlas_tools = [t for t in (*finding_tools(ctx), read_file_tool(ctx), document_tools(ctx)["create_file"],
+                               *file_tools(ctx),
                                # Not offered without a key: a tool that only fails wastes a turn.
                                *(web_tools(dirs.data_dir(settings)) if read_key(dirs.data_dir(settings)) else []),
                                *maths_tools(),
-                               *skill_run_tools(dirs.skills_dir(settings), lambda: {s["name"] for s in skills},
-                                                # A bare name is the workspace's: placed like a read, the
-                                                # output name met an old download of that name and was
-                                                # merged in as an input (2026-11-21).
-                                                workspace_dir, scope.place_new, cancelled))
+                               *skill_run_tools(ctx, dirs.skills_dir(settings), lambda: {s["name"] for s in skills}))
                    if t.tool_name in enabled]
     instructions = _compose_instructions(settings, chat_id, _tool_sources(
         [t.tool_name for t in atlas_tools], [s["name"] for s in skills], list(tools or [])))

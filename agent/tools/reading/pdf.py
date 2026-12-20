@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from agent.ingest.store import PENDING
-from agent.tools.reading.base import MAP_CHARS, MAP_MARK, Reader, first_line, listing
+from agent.tools.context import ToolContext
+from agent.tools.reading.base import MAP_CHARS, MAP_MARK, first_line, listing, open_document
 from agent.tools.result import error
 
 #: A PDF this short is shown whole when no pages are asked for.
@@ -45,14 +46,14 @@ def span(pages: list[int]) -> str:
     return ", ".join(out)
 
 
-def read(r: Reader, path: str, at: str = "", search: str = "") -> Any:
+def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
     """`at` is pages, e.g. "3" or "3-5". A long PDF read without pages shows its first page."""
-    got = r.open_document(path, "pdf")
+    got = open_document(ctx, path, "pdf")
     if isinstance(got, dict):
         return got
     target, e = got
     name, total, sha = target.name, e["pages"], e["sha"]
-    store = r.store
+    store = ctx.store
     if search.strip():
         if any(s in PENDING for s in e["page_status"]):
             e = store.wait(sha, lambda e: not any(s in PENDING for s in e["page_status"]), WAIT_SEARCH) or e
@@ -62,7 +63,7 @@ def read(r: Reader, path: str, at: str = "", search: str = "") -> Any:
                 if pending else "")
         if not hits:
             return f"No passage in {name} ({total} pages) holds any of: {search}.{note}"
-        parts, cut = r.fit([f"--- page {b['page']} ---\n{b['text']}" for b in hits])
+        parts, cut = ctx.fit([f"--- page {b['page']} ---\n{b['text']}" for b in hits])
         found = sorted({b["page"] for b in hits})
         return (f"{name}: {len(hits)} passages match \"{search}\", on pages {span(found)}; best first"
                 + (f", showing {len(parts)}" if cut else "") + f". Read a whole page with "
@@ -87,7 +88,7 @@ def read(r: Reader, path: str, at: str = "", search: str = "") -> Any:
         body = ("[still being read by OCR; read this page again shortly]" if s in PENDING
                 else "\n\n".join(by_page.get(p, [])) or "[no text on this page]")
         parts.append(f"{title}\n{body}")
-    shown, cut = r.fit(parts)
+    shown, cut = ctx.fit(parts)
     last = wanted[len(shown) - 1]
     head = f"{name}: page{'s' * (len(shown) > 1)} {span(wanted[:len(shown)])} of {total}"
     if last < total or cut:

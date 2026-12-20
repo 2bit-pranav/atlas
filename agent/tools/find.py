@@ -23,6 +23,7 @@ from typing import Any
 from strands import tool
 
 from agent.safety.scope import Scope
+from agent.tools.context import ToolContext
 from agent.tools.result import error
 
 #: Folders never searched: tool caches, version control, app data. Hidden ones too.
@@ -157,10 +158,10 @@ def where_are(scope: Scope, shown: Callable[[Path], str], args: dict[str, Any]) 
                      "Call again with that full path." for k, v in hits.items() if v)
 
 
-def finding_tools(scope: Scope, resolve: Callable[[str], Path], shown: Callable[[Path], str],
-                  store: Any = None) -> list[Any]:
-    """`scope` gives the folders to search; `store` (the ingest store) the text of
-    documents already read, so a PDF can be found by what it says."""
+def finding_tools(ctx: ToolContext) -> list[Any]:
+    """The scope gives the folders to search; the ingest store the text of documents already
+    read, so a PDF can be found by what it says."""
+    scope, resolve, shown, store = ctx.scope, ctx.scope.place, ctx.shown, ctx.store
     never = [p.resolve() for p in ((scope.protected.data, scope.protected.root) if scope.protected else ()) if p]
 
     def roots(path: str) -> list[Path]:

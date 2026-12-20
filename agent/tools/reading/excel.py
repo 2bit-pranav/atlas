@@ -6,7 +6,15 @@ import re
 from pathlib import Path
 from typing import Any
 
-from agent.tools.reading.base import MAP_CHARS, MAP_MARK, Reader, copy_hint, first_line, listing
+from agent.tools.context import ToolContext
+from agent.tools.reading.base import (
+    MAP_CHARS,
+    MAP_MARK,
+    copy_hint,
+    first_line,
+    listing,
+    open_document,
+)
 from agent.tools.result import error
 
 #: Rows shown when a sheet is read without a range.
@@ -16,10 +24,10 @@ FORBIDDEN = re.compile(r"\b(insert|update|delete|drop|create|alter|attach|detach
                        r"export|import|call|pragma|set|reset|merge|truncate|checkpoint|vacuum)\b", re.I)
 
 
-def read(r: Reader, path: str, at: str = "", search: str = "", sql: str = "") -> Any:
+def read(ctx: ToolContext, path: str, at: str = "", search: str = "", sql: str = "") -> Any:
     """`at` is a sheet ("Mar") or cells ("A1:D20", "Mar!A1:D20"). For totals and counts, sql with the
     sheet as the table and its first row as column names: sql='SELECT SUM("revenue") FROM "Mar"'."""
-    got = r.open_document(path, "xlsx")
+    got = open_document(ctx, path, "xlsx")
     if isinstance(got, dict):
         return got
     target, e = got
@@ -28,12 +36,12 @@ def read(r: Reader, path: str, at: str = "", search: str = "", sql: str = "") ->
     sheets = (e["info"] or {}).get("sheets") or []
     names = [s["name"] for s in sheets]
     if sql.strip():
-        return _query(r, target, sql, sheet)
+        return _query(ctx, target, sql, sheet)
     if search.strip():
-        hits = r.store.search(e["sha"], search)
+        hits = ctx.store.search(e["sha"], search)
         if not hits:
             return f"No row in {name} holds any of: {search}."
-        parts, cut = r.fit([f"--- {b['id']} ---\n{b['text']}" for b in hits])
+        parts, cut = ctx.fit([f"--- {b['id']} ---\n{b['text']}" for b in hits])
         return (f"{name}: {len(hits)} blocks of rows match \"{search}\", best first"
                 + (f", showing {len(parts)}" if cut else "") + ". For totals use sql.\n\n" + "\n\n".join(parts))
     if "!" in cells:
@@ -47,7 +55,7 @@ def read(r: Reader, path: str, at: str = "", search: str = "", sql: str = "") ->
                      f"at=\"{names[0] if names else ''}\")")
     if cells.strip() and _cells(cells) is None:
         return error(f"{cells!r} is not a range like A1:D20.")
-    return (f"{name}: " + _grid(r, target, target_sheet, cells) + "\n\n"
+    return (f"{name}: " + _grid(ctx, target, target_sheet, cells) + "\n\n"
             + copy_hint(name, f'SELECT <column>, SUM(<number column>) FROM "{target_sheet}" GROUP BY <column>'))
 
 
@@ -80,7 +88,7 @@ def _cells(spec: str) -> tuple[int, int, int, int] | None:
     return min(c1, c2), min(r1, r2), max(c1, c2), max(r1, r2)
 
 
-def _grid(r: Reader, path: Path, sheet: str, spec: str) -> str:
+def _grid(ctx: ToolContext, path: Path, sheet: str, spec: str) -> str:
     """A sheet's cells with their row numbers and column letters, capped."""
     import openpyxl
 
@@ -97,7 +105,7 @@ def _grid(r: Reader, path: Path, sheet: str, spec: str) -> str:
         book.close()
     lines = ["row | " + " | ".join(column(c) for c in range(c1, c2 + 1))]
     lines += [f"{r1 + i} | " + " | ".join(cell_text(v) for v in row) for i, row in enumerate(rows)]
-    shown, cut = r.fit(lines)
+    shown, cut = ctx.fit(lines)
     last = r1 + len(shown) - 2
     out = f"Sheet {sheet}, rows {r1}-{last} of {total_rows}:\n" + "\n".join(shown)
     if last < (r2 if bounds else total_rows):
@@ -201,7 +209,7 @@ def by_letter(sql: str, columns: dict[str, list[str]]) -> str:
     return "".join(parts)
 
 
-def _query(r: Reader, path: Path, sql: str, sheet: str = "") -> Any:
+def _query(ctx: ToolContext, path: Path, sql: str, sheet: str = "") -> Any:
     try:
         header, result, coerced = xlsx_rows(path, sql, sheet)
     except QueryError as exc:
@@ -209,12 +217,12 @@ def _query(r: Reader, path: Path, sql: str, sheet: str = "") -> Any:
     # A total that silently skipped "n/a" cells is a confidently wrong number: say so.
     note = (f"\nNote: {coerced} cell{'s' * (coerced != 1)} in number columns held text (like \"n/a\") "
             "and counted as empty." if coerced else "")
-    return _rows_text(r, header, result) + note
+    return _rows_text(ctx, header, result) + note
 
 
-def _rows_text(r: Reader, header: list[str], result: list[tuple]) -> str:
+def _rows_text(ctx: ToolContext, header: list[str], result: list[tuple]) -> str:
     lines = [" | ".join(header)] + [" | ".join(cell_str(v) for v in r) for r in result]
-    shown, cut = r.fit(lines)
+    shown, cut = ctx.fit(lines)
     return (f"{len(result)} row{'s' * (len(result) != 1)}" + (f", showing {len(shown) - 1}" if cut else "")
             + ":\n" + "\n".join(shown))
 
@@ -255,11 +263,11 @@ def csv_rows(path: Path, sql: str, limit: int = 200) -> tuple[list[str], list[tu
         con.close()
 
 
-def query_csv(r: Reader, path: Path, sql: str) -> Any:
+def query_csv(ctx: ToolContext, path: Path, sql: str) -> Any:
     """A CSV queried for the model. It pasted rows into `python -c` instead, and the
     quoting broke (2026-11-12)."""
     try:
-        return _rows_text(r, *csv_rows(path, sql))
+        return _rows_text(ctx, *csv_rows(path, sql))
     except QueryError as exc:
         return error(str(exc))
 

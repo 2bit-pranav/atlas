@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from helpers import tool_context
+
 from agent.config.settings import RecoverySettings
 from agent.recovery.tool_failures import ToolFailures
 from agent.safety.scope import Scope, locate
@@ -36,7 +38,7 @@ def test_a_rename_to_a_bare_name_stays_in_the_workspace(tmp_path) -> None:
     (ws / "combined.pdf").write_bytes(b"new")
     assert scope.place_target("details.pdf") == ws / "details.pdf"
     assert scope.place_target("Downloads/demo") == downloads / "demo"          # a folder: into it
-    _, _, move = file_tools(scope.place, lambda p: p.name, scope.place_target)
+    _, _, move = file_tools(tool_context(ws, scope=scope))
     assert "Moved" in str(move(path="combined.pdf", destination="details.pdf"))
     assert (ws / "details.pdf").read_bytes() == b"new" and (downloads / "details.pdf").read_bytes() == b"old"
 
@@ -57,7 +59,7 @@ def test_a_skill_output_named_like_an_old_download_is_not_merged_in(tmp_path) ->
         doc.save(str(path))
     hint = where_are(scope, lambda p: p.as_posix(), {"args": ["details.pdf"]})
     assert "Downloads/details.pdf" in hint   # a bare input that is only in a folder: told where
-    (tool,) = skill_run_tools(SKILLS, lambda: {"pdf"}, ws, scope.place_new, lambda: False)
+    (tool,) = skill_run_tools(tool_context(ws, scope=scope), SKILLS, lambda: {"pdf"})
     assert "pages: 3" in str(tool(skill="pdf", script="merge_pdf.py", args=["details.pdf", "a.pdf", "b.pdf"]))
     assert len(pdfium.PdfDocument(str(ws / "details.pdf"))) == 3
 

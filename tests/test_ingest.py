@@ -6,11 +6,11 @@ import time
 from pathlib import Path
 
 import pytest
-from helpers import text_of
+from helpers import text_of, tool_context
 
 from agent.ingest.store import IngestStore
+from agent.tools.context import MAX_CHARS
 from agent.tools.reading import excel, pdf, word
-from agent.tools.reading.base import MAX_CHARS, Reader
 from agent.tools.reading.pdf import parse_pages
 from agent.tools.writing.write import create
 
@@ -93,8 +93,7 @@ def store(tmp_path):
 
 
 def _tools(store: IngestStore, ws: Path, chat: str = "c1", tainted: list | None = None):
-    r = Reader(store, chat, lambda p: ws / p, lambda p: p.name, ws,
-               taint=(lambda: tainted.append(1)) if tainted is not None else None)
+    r = tool_context(ws, store, taint=(lambda: tainted.append(1)) if tainted is not None else None)
 
     def read_xlsx(path: str = "", sheet: str = "", range: str = "", sql: str = "", search: str = "") -> object:  # noqa: A002
         return excel.read(r, path, f"{sheet}!{range}" if sheet and range else range or sheet, search, sql)

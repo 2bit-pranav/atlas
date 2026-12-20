@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from helpers import reader, text_of
+from helpers import text_of, tool_context
 
 from agent.ingest.store import IngestStore
 from agent.tools.reading.read_file import read_file_tool
@@ -37,7 +37,7 @@ def env(tmp_path):
     drafts: set[Path] = set()
 
     def tool(ask: Any = None):
-        return read_file_tool(reader(ws, store, ask=ask, place_new=lambda p: ws / p, drafts=drafts))
+        return read_file_tool(tool_context(ws, store, ask=ask, drafts=drafts))
 
     return ws, store, tool, drafts
 
@@ -153,7 +153,7 @@ def test_fields_keeps_only_values_in_each_file_and_saves_a_table_to_reference(en
 
     from agent.tools.writing.create_file import document_tools
 
-    create = document_tools(ws, lambda p: p.name, lambda p: ws / p, store, "c1", drafts)["create_file"]
+    create = document_tools(tool_context(ws, store, drafts=drafts))["create_file"]
     create(path="total.md", content='{{inv_fields.csv sql: SELECT ROUND(SUM("amount due"), 2) AS total FROM inv_fields}}')
     assert "3100.5" in (ws / "total.md").read_text()                                 # copied by code, not retyped
     pattern = tool(Script(answer))(path="inv/*.txt", fields=["vendor"])

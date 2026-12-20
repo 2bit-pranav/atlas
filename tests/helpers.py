@@ -33,11 +33,12 @@ def mcp_tool(name: str, read_only: bool | None = None) -> Any:
     return MCPAgentTool(tool, SimpleNamespace(), name_override=name)
 
 
-def reader(ws: Path, store: Any = None, **kw: Any) -> Any:
-    """A chat's Reader over workspace `ws`: a bare name is in it, a full path is itself."""
-    from agent.tools.reading.base import Reader
+def tool_context(ws: Path, store: Any = None, scope: Any = None, shown: Any = None, **kw: Any) -> Any:
+    """Chat c1's tools over workspace `ws` (no allowed folders unless `scope` says)."""
+    from agent.safety.scope import Scope
+    from agent.tools.context import ToolContext
 
-    return Reader(store, "c1", lambda p: Path(p) if Path(p).is_absolute() else ws / p, lambda p: p.name, ws, **kw)
+    return ToolContext(scope or Scope(ws, folders=[]), store, "c1", shown or (lambda p: p.name), **kw)
 
 
 def text_of(result: Any) -> str:

@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import pytest
+from helpers import tool_context
 
 from agent.tools.run_skill import path_args, run, skill_effects, skill_run_tools
 
@@ -27,7 +28,7 @@ def _pdf(path: Path, pages: int) -> None:
 def run_skill(tmp_path):
     ws = tmp_path / "ws"
     ws.mkdir()
-    (tool,) = skill_run_tools(SKILLS, lambda: {"pdf", "xlsx"}, ws, lambda p: ws / p, lambda: False)
+    (tool,) = skill_run_tools(tool_context(ws), SKILLS, lambda: {"pdf", "xlsx"})
     return ws, tool
 
 

@@ -15,8 +15,9 @@ from typing import Any
 from strands import tool
 
 from agent.ingest.store import kind_of
+from agent.tools.context import ToolContext
 from agent.tools.reading import compare, excel, image, pdf, text, word
-from agent.tools.reading.base import MAP_MARK, Reader
+from agent.tools.reading.base import MAP_MARK
 from agent.tools.reading.fields import read_fields
 from agent.tools.result import error
 
@@ -24,14 +25,14 @@ from agent.tools.result import error
 DOCUMENTS = (".pdf", ".docx", ".xlsx", ".xlsm")
 
 
-def file_map(r: Reader, target: Path) -> str:
+def file_map(ctx: ToolContext, target: Path) -> str:
     """What the file is and how it is laid out, from what the parser stored; "" when unknown."""
     kind = kind_of(target)
     if kind is not None:
-        e = r.store.entry(r.store.identify(target))
+        e = ctx.store.entry(ctx.store.identify(target))
         if e is None or e["status"] not in ("partial", "ready"):
             return ""
-        blocks = r.store.blocks(e["sha"])
+        blocks = ctx.store.blocks(e["sha"])
         images = sum(b["kind"] == "image" for b in blocks)
         if kind == "pdf":
             return pdf.outline(target.name, e, blocks, images)
@@ -43,7 +44,7 @@ def file_map(r: Reader, target: Path) -> str:
     return text.outline(target)
 
 
-def read_file_tool(r: Reader) -> Any:
+def read_file_tool(ctx: ToolContext) -> Any:
     """`read_file` for one chat."""
     mapped: set[tuple[str, float]] = set()   # files whose map this turn has shown
 
@@ -54,29 +55,29 @@ def read_file_tool(r: Reader) -> Any:
             return ""
         if key in mapped:
             return ""
-        the_map = file_map(r, target)
+        the_map = file_map(ctx, target)
         if the_map:
             mapped.add(key)
         return the_map
 
     def _read(path: str, at: str, search: str, sql: str) -> Any:
         link = path.strip().lower().startswith(("http://", "https://"))
-        target = None if link else r.resolve(path)
+        target = None if link else ctx.scope.place(path)
         kind = "pdf" if target is None else kind_of(target) or ("image" if target.suffix.lower() in image.IMAGES else "text")
         if search.strip() and kind == "image":
             return error("an image cannot be searched; read it without search.")
         if sql.strip() and kind not in ("xlsx", "text"):
             return error("sql works on an Excel workbook or a CSV; use search or at here.")
         if kind == "pdf":
-            return pdf.read(r, path, at, search)
+            return pdf.read(ctx, path, at, search)
         if kind == "docx":
-            return word.read(r, path, at, search)
+            return word.read(ctx, path, at, search)
         if kind == "xlsx":
-            return excel.read(r, path, at, search, sql)
+            return excel.read(ctx, path, at, search, sql)
         assert target is not None
         if kind == "image":
-            return image.read(r, target)
-        return text.read(r, target, at, search, sql)
+            return image.read(ctx, target)
+        return text.read(ctx, target, at, search, sql)
 
     @tool(name="read_file")
     def read_file(path: str, at: str = "", search: str = "", sql: str = "", fields: list[str] | None = None,
@@ -105,17 +106,17 @@ def read_file_tool(r: Reader) -> Any:
                 its properties.
         """
         if fields:
-            return read_fields(r, path, fields)
+            return read_fields(ctx, path, fields)
         if against.strip():
-            return compare.compare(r, path, against, at)
+            return compare.compare(ctx, path, against, at)
         result = _read(path, at, search, sql)
         if isinstance(result, dict) and result.get("status") == "error":
             return result
         if path.strip().lower().startswith(("http://", "https://")):   # the PDF reader saved it; its head names it
-            saved = r.workspace / str(result).split(":", 1)[0]
+            saved = ctx.workspace / str(result).split(":", 1)[0]
             target: Path | None = saved if saved.is_file() else None
         else:
-            target = r.resolve(path)
+            target = ctx.scope.place(path)
         the_map = _map_once(target) if target is not None else ""
         if not the_map:
             return result

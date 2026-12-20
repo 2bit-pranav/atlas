@@ -4,21 +4,21 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from helpers import reader, text_of
+from helpers import text_of, tool_context
 
+from agent.tools.context import MAX_CHARS, read_budget
 from agent.tools.reading import image as image_reader
 from agent.tools.reading import text as text_reader
-from agent.tools.reading.base import MAX_CHARS, read_budget
 
 
 def _tools(ws: Path, vision: bool = True):
-    r = reader(ws, vision=vision)
+    r = tool_context(ws, vision=vision)
 
     def text(path: str, start_line: int = 0, end_line: int = 0, search: str = "", sql: str = "") -> object:
         at = f"{start_line}-{end_line or ''}" if start_line else ""
-        return text_reader.read(r, r.resolve(path), at, search, sql)
+        return text_reader.read(r, r.scope.place(path), at, search, sql)
 
-    return text, lambda path: image_reader.read(r, r.resolve(path))
+    return text, lambda path: image_reader.read(r, r.scope.place(path))
 
 
 def test_a_long_file_is_capped_and_says_how_to_go_on(tmp_path) -> None:
