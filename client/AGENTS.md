@@ -35,10 +35,12 @@ src/
                              layout.ts (AppLayout and PanelLayout contexts)
   features/composer/         Composer, AttachmentChip, MentionMenu; recorder.ts (record the microphone,
                              re-encode as 16 kHz mono WAV)
-  features/settings/         SettingsPage, FieldRow, layout; sections/: one file per page, each a
-                             Section of groups and fields with their help (browser preferences
-                             and actions like Export use the pref and custom controls);
-                             schema.ts (page order), controls.ts (the field types)
+  features/settings/         SettingsPage, FieldRow, layout; sections/: one .ts file per page, data
+                             only: a Section of groups and fields with their help (browser
+                             preferences use the pref control); rows/: the components of rows
+                             that are controls of their own (Theme, Export, extension status),
+                             used through the custom control; schema.ts (page order),
+                             controls.ts (the field types)
   features/skills/, mcp/   the Skills and MCP pages
   components/ui/             one component per file: Button, Switch, Notice, Empty, PageShell, Kbd, Tip, FileBadge
   lib/                       cn.ts, format.ts, download.ts, time.ts, shortcuts.ts (the shortcut table)

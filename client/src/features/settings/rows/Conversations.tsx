@@ -1,11 +1,12 @@
+/** Settings > Conversations: export, import and delete every chat. */
+
 import { useState } from "react"
 import { Download, MessagesSquare, Upload } from "lucide-react"
 import { atlas, useAtlas } from "@/state/store"
 import { downloadJson } from "@/lib/download"
 import { Button } from "@/components/ui/Button"
-import type { Section } from "@/features/settings/controls"
 
-function Export() {
+export function Export() {
   const chats = useAtlas((s) => s.chats)
   return (
     <Button variant="outline" disabled={!chats.length} onClick={async () => {
@@ -15,7 +16,7 @@ function Export() {
   )
 }
 
-function Import() {
+export function Import() {
   const [message, setMessage] = useState<string | null>(null)
   return (
     <div className="flex items-center gap-2">
@@ -38,7 +39,7 @@ function Import() {
   )
 }
 
-function DeleteAll() {
+export function DeleteAll() {
   const chats = useAtlas((s) => s.chats)
   const [confirm, setConfirm] = useState(false)
   return confirm ? (
@@ -53,27 +54,4 @@ function DeleteAll() {
       <MessagesSquare className="h-3.5 w-3.5" />Delete all
     </Button>
   )
-}
-
-export const conversations: Section = {
-  id: "conversations",
-  title: "Conversations",
-  groups: [
-    {
-      title: "Import and export",
-      fields: [
-        { key: "chats.export", label: "Export all conversations", control: { type: "custom", component: Export },
-          help: "Saves all your chats to one file." },
-        { key: "chats.import", label: "Import conversations", control: { type: "custom", component: Import },
-          help: "Adds chats from a file exported from Atlas." },
-      ],
-    },
-    {
-      title: "Danger zone",
-      fields: [
-        { key: "chats.delete", label: "Delete all conversations", control: { type: "custom", component: DeleteAll },
-          help: "Removes every chat and its files." },
-      ],
-    },
-  ],
 }

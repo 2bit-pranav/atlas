@@ -15,7 +15,6 @@ import * as api from "@/api/client"
 import { usePrefs } from "@/state/prefs"
 import { Button } from "@/components/ui/Button"
 import { cn } from "@/lib/cn"
-import type { Section } from "@/features/settings/controls"
 
 type State = "checking" | "missing" | "unpaired" | "connected"
 type Answer = { connected?: boolean; error?: string; version?: string }
@@ -49,7 +48,7 @@ const TEXT: Record<State, [string, string]> = {
 const code = "rounded bg-muted px-1 py-px font-mono text-xs"
 const b = "font-medium text-foreground"
 
-function Status() {
+export function Status() {
   const { devMode } = usePrefs()
   const [params, setParams] = useSearchParams()
   const [state, setStateNow] = useState<State>(last?.state ?? "checking")
@@ -184,18 +183,4 @@ export function PairingToken() {
       )}
     </div>
   )
-}
-
-export const extension: Section = {
-  id: "extension",
-  title: "Extension",
-  groups: [
-    {
-      title: "Browser extension",
-      fields: [
-        { key: "extension.status", label: "Atlas in Edge or Chrome", control: { type: "custom", component: Status, wide: true },
-          help: "Ask about any page, explain selected text, save tables and fill forms from a side panel." },
-      ],
-    },
-  ],
 }

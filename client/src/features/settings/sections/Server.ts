@@ -1,4 +1,4 @@
-import { PairingToken } from "@/features/settings/sections/Extension"
+import { PairingToken } from "@/features/settings/rows/Extension"
 import { type Section, num, toggle, text } from "@/features/settings/controls"
 
 /** The Server page of Settings: its groups and each field's help. */
