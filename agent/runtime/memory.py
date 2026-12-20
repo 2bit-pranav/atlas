@@ -1,7 +1,6 @@
-"""`MemoryManager`: long-term memory is off, as a decision (docs/decisions.md).
-
-It hands `create_harness` every switch needed to keep memory, and the tools
-that come with it, out of the request.
+"""Long-term memory is off, as a decision (docs/decisions.md): `MEMORY_OFF` holds
+every `create_harness` switch needed to keep memory, and the tools that come
+with it, out of the request.
 
 **Why it is off (measured):**
 
@@ -17,18 +16,15 @@ that come with it, out of the request.
 
 So a fact written in branch A stays on disk, `restore_snapshot` cannot remove
 it, and branch B is handed it anyway. Turning memory on needs a design (scope
-the store per chat, or filter by branch), not a flag; `MemorySettings` refuses
-`enabled: true` for that reason.
+the store per chat, or filter by branch), not a flag.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from agent.config.settings import Settings
-
 #: All four are required; `memory=False` alone is not enough.
-OFF_SWITCHES: dict[str, Any] = {
+MEMORY_OFF: dict[str, Any] = {
     # Harness long-term memory: writes .agent/memory/*.md and retrieves into
     # every turn.
     "memory": False,
@@ -46,25 +42,4 @@ OFF_SWITCHES: dict[str, Any] = {
 }
 
 
-class MemoryManager:
-    """Resolves `memory.enabled` into the harness's memory arguments."""
-
-    def __init__(self, settings: Settings) -> None:
-        self.settings = settings
-
-    def harness_args(self) -> dict[str, Any]:
-        """The memory arguments for `create_harness`: always all of `OFF_SWITCHES`."""
-        return dict(OFF_SWITCHES)
-
-    def describe(self) -> dict[str, Any]:
-        return {
-            "enabled": self.settings.memory.enabled,
-            "reason": (
-                "the file memory store is not scoped to a chat or a branch, so "
-                "facts written in one branch are injected into every other "
-                "branch on every turn"
-            ),
-        }
-
-
-__all__ = ["MemoryManager", "OFF_SWITCHES"]
+__all__ = ["MEMORY_OFF"]

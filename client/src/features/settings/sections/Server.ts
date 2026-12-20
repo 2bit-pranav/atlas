@@ -49,7 +49,7 @@ export const server: Section = {
       title: "Storage",
       fields: [
         { key: "paths.data_dir", label: "Data folder", control: text },
-        { key: "session.dir", label: "Snapshots folder", control: text, help: "Inside the data folder." },
+        { key: "snapshots.dir", label: "Snapshots folder", control: text, help: "Inside the data folder." },
         { key: "skills.dir", label: "Skills folder", control: text },
         { key: "mcp.config", label: "MCP config file", control: text },
         { key: "mcp.startup_timeout", label: "MCP startup timeout (s)", control: num(1, 600, 1) },

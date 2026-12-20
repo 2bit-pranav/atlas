@@ -15,7 +15,7 @@ from strands.hooks.events import (
     BeforeInvocationEvent,
 )
 
-from agent.config.settings import ResilienceSettings
+from agent.config.settings import RecoverySettings
 from agent.recovery.model_retry import Notify
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ NUDGE = (
 class ToolFailureRecovery(HookProvider):
     """Keeps a run going after a tool fails, within a fixed budget per turn."""
 
-    def __init__(self, settings: ResilienceSettings, notify: Notify | None = None,
+    def __init__(self, settings: RecoverySettings, notify: Notify | None = None,
                  where: Callable[[dict[str, Any]], str] | None = None) -> None:
         self.settings = settings
         self._notify = notify

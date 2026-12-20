@@ -25,7 +25,7 @@ from agent.prompt.system import _compose_instructions, _tool_sources
 from agent.recovery.done_check import DoneCheck
 from agent.recovery.model_retry import LocalModelRetry
 from agent.recovery.tool_recovery import ToolFailureRecovery
-from agent.runtime.memory import MemoryManager
+from agent.runtime.memory import MEMORY_OFF
 from agent.runtime.model_call import ModelCall
 from agent.runtime.restore import _restore
 from agent.safety.approvals import Approver
@@ -98,7 +98,6 @@ def build_agent(
         uploads: the files the user attached to this chat: changing or deleting one asks.
         request: the user's message, for the done check (what it asked to be made).
     """
-    memory_manager = MemoryManager(settings)
     workspace_dir = paths.chat_dir(settings, chat_id)
     skill_manager = SkillManager(settings)
     set_window(settings.context.window or settings.model.context_size)   # the served window (server/state.py)
@@ -157,7 +156,7 @@ def build_agent(
         tools=[*atlas_tools, *(tools or [])],
         builtin_tools={"*": False},
         # The four off-switches, together. Any one of them alone is not enough.
-        **memory_manager.harness_args(),
+        **MEMORY_OFF,
         conversation_manager=build_conversation_manager(settings),
         caching=False,
         # Strands' default handler prints every streamed token to stdout. Under
@@ -166,7 +165,7 @@ def build_agent(
         # reads the stream itself and never wants the printout.
         callback_handler=None,
         # Recovery is hooks, not prompt text: see agent/recovery/.
-        retry_strategy=LocalModelRetry(settings.resilience, notify=observer),
+        retry_strategy=LocalModelRetry(settings.recovery, notify=observer),
         # Before a tool runs: the run's limits, then one ordered policy
         # (policy.py), so a refused repeat never shows a card. After: recovery.
         # The input fence first: after-tool callbacks run in reverse, so it wraps results last.
@@ -177,7 +176,7 @@ def build_agent(
                ToolPolicy(scope, approver=approver, observer=observer,
                           ask_outside=settings.access.ask_outside, sensitive=sensitive, tainted=tainted,
                           mode=settings.access.mode, chat_grants=chat_grants),
-               ToolFailureRecovery(settings.resilience, notify=observer,
+               ToolFailureRecovery(settings.recovery, notify=observer,
                                    where=lambda args: where_are(scope, shown, args)),
                # End-of-turn callbacks run in reverse: the provenance rail after the done check,
                # so a turn the done check sent back is not sent back twice.

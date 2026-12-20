@@ -2,7 +2,7 @@
 
 Every path in settings.json is relative to the application root, never to the
 process's working directory: resolved against the cwd, a backend started from
-`tests/` wrote a second database there. `session.dir` is relative to the data
+`tests/` wrote a second database there. `snapshots.dir` is relative to the data
 dir, so it must not repeat it.
 
 The root is `ATLAS_ROOT` when the CLI sets it, and otherwise the directory two
@@ -35,7 +35,7 @@ def database(settings: Settings) -> Path:
 
 def sessions_dir(settings: Settings) -> Path:
     """Strands' snapshot storage. Relative to the data dir, not the root."""
-    p = Path(settings.session.dir)
+    p = Path(settings.snapshots.dir)
     return p if p.is_absolute() else data_dir(settings) / p
 
 

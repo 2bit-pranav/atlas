@@ -9,13 +9,13 @@ export const recovery: Section = {
     {
       title: "Recovery",
       fields: [
-        { key: "resilience.model_attempts", label: "Model call attempts", control: num(1, 10, 1),
+        { key: "recovery.model_attempts", label: "Model call attempts", control: num(1, 10, 1),
           help: "How many times to try again when the model doesn't answer." },
-        { key: "resilience.model_retry_delay", label: "Seconds between attempts", control: num(0, 30, 0.5) },
-        { key: "resilience.tool_crash_retries", label: "Re-runs of a crashed tool", control: num(0, 5, 1) },
-        { key: "resilience.tool_failure_limit", label: "Failed tool calls per turn", control: num(1, 30, 1),
+        { key: "recovery.model_retry_delay", label: "Seconds between attempts", control: num(0, 30, 0.5) },
+        { key: "recovery.tool_crash_retries", label: "Re-runs of a crashed tool", control: num(0, 5, 1) },
+        { key: "recovery.tool_failure_limit", label: "Failed tool calls per turn", control: num(1, 30, 1),
           help: "After this many failed steps, Atlas stops and explains." },
-        { key: "resilience.nudge_after_failure", label: "Push back when the model gives up", control: toggle,
+        { key: "recovery.nudge_after_failure", label: "Push back when the model gives up", control: toggle,
           help: "If Atlas gives up after a failed step, asks it to try once more." },
       ],
     },

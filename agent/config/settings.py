@@ -121,28 +121,6 @@ class McpSettings(StrictModel):
     startup_timeout: float = Field(default=30.0, gt=0)
 
 
-class MemorySettings(StrictModel):
-    """Long-term memory: hard-wired off (`agent/runtime/memory.py`, docs/decisions.md).
-
-    The harness store has no chat or branch in its key and is injected every
-    turn, and `restore_snapshot` cannot rewind it, so a fact from one branch
-    leaks into every other. Enabling it needs a design, not this flag.
-    """
-
-    enabled: bool = False
-
-    @model_validator(mode="after")
-    def _must_stay_off(self) -> MemorySettings:
-        if self.enabled:
-            raise ValueError(
-                "memory.enabled=true is not supported yet: the file memory store "
-                "is not scoped to a chat or a branch, so facts written in one "
-                "branch are injected into every other branch on every turn. "
-                "Branch isolation is guaranteed only while this is false."
-            )
-        return self
-
-
 class RetrySettings(StrictModel):
     """What makes a retried answer genuinely different from the one before it.
 
@@ -173,7 +151,7 @@ class RetrySettings(StrictModel):
     new_seed: bool = True
 
 
-class ResilienceSettings(StrictModel):
+class RecoverySettings(StrictModel):
     """How a run recovers from failures without a human (agent/recovery/)."""
 
     model_attempts: int = Field(default=3, ge=1, le=10)
@@ -217,7 +195,7 @@ class ApprovalSettings(StrictModel):
     timeout: int = Field(default=60, ge=30, le=120) # no answer = DENY
 
 
-class SessionSettings(StrictModel):
+class SnapshotSettings(StrictModel):
     """Where Strands writes snapshots. Relative to `paths.data_dir`."""
 
     dir: str = "sessions"
@@ -260,13 +238,12 @@ class Settings(StrictModel):
     tools: ToolsSettings = Field(default_factory=ToolsSettings)
     skills: SkillSettings = Field(default_factory=SkillSettings)
     mcp: McpSettings = Field(default_factory=McpSettings)
-    memory: MemorySettings = Field(default_factory=MemorySettings)
     retry: RetrySettings = Field(default_factory=RetrySettings)
-    resilience: ResilienceSettings = Field(default_factory=ResilienceSettings)
+    recovery: RecoverySettings = Field(default_factory=RecoverySettings)
     limits: LimitsSettings = Field(default_factory=LimitsSettings)
     approvals: ApprovalSettings = Field(default_factory=ApprovalSettings)
     access: AccessSettings = Field(default_factory=AccessSettings)
-    session: SessionSettings = Field(default_factory=SessionSettings)
+    snapshots: SnapshotSettings = Field(default_factory=SnapshotSettings)
     context: ContextSettings = Field(default_factory=ContextSettings)
     paths: PathsSettings = Field(default_factory=PathsSettings)
     system_prompt: str = "" # anything here gets appended to the harness' prompt, not replaced
@@ -318,7 +295,6 @@ TIERS: dict[str, Tier] = {
     "skills.disabled": Tier.LIVE,
     "mcp.config": Tier.RESTART,
     "mcp.startup_timeout": Tier.LIVE,
-    "memory.enabled": Tier.RESTART,
     "retry.show_previous": Tier.LIVE,
     "retry.previous_limit": Tier.LIVE,
     "retry.previous_chars": Tier.LIVE,
@@ -326,11 +302,11 @@ TIERS: dict[str, Tier] = {
     "retry.temperature_boost": Tier.LIVE,
     "retry.presence_penalty": Tier.LIVE,
     "retry.new_seed": Tier.LIVE,
-    "resilience.model_attempts": Tier.LIVE,
-    "resilience.model_retry_delay": Tier.LIVE,
-    "resilience.tool_crash_retries": Tier.LIVE,
-    "resilience.tool_failure_limit": Tier.LIVE,
-    "resilience.nudge_after_failure": Tier.LIVE,
+    "recovery.model_attempts": Tier.LIVE,
+    "recovery.model_retry_delay": Tier.LIVE,
+    "recovery.tool_crash_retries": Tier.LIVE,
+    "recovery.tool_failure_limit": Tier.LIVE,
+    "recovery.nudge_after_failure": Tier.LIVE,
     "limits.max_model_calls": Tier.LIVE,
     "limits.max_minutes": Tier.LIVE,
     "limits.repeat_limit": Tier.LIVE,
@@ -339,7 +315,7 @@ TIERS: dict[str, Tier] = {
     "access.ask_outside": Tier.LIVE,
     "access.index_folders": Tier.LIVE,
     "access.mode": Tier.LIVE,
-    "session.dir": Tier.RESTART,
+    "snapshots.dir": Tier.RESTART,
     "context.conversation_manager": Tier.LIVE,
     "context.window": Tier.RESTART,
     "context.prune_trigger_ratio": Tier.LIVE,
@@ -440,4 +416,4 @@ def load_settings(path: Path) -> Settings:
         raise SettingsError(f"{p} is not valid JSON: {exc}") from exc
 
 
-__all__ = ["AccessSettings", "ApprovalSettings", "AtlasToolSettings", "ContextSettings", "LimitsSettings", "LlamaCppSettings", "McpSettings", "MemorySettings", "ModelSettings", "PathsSettings", "PortSettings", "ResilienceSettings", "RetrySettings", "SamplingSettings", "SessionSettings", "Settings", "SettingsError", "SkillSettings", "StrictModel", "TIERS", "Tier", "ToolsSettings", "changed_restart_keys", "flatten", "get_path", "load_settings", "parse_settings", "restart_tier_values", "set_path", "write_settings"]
+__all__ = ["AccessSettings", "ApprovalSettings", "AtlasToolSettings", "ContextSettings", "LimitsSettings", "LlamaCppSettings", "McpSettings", "ModelSettings", "PathsSettings", "PortSettings", "RecoverySettings", "RetrySettings", "SamplingSettings", "SnapshotSettings", "Settings", "SettingsError", "SkillSettings", "StrictModel", "TIERS", "Tier", "ToolsSettings", "changed_restart_keys", "flatten", "get_path", "load_settings", "parse_settings", "restart_tier_values", "set_path", "write_settings"]

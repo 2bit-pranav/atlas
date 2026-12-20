@@ -38,7 +38,7 @@ from strands.hooks.events import (
 from strands.retry import ModelRetryStrategy
 from strands.types.exceptions import ModelThrottledException
 
-from agent.config.settings import ResilienceSettings
+from agent.config.settings import RecoverySettings
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ class EmptyResponse(Exception):
 class LocalModelRetry(ModelRetryStrategy):
     """`ModelRetryStrategy` tuned for a model on localhost."""
 
-    def __init__(self, settings: ResilienceSettings, notify: Notify | None = None) -> None:
+    def __init__(self, settings: RecoverySettings, notify: Notify | None = None) -> None:
         super().__init__(max_attempts=settings.model_attempts)
         self._delay = settings.model_retry_delay
         self._notify = notify
