@@ -1,17 +1,24 @@
-"""The text and image readers behind read_file (agent/tools/reading/text.py), which replace the harness `read`."""
+"""The text and image readers behind read_file (agent/tools/reading/text.py, image.py)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from helpers import text_of
+from helpers import reader, text_of
 
-from agent.tools.reading.text import budget, read_tools
+from agent.tools.reading import image as image_reader
+from agent.tools.reading import text as text_reader
+from agent.tools.reading.base import MAX_CHARS, read_budget
 
 
 def _tools(ws: Path, vision: bool = True):
-    text, image = read_tools(lambda p: ws / p, lambda p: p.name, vision)
-    return text, image
+    r = reader(ws, vision=vision)
+
+    def text(path: str, start_line: int = 0, end_line: int = 0, search: str = "", sql: str = "") -> object:
+        at = f"{start_line}-{end_line or ''}" if start_line else ""
+        return text_reader.read(r, r.resolve(path), at, search, sql)
+
+    return text, lambda path: image_reader.read(r, r.resolve(path))
 
 
 def test_a_long_file_is_capped_and_says_how_to_go_on(tmp_path) -> None:
@@ -19,7 +26,7 @@ def test_a_long_file_is_capped_and_says_how_to_go_on(tmp_path) -> None:
     (tmp_path / "server.log").write_text("\n".join(f"line {i} " + "x" * 50 for i in range(3000)))
     text, _ = _tools(tmp_path)
     out = text(path="server.log")
-    assert len(out) < budget() + 400
+    assert len(out) < MAX_CHARS + 400
     assert out.startswith("server.log: lines 1-")
     shown = int(out.split("lines 1-", 1)[1].split(" ", 1)[0])
     assert f'at="{shown + 1}-' in out
@@ -45,15 +52,10 @@ def test_long_lines_are_cut(tmp_path) -> None:
 
 
 def test_files_a_reader_cannot_show_are_errors(tmp_path) -> None:
-    (tmp_path / "report.pdf").write_bytes(b"%PDF-1.7")
-    (tmp_path / "pic.png").write_bytes(b"\x89PNG")
     (tmp_path / "blob.bin").write_bytes(b"\x00\x01\x02")
-    text, image = _tools(tmp_path)
-    for result, needle in ((text(path="report.pdf"), "a document"),
-                           (text(path="pic.png"), "an image"),
-                           (text(path="blob.bin"), "binary"),
-                           (text(path="gone.txt"), "no file gone.txt"),
-                           (image(path="report.pdf"), "not an image")):
+    text, _ = _tools(tmp_path)
+    for result, needle in ((text(path="blob.bin"), "binary"),
+                           (text(path="gone.txt"), "no file gone.txt")):
         assert result["status"] == "error" and needle in text_of(result), needle
 
 
@@ -88,16 +90,12 @@ def test_an_attached_image_is_named_and_a_wrong_name_gets_the_right_one(tmp_path
     (tmp_path / shot).write_bytes(b"\x89PNG")
     text = _agent_text("q", [{"path": str(tmp_path / shot), "name": shot, "size": 4}], workspace=tmp_path)
     assert f'shown to you with this message. To look at it again later, read_file(path="{shot}")' in text
-    _, image = read_tools(lambda p: tmp_path / p, lambda p: p.name, True, tmp_path)
+    _, image = _tools(tmp_path)
     wrong = image(path="image.png")
     assert wrong["status"] == "error" and f'Images in your workspace: "{shot}"' in text_of(wrong)
 
 
 def test_a_read_is_sized_for_the_context_window() -> None:
     """A fixed ~1,500 tokens, sized for Gemma, made a 16-page summary 8+ reads on any model (2026-12-17)."""
-    from agent.tools.reading.text import MAX_CHARS, set_window
-    set_window(32768)
-    assert budget() > 10_000
-    set_window(15872)
-    assert budget() == MAX_CHARS                 # never below the old size
-    set_window(32768)
+    assert read_budget(32768) > 10_000
+    assert read_budget(15872) == MAX_CHARS                 # never below the old size

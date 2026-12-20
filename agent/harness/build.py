@@ -37,8 +37,8 @@ from agent.skills.catalog import SkillCatalog
 from agent.tools.files import file_tools
 from agent.tools.find import finding_tools, where_are
 from agent.tools.maths.tools import maths_tools
+from agent.tools.reading.base import Reader, read_budget
 from agent.tools.reading.read_file import read_file_tool
-from agent.tools.reading.text import set_window
 from agent.tools.registry import enabled_tools
 from agent.tools.run_skill import skill_run_tools
 from agent.tools.web import read_key, web_tools
@@ -113,7 +113,6 @@ def build_agent(
     workspace_dir = dirs.workspace(settings, chat_id)
     taint = taint or Taint()
     skill_manager = SkillCatalog(settings)
-    set_window(settings.context.window or settings.model.context_size)   # the served window (server/state.py)
 
     if session_manager is None:
         session_manager = Snapshots(settings, chat_id).manager()
@@ -144,9 +143,11 @@ def build_agent(
 
     writers = document_tools(workspace_dir, shown, resolve, store, chat_id, drafts, place_new=scope.place_new)
     atlas_tools = [t for t in (*finding_tools(scope, resolve, shown, store),
-                               read_file_tool(store, chat_id, resolve, shown, workspace_dir,
-                                              bool(effective(settings)["vision"]), ask, taint.set,
-                                              place_new=scope.place_new, drafts=drafts),
+                               read_file_tool(Reader(
+                                   store, chat_id, resolve, shown, workspace_dir, bool(effective(settings)["vision"]),
+                                   # Sized for the served window (server/state.py).
+                                   read_budget(settings.context.window or settings.model.context_size),
+                                   taint.set, ask, scope.place_new, drafts)),
                                writers["create_file"],
                                *file_tools(resolve, shown, scope.place_target),
                                # Not offered without a key: a tool that only fails wastes a turn.

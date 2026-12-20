@@ -45,7 +45,7 @@ def _make(run, name: str, markdown: str) -> None:
 
 
 def test_the_inputs_hold_what_the_graders_expect(inputs) -> None:
-    from agent.tools.reading.documents import csv_rows, xlsx_rows
+    from agent.tools.reading.excel import csv_rows, xlsx_rows
 
     header, rows, _ = xlsx_rows(inputs / "sales_q1.xlsx", 'SELECT ROUND(SUM(revenue), 2) FROM "Jan" WHERE region = \'North\'')
     assert rows[0][0] == harder.DATA["totals"]["Jan/North"]

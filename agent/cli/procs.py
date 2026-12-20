@@ -16,7 +16,6 @@ import os
 import re
 import signal
 import subprocess
-import sys
 import threading
 import time
 from collections import deque
@@ -24,10 +23,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any
 
+from agent.cli.launched import IS_WINDOWS
+
 logger = logging.getLogger(__name__)
-
-
-IS_WINDOWS = sys.platform == "win32"
 
 TERM_GRACE_SECONDS = 2.0
 

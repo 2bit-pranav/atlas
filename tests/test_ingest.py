@@ -1,4 +1,4 @@
-"""The ingest store (agent/ingest/) and the document read tools (agent/tools/reading/documents.py)."""
+"""The ingest store (agent/ingest/) and the document readers (agent/tools/reading/pdf.py, word.py, excel.py)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,9 @@ import pytest
 from helpers import text_of
 
 from agent.ingest.store import IngestStore
-from agent.tools.reading.documents import doc_read_tools, parse_pages
-from agent.tools.reading.text import budget
+from agent.tools.reading import excel, pdf, word
+from agent.tools.reading.base import MAX_CHARS, Reader
+from agent.tools.reading.pdf import parse_pages
 from agent.tools.writing.write import create
 
 
@@ -92,9 +93,14 @@ def store(tmp_path):
 
 
 def _tools(store: IngestStore, ws: Path, chat: str = "c1", tainted: list | None = None):
-    pdf, docx, xlsx = doc_read_tools(store, chat, lambda p: ws / p, ws,
-                                     (lambda: tainted.append(1)) if tainted is not None else None)
-    return pdf, docx, xlsx
+    r = Reader(store, chat, lambda p: ws / p, lambda p: p.name, ws,
+               taint=(lambda: tainted.append(1)) if tainted is not None else None)
+
+    def read_xlsx(path: str = "", sheet: str = "", range: str = "", sql: str = "", search: str = "") -> object:  # noqa: A002
+        return excel.read(r, path, f"{sheet}!{range}" if sheet and range else range or sheet, search, sql)
+
+    return (lambda path="", pages="", search="": pdf.read(r, path, pages, search),
+            lambda path="", section="", search="": word.read(r, path, section, search), read_xlsx)
 
 
 def test_ingest_is_idempotent_and_keyed_by_content(store, ws) -> None:
@@ -188,7 +194,7 @@ def test_read_pdf_long_document_shows_page_one_and_says_what_is_left(store, ws) 
     _pdf(ws / "manual.pdf", pages)
     read_pdf, _, _ = _tools(store, ws)
     out = read_pdf(path="manual.pdf")
-    assert out.startswith("manual.pdf: page 1 of 40") and "NOT shown" in out and len(out) < budget() + 800
+    assert out.startswith("manual.pdf: page 1 of 40") and "NOT shown" in out and len(out) < MAX_CHARS + 800
     assert out.index('search=') < out.index('To read on')                 # search is offered first
     hit = read_pdf(path="manual.pdf", search="sensor K7 calibration")
     assert "page 27" in hit and "4.183" in hit

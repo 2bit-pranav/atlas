@@ -33,6 +33,13 @@ def mcp_tool(name: str, read_only: bool | None = None) -> Any:
     return MCPAgentTool(tool, SimpleNamespace(), name_override=name)
 
 
+def reader(ws: Path, store: Any = None, **kw: Any) -> Any:
+    """A chat's Reader over workspace `ws`: a bare name is in it, a full path is itself."""
+    from agent.tools.reading.base import Reader
+
+    return Reader(store, "c1", lambda p: Path(p) if Path(p).is_absolute() else ws / p, lambda p: p.name, ws, **kw)
+
+
 def text_of(result: Any) -> str:
     """A tool's result as text: a plain string, or an error result's first block."""
     return result if isinstance(result, str) else result["content"][0]["text"]

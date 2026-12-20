@@ -1,30 +1,25 @@
-"""Reading done by code across a whole file or many files: `read_file`'s `fields` and `against`.
+"""`read_file(path, fields=[...])`: the same facts out of many files, one checked question per file.
 
-The agent was slow and often wrong at two shapes of task (2026-11-12): a table from
-many files (it retyped values, 84-112 s) and a comparison of two versions. Here code
-does the loop and the model never retypes:
-
-- `extract`: one question per file ("these fields, copied as written"), each value
-  checked against that file's text. The prototype: 48/48 fields, 11 s.
-- `changes`: code lines the versions up and finds what changed, quoting both sides.
-
-A value that fails its check is left out and named, never kept. Every question goes
-through `ModelCall` (Stop, the run's limits, the trace). Documents are read through the
-ingest store, as the readers read them. A summary is no longer a pipeline of its own:
-every read starts with the file's map (read_file.py), so the model sees every section
-it has to cover.
+Asked for a table from many files, the agent retyped values (84-112 s, often wrong). Here code does the
+loop: each value must be found in its file's text or it is left out and named, never kept. The table
+is saved as a CSV that `create_file` references, so no value is retyped. Every question goes through
+`ModelCall` (Stop, the run's limits, the trace).
 """
 
 from __future__ import annotations
 
-import difflib
+import csv
 import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
 from agent.ingest.store import PENDING, IngestStore, kind_of
-from agent.model.call import ModelCall
+from agent.model.call import ModelCall, ModelCallError
+from agent.tools.reading.base import Reader, copy_hint, decode
+from agent.tools.result import error
+from agent.tools.writing.base import _atomic
+from agent.tools.writing.create_file import _free
 
 #: Inputs `fields` takes from a folder: documents and plain text.
 TEXT_SUFFIXES = {".txt", ".md"}
@@ -36,6 +31,8 @@ MAX_CHANGES = 40
 WAIT = 60.0
 
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+#: A column whose values look like money (a point, a comma, a currency) is added up and saved as numbers.
+_MONEY = re.compile(r"^\s*(?:[$€£₹¥]|[A-Z]{3}\s)?\s*-?\d[\d,]*(?:\.\d+)?\s*(?:[A-Z]{3}|%)?\s*$")
 
 
 class PipelineError(Exception):
@@ -66,9 +63,7 @@ def read_blocks(store: IngestStore, chat: str, target: Path) -> list[dict[str, A
     if not target.is_file():
         raise PipelineError(f"no file {target.name}")
     if kind_of(target) is None:
-        from agent.tools.reading.text import _decode
-
-        text = _decode(target.read_bytes())
+        text = decode(target.read_bytes())
         if text is None:
             raise PipelineError(f"{target.name} is not a document or a text file")
         return [{"kind": "para", "text": ln, "line": n} for n, ln in enumerate(text.splitlines(), 1) if ln.strip()]
@@ -134,60 +129,82 @@ def extract(ask: ModelCall, files: list[tuple[str, list[dict[str, Any]]]], colum
     return {"rows": rows, "flagged": flagged}
 
 
-# ----------------------------------------------------------------- changes --
+def read_fields(r: Reader, raw: str, fields: list[str]) -> Any:
+    """The same facts out of each file, one checked question per file, saved as a CSV."""
+    columns = [" ".join(str(c).split()) for c in fields if str(c).strip()][:MAX_COLUMNS]
+    if not columns:
+        return error('give the facts to copy, e.g. fields=["vendor", "amount due"]. To combine workbooks '
+                       'instead: run_skill(skill="xlsx", script="combine_xlsx.py", args=["combined.xlsx", ...]).')
+    if r.ask is None:
+        return error("fields cannot be read here.")
+    p = Path(raw.replace("\\", "/"))
+    if any(ch in p.name for ch in "*?"):
+        if any(ch in str(p.parent) for ch in "*?"):
+            return error("a pattern goes in the file name only, e.g. invoices/*.pdf.")
+        found = sorted(f for f in r.resolve(str(p.parent)).glob(p.name) if f.is_file())
+    elif (folder := r.resolve(raw)).is_dir():
+        found = sorted(folder.iterdir())
+    else:
+        found = [r.resolve(raw)]
+    if len(found) > 1:
+        found = [f for f in found if f.is_file() and not f.name.startswith(".")
+                 and (kind_of(f) in ("pdf", "docx") or f.suffix.lower() in TEXT_SUFFIXES)]
+    if not found:
+        return error(f"no PDF, Word or text files in {raw}.")
+    if len(found) > MAX_FILES:
+        return error(f"{len(found)} files; at most {MAX_FILES} at once.")
+    try:
+        made = extract(r.ask, [(f.name, read_blocks(r.store, r.chat, f)) for f in found], columns)
+    except (PipelineError, ModelCallError) as exc:
+        return error(str(exc))
+    rows = made["rows"]
+    money = [_money([row[i + 1] for row in rows]) for i in range(len(columns))]
+    totals = {c: sum((amount(row[i + 1]) or Decimal(0) for row in rows if row[i + 1]), Decimal(0))
+              for i, c in enumerate(columns) if money[i]}
+
+    def build(tmp: Path) -> dict[str, Any]:
+        with tmp.open("w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["file", *columns])
+            # Money as numbers, so a reference's SUM() adds them; the rest as written.
+            w.writerows([row[0], *(str(amount(v)) if money[i] and v else v for i, v in enumerate(row[1:]))] for row in rows)
+        return {}
+
+    target = _free((r.place_new or r.resolve)(fields_output(raw)), r.drafts)
+    try:
+        _atomic(target, build, lambda p: None)
+    except OSError as exc:
+        return error(f"could not save the table: {exc}")
+    if r.drafts is not None:
+        r.drafts.add(target)
+    table, cut = r.fit(["file | " + " | ".join(columns)] + [" | ".join(row) for row in rows])
+    lines = [f"Read {len(rows)} file{'s' * (len(rows) != 1)} for {', '.join(columns)}; every value was checked "
+             f"against its file. Saved as {r.shown(target)}"
+             + (f"; showing {len(table) - 1} of {len(rows)} rows (the rest are in the file)" if cut else "") + ".",
+             "", *table]
+    if totals:
+        lines += ["", "Totals added by code: " + "; ".join(f"{c} {v:,.2f}" for c, v in totals.items())
+                  + ". Give the user exactly these figures."]
+    if made["flagged"]:
+        lines += ["", "Not found (tell the user):", *(f"- {f}" for f in made["flagged"][:30])]
+    stem = Path(target.name).stem
+    lines += ["", copy_hint(target.name, f"SELECT * FROM {stem}")]
+    return "\n".join(lines)
 
 
-def _units(blocks: list[dict[str, Any]]) -> list[tuple[str, str]]:
-    """`(where, text)`: each paragraph, and each table row on its own."""
-    out, where = [], ""
-    for b in blocks:
-        if b.get("kind") == "heading":
-            where = b["text"]
-        label = where or (f"page {b['page']}" if b.get("page") else f"line {b['line']}" if b.get("line") else
-                          str(b.get("section") or ""))
-        lines = str(b.get("text") or "").splitlines() if b.get("kind") in ("table", "rows") else [str(b.get("text") or "")]
-        out += [(label, " ".join(ln.split())) for ln in lines if ln.strip()]
-    return out
+def fields_output(raw: str) -> str:
+    """The CSV `fields` saves, named after what it read: invoices/ -> invoices_fields.csv."""
+    p = Path(raw.replace("\\", "/").rstrip("/"))
+    if any(ch in p.name for ch in "*?"):
+        p = p.parent
+    stem = re.sub(r"[^\w-]+", "_", p.stem).strip("_") or "fields"
+    return f"{stem}_fields.csv"
 
 
-def changes(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """What changed, by code: `{"where", "before", "after"}` in document order."""
-    a, b = _units(old), _units(new)
-    matcher = difflib.SequenceMatcher(a=[t for _, t in a], b=[t for _, t in b], autojunk=False)
-    out = []
-    for op, i1, i2, j1, j2 in matcher.get_opcodes():
-        if op == "equal":
-            continue
-        olds, news = list(range(i1, i2)), list(range(j1, j2))
-        # A run of 3 paragraphs replaced by 1 is one changed paragraph and two removed, not one
-        # change: a removed clause was folded into the warranty's edit (2026-11-15). Pair each new
-        # paragraph with its most similar old one; what is left was added or removed.
-        pairs: list[tuple[int | None, int | None]] = []
-        for j in news:
-            scored = [(difflib.SequenceMatcher(a=a[i][1], b=b[j][1]).ratio(), i) for i in olds]
-            score, best = max(scored) if scored else (0.0, -1)
-            if score >= 0.5:
-                olds.remove(best)
-                pairs.append((best, j))
-            else:
-                pairs.append((None, j))
-        pairs += [(i, None) for i in olds]
-        for i, j in sorted(pairs, key=lambda p: (p[0] if p[0] is not None else i1 + (p[1] or 0) - j1, p[1] or -1)):
-            where = (b[j][0] if j is not None else a[i][0] if i is not None else "") or ""
-            out.append({"where": where, "before": a[i][1] if i is not None else "",
-                        "after": b[j][1] if j is not None else ""})
-    return out
+def _money(values: list[str]) -> bool:
+    filled = [v for v in values if v]
+    return bool(filled) and all(_MONEY.match(v) for v in filled) and any(re.search(r"[.,$€£₹¥]|[A-Z]{3}", v) for v in filled)
 
 
-def change_text(c: dict[str, str]) -> str:
-    """A change in code's own words, both versions quoted."""
-    before, after = " ".join(c["before"].split())[:200], " ".join(c["after"].split())[:200]
-    if not after:
-        return f'Removed: "{before}"'
-    if not before:
-        return f'Added: "{after}"'
-    return f'"{before}" became "{after}"'
-
-
-__all__ = ["MAX_CHANGES", "MAX_COLUMNS", "MAX_FILES", "TEXT_SUFFIXES", "PipelineError", "amount", "change_text",
-           "changes", "extract", "grounded", "numbers_grounded", "read_blocks"]
+__all__ = ["MAX_COLUMNS", "MAX_FILES", "TEXT_SUFFIXES", "PipelineError", "amount", "extract", "fields_output",
+           "grounded", "numbers_grounded", "read_blocks", "read_fields"]

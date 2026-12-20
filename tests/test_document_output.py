@@ -33,27 +33,30 @@ def test_ordinary_markdown_is_left_alone() -> None:
 
 def test_a_csv_can_be_queried_and_sql_reads_no_other_file(tmp_path) -> None:
     import openpyxl
+    from helpers import reader
 
-    from agent.tools.reading.documents import _query, query_csv
+    from agent.tools.reading.excel import _query, query_csv
+
+    r = reader(tmp_path)
 
     (tmp_path / "secret.txt").write_text("TOP-SECRET-VALUE")
     rows = ["id,region,total"] + [f"{i},{'North' if i % 2 else 'South'},{i * 10.5}" for i in range(1, 61)]
     (tmp_path / "orders.csv").write_text("\n".join(rows), encoding="utf-8")
-    out = query_csv(tmp_path / "orders.csv", "SELECT region, ROUND(SUM(total), 2) AS t FROM orders GROUP BY region ORDER BY region")
+    out = query_csv(r, tmp_path / "orders.csv", "SELECT region, ROUND(SUM(total), 2) AS t FROM orders GROUP BY region ORDER BY region")
     assert "North | 9450" in out and "South | 9765" in out
-    assert "1 row" in query_csv(tmp_path / "orders.csv", "SELECT COUNT(*) FROM data")
+    assert "1 row" in query_csv(r, tmp_path / "orders.csv", "SELECT COUNT(*) FROM data")
     # A SELECT could call DuckDB's own readers and read any file, past every path check (2026-11-12).
     secret = (tmp_path / "secret.txt").as_posix()
     for sql in (f"SELECT * FROM read_text('{secret}')", f"SELECT * FROM read_csv_auto('{secret}')",
                 f"SELECT * FROM glob('{tmp_path.as_posix()}/*')"):
-        assert "TOP-SECRET" not in str(query_csv(tmp_path / "orders.csv", sql)), sql
+        assert "TOP-SECRET" not in str(query_csv(r, tmp_path / "orders.csv", sql)), sql
     book = openpyxl.Workbook()
     book.active.title = "S"
     book.active.append(["a"])
     book.active.append([1])
     book.save(tmp_path / "x.xlsx")
-    assert "TOP-SECRET" not in str(_query(tmp_path / "x.xlsx", f"SELECT content FROM read_text('{secret}')", ["x.xlsx"]))
-    assert "error" in str(query_csv(tmp_path / "orders.csv", "DELETE FROM data")).lower()
+    assert "TOP-SECRET" not in str(_query(r, tmp_path / "x.xlsx", f"SELECT content FROM read_text('{secret}')"))
+    assert "error" in str(query_csv(r, tmp_path / "orders.csv", "DELETE FROM data")).lower()
 
 
 def _sources(tmp_path: Path) -> None:
@@ -147,7 +150,7 @@ def test_sheet_columns_named_by_letter_are_read_as_their_header_names(tmp_path) 
     totals instead (2026-11-14). A query that fails on letters is run again with the header names."""
     from openpyxl import Workbook
 
-    from agent.tools.reading.documents import by_letter, xlsx_rows
+    from agent.tools.reading.excel import by_letter, xlsx_rows
 
     wb = Workbook()
     ws = wb.active
@@ -202,7 +205,7 @@ def test_a_sheet_name_used_as_a_value_is_refused_with_the_right_form(tmp_path) -
     import pytest
     from openpyxl import Workbook
 
-    from agent.tools.reading.documents import QueryError, xlsx_rows
+    from agent.tools.reading.excel import QueryError, xlsx_rows
 
     wb = Workbook()
     ws = wb.active

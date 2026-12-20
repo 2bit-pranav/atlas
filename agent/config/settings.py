@@ -84,7 +84,7 @@ class LlamaCppSettings(StrictModel):
 class AtlasToolSettings(StrictModel):
     """Atlas's own tools (not the harness's, not skills, not MCP), one switch each."""
 
-    read_file: bool = True  # agent/tools/reading/read_file.py: every type, routed by extension; replaces the harness `read`
+    read_file: bool = True  # agent/tools/reading/read_file.py: every type, routed by its kind; replaces the harness `read`
     find_files: bool = True  # agent/tools/find.py
     list_folder: bool = True
     delete_file: bool = True  # agent/tools/files.py: to the Recycle Bin, after the grid

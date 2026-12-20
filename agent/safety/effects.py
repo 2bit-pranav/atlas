@@ -65,7 +65,7 @@ def _touched(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[t
     if name == "read_file":
         out += [("read", scope.place(f)) for f in _strings(args.get("against"))]   # the version it compares with
         if args.get("fields") and isinstance(raw, str) and raw:
-            from agent.tools.reading.read_file import fields_output
+            from agent.tools.reading.fields import fields_output
 
             out.append(("create", scope.place_new(fields_output(raw))))   # the table it saves
     if name == "run_skill" and isinstance(args.get("args"), list):

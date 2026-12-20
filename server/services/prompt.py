@@ -12,7 +12,7 @@ from agent.config.settings import (
     Settings,
 )
 from agent.skills.catalog import SkillCatalog
-from agent.tools.reading.text import DOCUMENTS
+from agent.tools.reading.read_file import DOCUMENTS
 from agent.tools.registry import enabled_tools
 from agent.windows.paths import model_path
 from server.services.workspace import _scan

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from helpers import text_of
+from helpers import reader, text_of
 
 from agent.ingest.store import IngestStore
 from agent.tools.reading.read_file import read_file_tool
@@ -37,8 +37,7 @@ def env(tmp_path):
     drafts: set[Path] = set()
 
     def tool(ask: Any = None):
-        return read_file_tool(store, "c1", lambda p: Path(p) if Path(p).is_absolute() else ws / p, lambda p: p.name,
-                              ws, True, ask, place_new=lambda p: ws / p, drafts=drafts)
+        return read_file_tool(reader(ws, store, ask=ask, place_new=lambda p: ws / p, drafts=drafts))
 
     return ws, store, tool, drafts
 

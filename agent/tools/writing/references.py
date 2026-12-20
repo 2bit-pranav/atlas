@@ -53,7 +53,7 @@ def expand(content: str, resolve: Callable[[str], Path]) -> str:
             if m.group("sql"):
                 header, rows = _query_rows(path, m.group("sql").strip(), m.group(0))
                 if len(rows) == 1 and len(rows[0]) == 1:
-                    from agent.tools.reading.documents import cell_str
+                    from agent.tools.reading.excel import cell_str
 
                     return cell_str(rows[0][0])
             raise DocumentError(f"{m.group(0)} is inside a line: there it must give one value, like "
@@ -106,7 +106,7 @@ _CELLS = re.compile(r"^([A-Za-z]{1,3})(\d+):([A-Za-z]{1,3})(\d+)$")
 def _range(path: Path, spec: str, ref: str) -> str:
     import openpyxl
 
-    from agent.tools.reading.documents import cell_str
+    from agent.tools.reading.excel import cell_str
 
     if path.suffix.lower() not in (".xlsx", ".xlsm"):
         raise DocumentError(f"{ref}: a range names cells of a workbook; {path.name} is not one.")
@@ -130,14 +130,14 @@ def _range(path: Path, spec: str, ref: str) -> str:
 
 
 def _query(path: Path, sql: str, ref: str) -> str:
-    from agent.tools.reading.documents import cell_str
+    from agent.tools.reading.excel import cell_str
 
     header, rows = _query_rows(path, sql, ref)
     return _markdown([[str(h) for h in header], *[[cell_str(v) for v in r] for r in rows]])
 
 
 def _query_rows(path: Path, sql: str, ref: str) -> tuple[list[str], list[tuple]]:
-    from agent.tools.reading.documents import QueryError, csv_rows, xlsx_rows
+    from agent.tools.reading.excel import QueryError, csv_rows, xlsx_rows
 
     try:
         if path.suffix.lower() == ".csv":
