@@ -77,7 +77,7 @@ def app_client(tmp_path):
     c.headers.update({"Origin": "chrome-extension://abc", "Authorization": f"Bearer {token}"})
     c.chat = c.post("/api/chats", json={"title": ""}).json()["id"]
     yield c
-    app.state.atlas.close()
+    app.state.backend.close()
 
 
 def _page(content: str) -> dict:

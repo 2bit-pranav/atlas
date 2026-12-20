@@ -17,7 +17,7 @@ from agent.chats import trace
 from agent.model.llamacpp import LlamaServerModel
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
-from server.backend import Atlas
+from server.backend import Backend
 from server.run.run import Run
 from server.run.transcript import Transcript
 
@@ -78,7 +78,7 @@ def test_policy_decisions_and_answers_are_written_down(tmp_path) -> None:
 
 def test_an_interrupted_turn_shows_what_its_trace_recorded(tmp_path) -> None:
     path = settings_file(tmp_path)
-    first = Atlas(path)
+    first = Backend(path)
     chat = first.store.create_chat()["id"]
     turn = first.store.insert_turn(chat, "summarise", parent_turn_id=None, before_snap=None)
     t = trace.open_trace(tmp_path / "data", chat, turn["id"], "run42")
@@ -88,7 +88,7 @@ def test_an_interrupted_turn_shows_what_its_trace_recorded(tmp_path) -> None:
     t.close()
     first.close()                                           # the backend dies with the turn running
 
-    second = Atlas(path)                                    # and starts again
+    second = Backend(path)                                    # and starts again
     try:
         row = second.store.get_turn(turn["id"])
         assert row["status"] == "interrupted"
@@ -226,4 +226,4 @@ def test_replay_sends_the_saved_request_again(tmp_path, monkeypatch) -> None:
         ext = {"Origin": "chrome-extension://abc", "Authorization": f"Bearer {token}"}
         assert client.post("/api/traces/abcdef/replay", headers=ext).status_code == 403   # a whole conversation
     finally:
-        app.state.atlas.close()
+        app.state.backend.close()

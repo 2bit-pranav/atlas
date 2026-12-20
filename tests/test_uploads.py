@@ -19,7 +19,7 @@ def client(tmp_path):
     c.chat = c.post("/api/chats", json={"title": ""}).json()["id"]
     c.workspace = tmp_path / "data" / "chats" / c.chat
     yield c
-    app.state.atlas.close()
+    app.state.backend.close()
 
 
 def _upload(client, name: str, data: bytes = b"x"):
@@ -183,7 +183,7 @@ def test_a_turns_new_and_changed_files_get_chips_and_there_is_no_undo(client) ->
 def test_each_turn_gets_the_context_llama_server_actually_gave(client, monkeypatch) -> None:
     """The launcher lets llama.cpp fit the context down to the GPU (launcher/services.py): a window
     larger than what it holds would send requests it refuses."""
-    state = client.app.state.atlas
+    state = client.app.state.backend
     asked = state.settings.model.context_size
     monkeypatch.setattr(state, "_served", lambda: {"default_generation_settings": {"n_ctx": 15872}, "modalities": {}})
     served = state.served_settings()

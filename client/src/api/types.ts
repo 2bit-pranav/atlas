@@ -177,7 +177,6 @@ export type RunEvent = { seq: number } & (
   /** The backend asks the client to do something (the extension: a page operation). */
   | { type: "client_call"; id: string; op: string; args: Record<string, unknown> }
   | ({ type: "stats" } & TurnStats)
-  | { type: "usage"; input: number; output: number; total: number; reported?: number }
   | { type: "done"; status: TurnStatus }
   | { type: "error"; status: TurnStatus; message: string | null }
 )

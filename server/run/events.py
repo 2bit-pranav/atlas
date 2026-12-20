@@ -23,7 +23,7 @@ from typing import Any
 
 from agent.safety.fence import unfenced
 
-# What `translate` emits (the full event list is in server/AGENTS.md):
+# What `from_strands` emits (the full event list is in server/AGENTS.md):
 #
 #   text_delta        visible answer text
 #   thinking_delta    reasoning
@@ -33,7 +33,7 @@ from agent.safety.fence import unfenced
 #   usage             token counts, when the model reports them
 
 
-async def translate(
+async def from_strands(
     events: AsyncIterator[dict[str, Any]] | Iterator[dict[str, Any]],
 ) -> AsyncIterator[dict[str, Any]]:
     """Convert a Strands event stream into API events.
@@ -59,12 +59,6 @@ async def translate(
             if produced is not None:
                 yield produced
                 continue
-            # Usage arrives on the raw `metadata` event, once per model call.
-            for key in ("metadata", "messageStop"):
-                block = inner.get(key)
-                if isinstance(block, dict) and isinstance(block.get("usage"), dict):
-                    yield _event("usage", **_usage(block["usage"]))
-                    break
             continue
 
         # Strands also reports every reasoning token as a normalized
@@ -192,23 +186,6 @@ def _tool_use_id(delta: Any) -> str | None:
     return None
 
 
-def _usage(raw: dict[str, Any]) -> dict[str, int]:
-    """Token counts, with an all-zero result reported as unknown.
-
-    A stub model reports zero, and a real one that genuinely used nothing is
-    indistinguishable. Claiming "0 tokens" when the truth is "not reported"
-    would make a cost display quietly lie.
-    """
-    counts = {
-        "input": int(raw.get("inputTokens", 0) or 0),
-        "output": int(raw.get("outputTokens", 0) or 0),
-        "total": int(raw.get("totalTokens", 0) or 0),
-    }
-    if not any(counts.values()):
-        counts["reported"] = 0
-    return counts
-
-
 def _maybe_json(raw: str) -> Any:
     try:
         return json.loads(raw)
@@ -230,4 +207,4 @@ async def _aiter(source: Any) -> AsyncIterator[dict[str, Any]]:
             yield item
 
 
-__all__ = ["translate"]
+__all__ = ["from_strands"]

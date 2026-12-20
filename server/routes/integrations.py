@@ -45,14 +45,14 @@ class McpServerBody(BaseModel):
     config: dict[str, Any]
 
 
-def register(app: FastAPI, state: Any) -> None:
+def register(app: FastAPI, backend: Any) -> None:
     api = APIRouter(prefix="/api")
 
     def skills() -> list[dict[str, Any]]:
-        return SkillCatalog(state.settings).catalogue()
+        return SkillCatalog(backend.settings).catalogue()
 
     def skill_dir():
-        return dirs.skills_dir(state.settings)
+        return dirs.skills_dir(backend.settings)
 
     def refuse(exc: Exception, code: int = 422) -> HTTPException:
         return HTTPException(code, str(exc))
@@ -95,9 +95,9 @@ def register(app: FastAPI, state: Any) -> None:
 
     @api.put("/skills/{folder}")
     async def toggle_skill(folder: str, body: Toggle) -> list[dict[str, Any]]:
-        disabled = set(state.settings.skills.disabled)
+        disabled = set(backend.settings.skills.disabled)
         (disabled.discard if body.enabled else disabled.add)(folder)
-        await state.save_settings({"skills.disabled": sorted(disabled)})
+        await backend.save_settings({"skills.disabled": sorted(disabled)})
         return skills()
 
     @api.delete("/skills/{folder}")
@@ -128,32 +128,32 @@ def register(app: FastAPI, state: Any) -> None:
 
     @api.get("/mcp")
     async def list_mcp() -> list[dict[str, Any]]:
-        return await mcp_call(state.mcp.describe)
+        return await mcp_call(backend.mcp.describe)
 
     @api.post("/mcp")
     async def upsert_mcp(body: McpServerBody) -> list[dict[str, Any]]:
-        await mcp_call(state.mcp.upsert, body.name, body.config)
-        return await mcp_call(state.mcp.describe)
+        await mcp_call(backend.mcp.upsert, body.name, body.config)
+        return await mcp_call(backend.mcp.describe)
 
     @api.delete("/mcp/{name}")
     async def delete_mcp(name: str) -> list[dict[str, Any]]:
-        await mcp_call(state.mcp.remove, name)
-        return await mcp_call(state.mcp.describe)
+        await mcp_call(backend.mcp.remove, name)
+        return await mcp_call(backend.mcp.describe)
 
     @api.put("/mcp/{name}")
     async def toggle_mcp(name: str, body: Toggle) -> list[dict[str, Any]]:
-        await mcp_call(state.mcp.set_enabled, name, body.enabled)
-        return await mcp_call(state.mcp.describe)
+        await mcp_call(backend.mcp.set_enabled, name, body.enabled)
+        return await mcp_call(backend.mcp.describe)
 
     @api.post("/mcp/{name}/reconnect")
     async def reconnect_mcp(name: str) -> list[dict[str, Any]]:
-        await mcp_call(state.mcp.reconnect, name)
-        return await mcp_call(state.mcp.describe)
+        await mcp_call(backend.mcp.reconnect, name)
+        return await mcp_call(backend.mcp.describe)
 
     @api.put("/mcp/{name}/tools/{tool}")
     async def set_mcp_tool(name: str, tool: str, body: ToolMode) -> list[dict[str, Any]]:
-        await mcp_call(state.mcp.set_tool, name, tool, body.mode)
-        return await mcp_call(state.mcp.describe)
+        await mcp_call(backend.mcp.set_tool, name, tool, body.mode)
+        return await mcp_call(backend.mcp.describe)
 
     @api.get("/mcp/registry")
     async def registry(q: str = "") -> list[dict[str, Any]]:

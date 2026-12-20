@@ -91,7 +91,7 @@ def test_the_extension_gets_only_ids_fill_handed_out(home) -> None:
     client = TestClient(app, base_url="http://127.0.0.1:8000")
     token = (tmp / "Docs" / "atlas-data" / "pairing-token").read_text(encoding="utf-8").strip()
     ext = {"Origin": "chrome-extension://abc", "Authorization": f"Bearer {token}"}
-    atlas = app.state.atlas
+    atlas = app.state.backend
     try:
         key = atlas.basket.offer(tmp / "Docs" / "Career" / "Resume_2026.pdf", "Resume")
         got = client.get(f"/api/extension/basket/{key}", headers=ext)

@@ -1,4 +1,4 @@
-"""The page sent with a side-panel message (agent/prompt/page.py, Atlas._page_text): no tool call to read it."""
+"""The page sent with a side-panel message (agent/prompt/page.py, Backend._page_text): no tool call to read it."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from agent.chats.store import ChatStore
 from agent.prompt.page import INLINE_CHARS, page_hash, page_note
 from agent.tools.page import UNTRUSTED
-from server.backend import Atlas
+from server.backend import Backend
 
 PAGE = {"url": "https://college.example/regulations", "title": "Academic Regulations",
         "kind": "article", "content": "# Attendance\nA student must have a minimum of 75% attendance. [Apply](e4)"}
@@ -34,7 +34,7 @@ def test_without_content_the_model_is_told_to_read_it() -> None:
 def _atlas(store: ChatStore) -> SimpleNamespace:
     tainted: list[bool] = []
     fake = SimpleNamespace(store=store, tainted=tainted, taint=lambda run: tainted.append(True))
-    fake._earlier_page_hashes = lambda turn: Atlas._earlier_page_hashes(fake, turn)  # type: ignore[arg-type]
+    fake._earlier_page_hashes = lambda turn: Backend._earlier_page_hashes(fake, turn)  # type: ignore[arg-type]
     return fake
 
 
@@ -49,10 +49,10 @@ def test_a_page_already_sent_in_the_chat_is_not_sent_again(tmp_path) -> None:
     store.finish_turn(first["id"], "completed", stats={"page_hash": page_hash(PAGE["content"])})
     second = store.insert_turn(chat, "and for labs?", parent_turn_id=first["id"], before_snap=None)
     atlas, run = _atlas(store), _run(PAGE)
-    note = Atlas._page_text(atlas, run, second, tmp_path)  # type: ignore[arg-type]
+    note = Backend._page_text(atlas, run, second, tmp_path)  # type: ignore[arg-type]
     assert "has not changed" in note and "minimum of 75% attendance" not in note
     assert atlas.tainted and run.transcript.stats["page_hash"] == page_hash(PAGE["content"])
-    changed = Atlas._page_text(atlas, _run({**PAGE, "content": PAGE["content"] + " Updated."}), second, tmp_path)  # type: ignore[arg-type]
+    changed = Backend._page_text(atlas, _run({**PAGE, "content": PAGE["content"] + " Updated."}), second, tmp_path)  # type: ignore[arg-type]
     assert "<page>" in changed
 
 
@@ -63,14 +63,14 @@ def test_a_page_sent_with_a_failed_turn_is_sent_again(tmp_path) -> None:
     first = store.insert_turn(chat, "q", parent_turn_id=None, before_snap=None)
     store.finish_turn(first["id"], "failed", stats={"page_hash": page_hash(PAGE["content"])})
     second = store.insert_turn(chat, "again", parent_turn_id=first["id"], before_snap=None)
-    assert "<page>" in Atlas._page_text(_atlas(store), _run(PAGE), second, tmp_path)  # type: ignore[arg-type]
+    assert "<page>" in Backend._page_text(_atlas(store), _run(PAGE), second, tmp_path)  # type: ignore[arg-type]
 
 
 def test_a_long_page_goes_to_a_file_with_its_start_inline(tmp_path) -> None:
     store = ChatStore(tmp_path / "atlas.db")
     turn = store.insert_turn(store.create_chat("x")["id"], "q", parent_turn_id=None, before_snap=None)
     long = {**PAGE, "content": "\n".join(f"Line {i} of the regulations." for i in range(3000))}
-    note = Atlas._page_text(_atlas(store), _run(long), turn, tmp_path)  # type: ignore[arg-type]
+    note = Backend._page_text(_atlas(store), _run(long), turn, tmp_path)  # type: ignore[arg-type]
     saved = list(tmp_path.glob("page-*.md"))
     assert saved and "Line 2999" in saved[0].read_text(encoding="utf-8")
     assert "Line 0 " in note and "Line 2999" not in note and "all of it is in" in note

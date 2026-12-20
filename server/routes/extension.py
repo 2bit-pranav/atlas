@@ -23,7 +23,7 @@ from server.security import EXTENSION_SCHEMES
 from skills._shared import LinkError, open_link  # the one document-link resolver
 
 
-def register(api: Any, state: Any, pairing: Any, ports: Any) -> None:
+def register(api: Any, backend: Any, pairing: Any, ports: Any) -> None:
     # ------------------------------------------------------------ pairing --
 
     @api.get("/pairing")
@@ -45,13 +45,13 @@ def register(api: Any, state: Any, pairing: Any, ports: Any) -> None:
         """The user's details for fill suggestions. The web UI's, never the extension's."""
         if request.headers.get("origin", "").startswith(EXTENSION_SCHEMES):
             raise HTTPException(403, "the extension cannot read your details")
-        return {"text": form_fill.read_profile(state.settings)}
+        return {"text": form_fill.read_profile(backend.settings)}
 
     @api.put("/profile")
     async def put_profile(body: ProfileBody, request: Request) -> dict[str, Any]:
         if request.headers.get("origin", "").startswith(EXTENSION_SCHEMES):
             raise HTTPException(403, "edit your details in Atlas, not in the extension")
-        await asyncio.to_thread(form_fill.write_profile, state.settings, body.text)
+        await asyncio.to_thread(form_fill.write_profile, backend.settings, body.text)
         return {"text": body.text}
 
     @api.post("/chats/{chat_id}/moments")
@@ -60,13 +60,13 @@ def register(api: Any, state: Any, pairing: Any, ports: Any) -> None:
 
         From the description's chapters when it has them (no model), else one
         model call over the transcript (`agent/extension/moments.py`)."""
-        state.require_chat(chat_id)
+        backend.require_chat(chat_id)
         if body.page.kind != "youtube":
             raise HTTPException(422, "key moments are for a YouTube video")
 
         def leaf_now() -> dict[str, Any] | None:
-            state.ensure_run_slot()
-            leaf = state.store.leaf(chat_id)
+            backend.ensure_run_slot()
+            leaf = backend.store.leaf(chat_id)
             if leaf is not None and leaf["status"] != COMPLETED:
                 raise HTTPException(409, "the last answer did not complete: retry or edit it first")
             return leaf
@@ -76,27 +76,27 @@ def register(api: Any, state: Any, pairing: Any, ports: Any) -> None:
         first = content.split("\n", 1)[0]
         title = (first[2:].strip() if first.startswith("# ") else "") or body.page.title.removesuffix(" - YouTube")
         try:
-            made = await asyncio.to_thread(moments.key_moments, state.settings, title, content)
+            made = await asyncio.to_thread(moments.key_moments, backend.settings, title, content)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         # Again: a message may have been sent while the model was answering. Nothing awaits
         # from here on, so the turn goes in right after the leaf read now.
         leaf = leaf_now()
         snap = leaf["after_snap"] if leaf else None
-        turn = state.store.insert_turn(chat_id, "Key moments of this video",
+        turn = backend.store.insert_turn(chat_id, "Key moments of this video",
                                        parent_turn_id=leaf["id"] if leaf else None, before_snap=snap)
-        state.store.finish_turn(turn["id"], COMPLETED, after_snap=snap,
+        backend.store.finish_turn(turn["id"], COMPLETED, after_snap=snap,
                                 render=[{"kind": "text", "text": moments.answer_text(title, made)}])
-        state.store.set_title(chat_id, f"Key moments: {title}"[:60], only_if_empty=True)
-        state.store.mark_tainted(chat_id)   # the labels come from the page
-        state.store.touch(chat_id)
-        return {"chat": state.view(chat_id)}
+        backend.store.set_title(chat_id, f"Key moments: {title}"[:60], only_if_empty=True)
+        backend.store.mark_tainted(chat_id)   # the labels come from the page
+        backend.store.touch(chat_id)
+        return {"chat": backend.view(chat_id)}
 
     @api.post("/extension/fill")
     async def fill(body: FillBody) -> dict[str, Any]:
         """Suggested values for a form's fields, from the user's details. Nothing is filled here."""
         try:
-            return await asyncio.to_thread(form_fill.suggest, state.settings, body.fields, body.title, state.basket)
+            return await asyncio.to_thread(form_fill.suggest, backend.settings, body.fields, body.title, backend.basket)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
@@ -105,8 +105,8 @@ def register(api: Any, state: Any, pairing: Any, ports: Any) -> None:
         """The basket's cards as they are now: still there, changed since Fill found them, or gone."""
         out = []
         for key in [k for k in ids.split(",") if k][:40]:
-            entry = state.basket.get(key)
-            out.append(basket.card(state.settings, key, entry) if entry
+            entry = backend.basket.get(key)
+            out.append(basket.card(backend.settings, key, entry) if entry
                        else {"id": key, "available": False, "problem": "expired: run Fill again"})
         return out
 
@@ -114,10 +114,10 @@ def register(api: Any, state: Any, pairing: Any, ports: Any) -> None:
     async def basket_file(key: str) -> Any:
         """One basket file's bytes, read now. Only ids Fill handed out, only files still in the
         allowed folders, never Atlas's own: checked again on every request."""
-        entry = state.basket.get(key)
+        entry = backend.basket.get(key)
         if entry is None:
             raise HTTPException(404, "That file card has expired: run Fill again.")
-        if why := basket.refusal(state.settings, entry.path):
+        if why := basket.refusal(backend.settings, entry.path):
             raise HTTPException(409, why)
         return FileResponse(entry.path, filename=entry.path.name)
 

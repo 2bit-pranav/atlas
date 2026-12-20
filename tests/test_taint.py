@@ -16,7 +16,7 @@ from helpers import mcp_tool, settings_file
 from agent.chats.store import ChatStore
 from agent.mcp.pool import FOLDERS, McpPool, _Server
 from agent.safety.taint import Taint
-from server.backend import Atlas
+from server.backend import Backend
 
 
 def _after(name: str, tool=None) -> SimpleNamespace:
@@ -68,7 +68,7 @@ def test_which_mcp_servers_are_trusted() -> None:
 @pytest.fixture
 def atlas(tmp_path):
     path = settings_file(tmp_path)
-    state = Atlas(path)
+    state = Backend(path)
     yield state
     state.close()
 

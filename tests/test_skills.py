@@ -123,11 +123,11 @@ def test_turning_a_skill_off_goes_through_the_settings_save(tmp_path) -> None:
     try:
         assert c.put("/api/skills/pdf", json={"enabled": False}).status_code == 200
         assert "pdf" in json.loads(path.read_text(encoding="utf-8"))["skills"]["disabled"]
-        assert "pdf" in app.state.atlas.settings.skills.disabled
+        assert "pdf" in app.state.backend.settings.skills.disabled
         c.put("/api/skills/pdf", json={"enabled": True})
-        assert "pdf" not in app.state.atlas.settings.skills.disabled
+        assert "pdf" not in app.state.backend.settings.skills.disabled
     finally:
-        app.state.atlas.close()
+        app.state.backend.close()
 
 
 @pytest.mark.parametrize("cmd", ["npx skills add o/repo --skill=../x", "npx skills add o/repo --skill ../x"])

@@ -18,7 +18,7 @@ def test_only_one_run_at_a_time() -> None:
     with pytest.raises(RunConflict):
         runs.ensure_available()
     first.finish("completed")
-    runs.adopt(first)
+    runs.release(first)
     runs.start("chat", "t3")                            # the slot is free again
 
 
@@ -28,12 +28,12 @@ def test_approval_is_answered() -> None:
         allowed = asyncio.create_task(run.request_approval("access", {"command": "read x"}, timeout=5))
         await asyncio.sleep(0)
         request = next(e for e in run.events if e["type"] == "approval_request")
-        assert run.answer(request["id"], True)
-        assert not run.answer(request["id"], False)     # answered once only
+        assert run.answer_approval(request["id"], True)
+        assert not run.answer_approval(request["id"], False)     # answered once only
         denied = asyncio.create_task(run.request_approval("install", {"command": "pip x"}, timeout=5))
         await asyncio.sleep(0)
         second = [e for e in run.events if e["type"] == "approval_request"][-1]
-        run.answer(second["id"], False)
+        run.answer_approval(second["id"], False)
         return await allowed, await denied
 
     assert asyncio.run(scenario()) == ("allowed", "denied")
@@ -47,7 +47,7 @@ def test_allow_for_this_chat_only_where_the_card_offered_it() -> None:
             task = asyncio.create_task(run.request_approval("tool", {"command": "x", "chat": offered}, timeout=5))
             await asyncio.sleep(0)
             request = [e for e in run.events if e["type"] == "approval_request"][-1]
-            run.answer(request["id"], True, "chat")
+            run.answer_approval(request["id"], True, "chat")
             out.append(await task)
         return out
 
@@ -70,7 +70,7 @@ def test_cancel_denies_what_is_pending() -> None:
         runs = RunManager()
         run = runs.start("chat", "t")
         approval = asyncio.create_task(run.request_approval("access", {}, timeout=30))
-        call = asyncio.create_task(run.client_call("read", {}, timeout=30))
+        call = asyncio.create_task(run.page_call("read", {}, timeout=30))
         await asyncio.sleep(0)
         runs.cancel(run.id)
         assert run.cancel.is_set()
@@ -84,12 +84,12 @@ def test_cancel_denies_what_is_pending() -> None:
 def test_client_call_round_trip_and_timeout() -> None:
     async def scenario() -> tuple[dict, dict]:
         run = RunManager().start("chat", "t")
-        task = asyncio.create_task(run.client_call("read", {"view": "text"}, timeout=5))
+        task = asyncio.create_task(run.page_call("read", {"view": "text"}, timeout=5))
         await asyncio.sleep(0)
         call = next(e for e in run.events if e["type"] == "client_call")
         assert call["op"] == "read" and call["args"] == {"view": "text"}
         assert run.resolve_call(call["id"], {"content": "page text"})
-        late = await run.client_call("read", {}, timeout=0.05)
+        late = await run.page_call("read", {}, timeout=0.05)
         return await task, late
 
     answered, late = asyncio.run(scenario())

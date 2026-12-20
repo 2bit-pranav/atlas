@@ -146,7 +146,7 @@ class Run:
         return {"id": self.id, "chat_id": self.chat_id, "turn_id": self.turn_id, "status": self.status,
                 "tokens_per_second": self.transcript.stats.get("tokens_per_second")}
 
-    def answer(self, approval_id: str, allow: bool, scope: str = "once") -> str | None:
+    def answer_approval(self, approval_id: str, allow: bool, scope: str = "once") -> str | None:
         """The decision recorded, or None when there was nothing to answer.
 
         "For this chat" only where the card offered it; anything else is once.
@@ -159,7 +159,7 @@ class Run:
         future.set_result(decision)
         return decision
 
-    async def client_call(self, op: str, args: dict[str, Any], timeout: float = 30.0) -> dict[str, Any]:
+    async def page_call(self, op: str, args: dict[str, Any], timeout: float = 30.0) -> dict[str, Any]:
         """Ask the client to do something and wait for its result.
 
         The same round trip as an approval: an event out, a POST back
@@ -185,7 +185,7 @@ class Run:
         future.set_result(result)
         return True
 
-    def deny_all(self) -> None:
+    def deny_pending(self) -> None:
         for future in list(self.approvals.values()):
             if not future.done():
                 future.set_result("denied")
@@ -250,7 +250,7 @@ class RunManager:
         if self.active() is not None:
             raise RunConflict("a run is already active")
 
-    def adopt(self, run: Run) -> None:
+    def release(self, run: Run) -> None:
         """Free the active slot once a run has ended."""
         if self._active == run.id:
             self._active = None
@@ -263,7 +263,7 @@ class RunManager:
             return run
         run.cancel.set()
         # A pending question would otherwise hold the run until it times out.
-        run.deny_all()
+        run.deny_pending()
         if run.agent is not None:
             # Strands' own cancel; it also sets the signal the model watches.
             try:

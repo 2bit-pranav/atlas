@@ -31,7 +31,7 @@ from fastapi.responses import JSONResponse
 
 from agent.chats.chats import ChatError
 from agent.config import dirs
-from server.backend import Atlas
+from server.backend import Backend
 from server.routes.chats import register as register_chats
 from server.routes.extension import register as register_extension
 from server.routes.files import register as register_files
@@ -48,7 +48,7 @@ logger = logging.getLogger(__name__)
 
 
 def create_app(settings_path: str | Path | None = None) -> FastAPI:
-    state = Atlas(dirs.resolve(settings_path or "settings.json"))
+    backend = Backend(dirs.resolve(settings_path or "settings.json"))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -61,12 +61,12 @@ def create_app(settings_path: str | Path | None = None) -> FastAPI:
                          type(loop).__name__)
         # Connected in the background: a slow `npx` download must not hold up
         # the API, and a chat started meanwhile simply has no MCP tools yet.
-        loop.run_in_executor(None, state.mcp.start_all)
+        loop.run_in_executor(None, backend.mcp.start_all)
         yield
-        for run in list(state.runs._runs.values()):  # noqa: SLF001
+        for run in list(backend.runs._runs.values()):  # noqa: SLF001
             if run.task and not run.task.done():
-                state.runs.cancel(run.id)
-        state.close()
+                backend.runs.cancel(run.id)
+        backend.close()
 
     app = FastAPI(title="Atlas", lifespan=lifespan)
 
@@ -74,27 +74,25 @@ def create_app(settings_path: str | Path | None = None) -> FastAPI:
     async def chat_error(_: Request, exc: ChatError) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code={"missing": 404, "conflict": 409}.get(exc.kind, 422))
 
-    app.state.atlas = state
-    pairing = Pairing(dirs.data_dir(state.settings) / "pairing-token")
-    ports = state.boot.ports
+    app.state.backend = backend
+    pairing = Pairing(dirs.data_dir(backend.settings) / "pairing-token")
+    ports = backend.boot.ports
     trusted = trusted_origins(ports, dev=bool(os.environ.get("ATLAS_DEV_UI")))
     app.middleware("http")(guard(pairing, trusted))
     api = APIRouter(prefix="/api")
 
-    register_extension(api, state, pairing, ports)
-    register_chats(api, state)
-    register_files(api, state)
-    register_turns(api, state)
-    register_runs(api, state)
-    settings_view = register_settings(api, state)
-
-    app.state.settings_view = settings_view
+    register_extension(api, backend, pairing, ports)
+    register_chats(api, backend)
+    register_files(api, backend)
+    register_turns(api, backend)
+    register_runs(api, backend)
+    register_settings(api, backend)
     app.include_router(api)
 
     # Skills and MCP routes, also under /api.
     from server.routes.integrations import register as register_extensions  # noqa: PLC0415
 
-    register_extensions(app, state)
+    register_extensions(app, backend)
     _serve_client(app)
     return app
 

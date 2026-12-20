@@ -1,7 +1,7 @@
 """Tools that read the web page the user has open in the browser extension.
 
 The backend cannot see the browser. A page tool asks the extension's side
-panel through a client call (`Run.client_call`): the run emits `client_call`,
+panel through a client call (`Run.page_call`): the run emits `client_call`,
 the panel has the tab's content script do the work, and POSTs the result
 back. The tools exist only in turns sent from the panel, which is there to
 answer.

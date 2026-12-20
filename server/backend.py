@@ -40,7 +40,7 @@ from agent.prompt.page import inline_limit, page_hash, page_note
 from agent.safety.taint import Taint
 from agent.tools.page import page_file_name, page_tools
 from agent.windows.paths import model_path
-from server.run.events import _aiter, translate
+from server.run.events import _aiter, from_strands
 from server.run.prompt import (
     _agent_text,
     _link_guidance,
@@ -83,7 +83,7 @@ def _live_settings(on_disk: dict[str, Any], boot: Settings) -> Settings:
     return parse_settings(merged)
 
 
-class Atlas:
+class Backend:
     """The backend's state, held outside the app for testability."""
 
     def __init__(self, settings_path: Path) -> None:
@@ -109,10 +109,10 @@ class Atlas:
         if left := self.store.mark_interrupted():
             logger.info("%d turn(s) left running by a previous process are now interrupted", len(left))
             for row in left:
-                self._show_interrupted(row["id"], row["chat_id"])
+                self.recover_interrupted(row["id"], row["chat_id"])
         logger.info("backend ready (root=%s, db=%s)", dirs.ROOT, self.store.db_path)
 
-    def _show_interrupted(self, turn_id: str, chat_id: str) -> None:
+    def recover_interrupted(self, turn_id: str, chat_id: str) -> None:
         """What a crashed run had done, from its trace: the turn shows it instead of nothing."""
         path = trace.for_turn(dirs.data_dir(self.settings), chat_id, turn_id)
         if path is None:
@@ -269,7 +269,7 @@ class Atlas:
             return []
 
         workspace = self.workspace(run.chat_id)
-        return page_tools(run.client_call, workspace, lambda p: model_path(str(p)),
+        return page_tools(run.page_call, workspace, lambda p: model_path(str(p)),
                           on_read=lambda: self.taint(run))
 
     def _page_text(self, run: Run, turn: dict[str, Any], workspace: Path) -> str:
@@ -374,7 +374,7 @@ class Atlas:
             if media:
                 blocks = await asyncio.to_thread(_media_blocks, media)
                 prompt = ([{"text": prompt_text}] if prompt_text else []) + blocks
-            async for out in translate(_aiter(agent.stream_async(prompt))):
+            async for out in from_strands(_aiter(agent.stream_async(prompt))):
                 if run.cancel.is_set():
                     raise asyncio.CancelledError
                 run.emit(out)
@@ -398,7 +398,7 @@ class Atlas:
 
         finally:
             run.agent = None
-            self.runs.adopt(run)
+            self.runs.release(run)
 
     def _finish(self, run: Run, status: str, *, after_snap: str | None = None,
                 error: str | None = None) -> None:
@@ -420,4 +420,4 @@ class Atlas:
         run.finish(status, error)
 
 
-__all__ = ["Atlas"]
+__all__ = ["Backend", "turn_view"]

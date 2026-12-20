@@ -8,13 +8,13 @@ import asyncio
 import pytest
 from helpers import settings_file
 
-from server.backend import Atlas
+from server.backend import Backend
 
 
 @pytest.fixture
 def atlas(tmp_path):
     path = settings_file(tmp_path)
-    state = Atlas(path)
+    state = Backend(path)
     yield state
     state.close()
 

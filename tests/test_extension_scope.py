@@ -23,7 +23,7 @@ def client(tmp_path):
     c.token = (tmp_path / "data" / "pairing-token").read_text(encoding="utf-8").strip()
     c.chat = c.post("/api/chats", json={"title": ""}).json()["id"]    # as the web UI
     yield c
-    app.state.atlas.close()
+    app.state.backend.close()
 
 
 def _ext(client) -> dict[str, str]:
