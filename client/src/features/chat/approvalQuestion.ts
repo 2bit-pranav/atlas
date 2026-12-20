@@ -1,4 +1,4 @@
-/** An approval card's approvalQuestion in plain words (pure: tested without a browser). */
+/** An approval card's question in plain words (pure: tested without a browser). */
 
 import type { Part } from "@/api/types"
 
@@ -8,16 +8,15 @@ const base = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p
 const folder = (p: string) => base(p.replace(/[\\/][^\\/]*$/, ""))
 
 /**
- * The approvalQuestion in plain words, and whether the exact command must stay in view.
+ * The question in plain words, and whether the exact command must stay in view.
  *
- * A file operation names its file and folder in the approvalQuestion, so the full path
- * is a detail. A command, an install, or anything after outside content keeps
+ * A file operation names its file and folder in the question, so the full path
+ * is a detail. A tool call, or anything after outside content, keeps
  * its exact text on the card: a summary there could hide what is approved.
  */
 export function approvalQuestion(part: ApprovalPart): { title: string; showCommand: boolean } {
   const line = part.command.split("\n")[0]
   if (part.request === "page") return { title: "This chat read outside content. OK to run this?", showCommand: true }
-  if (part.request === "install") return { title: "OK to install this?", showCommand: true }
   const file = /^(read|create|change|delete \(to the Recycle Bin\)) (.+)$/.exec(line)
   if (file) {
     const [, verb, path] = file
@@ -33,5 +32,5 @@ export function approvalQuestion(part: ApprovalPart): { title: string; showComma
   if (part.request === "tool" && /^[a-z0-9_-]+$/i.test(tool)) {
     return { title: `OK to use ${tool.replace(/_/g, " ")}?`, showCommand: true }
   }
-  return { title: "OK to run a command?", showCommand: true }
+  return { title: "OK to run this?", showCommand: true }
 }

@@ -65,8 +65,8 @@ export type Part =
       /** The agent is waiting for the user to allow or deny something. */
       kind: "approval"
       id: string
-      /** What is asked: an install, a folder outside the allowed ones, or an MCP tool marked "ask". */
-      request?: "install" | "access" | "tool" | "page"
+      /** What is asked: a file outside the allowed places, an MCP tool marked "ask", or anything after outside content. */
+      request?: "access" | "tool" | "page"
       folder?: string | null
       /** For a folder request: what Allow grants, reading only or also changing. */
       access?: "read" | "write" | null
@@ -170,7 +170,7 @@ export type RunEvent = { seq: number } & (
   | { type: "tool_start"; id: string; name: string; args: unknown; at?: number }
   | { type: "tool_args_delta"; id: string; name: string | null; args: unknown }
   | { type: "tool_end"; id: string; name: string; status: string; text: string; at?: number }
-  | { type: "approval_request"; id: string; kind: "install" | "access" | "tool" | "page"; command: string; folder?: string; access?: "read" | "write";
+  | { type: "approval_request"; id: string; kind: "access" | "tool" | "page"; command: string; folder?: string; access?: "read" | "write";
       chat?: boolean; timeout: number; expires_at: number }
   | { type: "approval_result"; id: string; decision: "allowed" | "allowed_chat" | "denied" | "expired" }
   | { type: "tainted" }

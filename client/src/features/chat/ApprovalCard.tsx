@@ -14,8 +14,7 @@ const PLAIN = "bg-card hover:bg-accent"
 
 /**
  * The agent wants to do something that needs the user: save or change a file
- * in their folders, delete one, run a command, install, or use a tool set to
- * Ask. No answer by the deadline counts as No (the backend decides; this only
+ * in their folders, delete one, read outside them, or use a tool set to Ask. No answer by the deadline counts as No (the backend decides; this only
  * shows the clock). "Allow for this chat" covers the rest of the chat.
  */
 export function ApprovalCard({ part, live }: { part: ApprovalPart; live: boolean }) {
