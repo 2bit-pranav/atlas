@@ -46,7 +46,7 @@ export function useMentionables(chatId: string | null, active: boolean): Mention
     for (const f of files)
       out.push({ kind: "file", name: f.name,
                  file: { name: f.name, path: (f as WorkspaceFile & { path: string }).path, size: f.size, type: f.type } })
-    for (const t of [...(settings?.tools.builtin_tools ?? []), ...(settings?.tools.atlas_tools ?? [])])
+    for (const t of settings?.tools.atlas_tools ?? [])
       out.push({ kind: "tool", name: t, detail: "built in" })
     for (const s of settings?.skills ?? [])
       if (s.enabled) out.push({ kind: "skill", name: s.folder, detail: s.description })

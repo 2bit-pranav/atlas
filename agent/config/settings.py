@@ -81,12 +81,6 @@ class LlamaCppSettings(StrictModel):
     extra_args: list[str] = Field(default_factory=list)
 
 
-class BuiltinToolSettings(StrictModel):
-    """Which of the harness's built-in tools the agent gets, one switch each."""
-
-    shell: bool = False  # off: skills run through run_skill; when on, every command asks
-
-
 class AtlasToolSettings(StrictModel):
     """Atlas's own tools (not the harness's, not skills, not MCP), one switch each."""
 
@@ -99,15 +93,13 @@ class AtlasToolSettings(StrictModel):
     web_search: bool = True  # agent/tools/web.py; offered only once an Exa key is set
     read_url: bool = True
     create_file: bool = True  # agent/tools/documents/: any new file, from Markdown
-    run_skill: bool = True  # agent/tools/skills_run.py: a skill's script, no shell
+    run_skill: bool = True  # agent/tools/skills_run.py
     calculate: bool = True  # agent/tools/maths/
     dates: bool = True
 
 
 class ToolsSettings(StrictModel):
-    builtin: BuiltinToolSettings = Field(default_factory=BuiltinToolSettings)
     atlas: AtlasToolSettings = Field(default_factory=AtlasToolSettings)
-    interventions: bool = False # the UI cannot answer harness interventions (ToolManager.interventions)
     # Tools that ask before every call, whatever the grid allows. The web tools send the user's
     # words to a third party (Exa), so they ask: "Allow for this chat" covers a whole chat.
     ask: list[str] = Field(default_factory=lambda: ["web_search", "read_url"])
@@ -204,8 +196,7 @@ class LimitsSettings(StrictModel):
 class AccessSettings(StrictModel):
     """Which folders the agent may touch beyond its chat workspace (agent/safety/).
 
-    One list for every tool: the built-in file tools, the document tools,
-    absolute paths in shell commands (which is how skills run), and MCP servers
+    One list for every tool: Atlas's file tools, skill scripts, and MCP servers
     whose arguments use the `{atlas:folders}` placeholder. The chat workspace is
     always allowed and never needs listing.
     """
@@ -216,7 +207,7 @@ class AccessSettings(StrictModel):
     #: finds them by what they say (agent/ingest/indexer.py).
     index_folders: bool = True
     #: The permission grid's mode (agent/safety/grid.py): look reads only; ask asks before
-    #: changes, deletes and commands in the folders; work changes them without asking.
+    #: changes and deletes in the folders; work changes them without asking.
     mode: Literal["look", "ask", "work"] = "ask"
 
 
@@ -310,7 +301,6 @@ TIERS: dict[str, Tier] = {
     "sampling.frequency_penalty": Tier.LIVE,
     "sampling.repeat_penalty": Tier.LIVE,
     "sampling.thinking": Tier.LIVE,
-    "tools.builtin.shell": Tier.LIVE,
     "tools.atlas.read_file": Tier.LIVE,
     "tools.atlas.find_files": Tier.LIVE,
     "tools.atlas.list_folder": Tier.LIVE,
@@ -323,7 +313,6 @@ TIERS: dict[str, Tier] = {
     "tools.atlas.run_skill": Tier.LIVE,
     "tools.atlas.calculate": Tier.LIVE,
     "tools.atlas.dates": Tier.LIVE,
-    "tools.interventions": Tier.LIVE,
     "tools.ask": Tier.LIVE,
     "skills.dir": Tier.LIVE,
     "skills.disabled": Tier.LIVE,
@@ -451,4 +440,4 @@ def load_settings(path: Path) -> Settings:
         raise SettingsError(f"{p} is not valid JSON: {exc}") from exc
 
 
-__all__ = ["AccessSettings", "ApprovalSettings", "AtlasToolSettings", "BuiltinToolSettings", "ContextSettings", "LimitsSettings", "LlamaCppSettings", "McpSettings", "MemorySettings", "ModelSettings", "PathsSettings", "PortSettings", "ResilienceSettings", "RetrySettings", "SamplingSettings", "SessionSettings", "Settings", "SettingsError", "SkillSettings", "StrictModel", "TIERS", "Tier", "ToolsSettings", "changed_restart_keys", "flatten", "get_path", "load_settings", "parse_settings", "restart_tier_values", "set_path", "write_settings"]
+__all__ = ["AccessSettings", "ApprovalSettings", "AtlasToolSettings", "ContextSettings", "LimitsSettings", "LlamaCppSettings", "McpSettings", "MemorySettings", "ModelSettings", "PathsSettings", "PortSettings", "ResilienceSettings", "RetrySettings", "SamplingSettings", "SessionSettings", "Settings", "SettingsError", "SkillSettings", "StrictModel", "TIERS", "Tier", "ToolsSettings", "changed_restart_keys", "flatten", "get_path", "load_settings", "parse_settings", "restart_tier_values", "set_path", "write_settings"]

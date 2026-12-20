@@ -122,12 +122,10 @@ def test_a_skill_script_reading_atlas_data_is_refused(tmp_path, monkeypatch) -> 
     import asyncio
     from types import SimpleNamespace
 
-    from agent.safety import rules
     from agent.safety.policy import ToolPolicy
     from agent.safety.protected import Protected
     from agent.safety.scope import Scope
 
-    rules.load.cache_clear()
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     ws = tmp_path / ".data" / "chats" / "c1"
     ws.mkdir(parents=True)
@@ -140,5 +138,18 @@ def test_a_skill_script_reading_atlas_data_is_refused(tmp_path, monkeypatch) -> 
         "skill": "xlsx", "script": "xlsx_to_csv.py", "args": ["../../atlas.db.xlsx"]}},
         selected_tool=SimpleNamespace(tool_name="run_skill"), cancel_tool=False)
     asyncio.run(ToolPolicy(scope)._before(event))
-    rules.load.cache_clear()
     assert event.cancel_tool and "Atlas" in event.cancel_tool
+
+
+def test_a_script_gets_no_secrets_and_the_venv_python_first(monkeypatch, tmp_path) -> None:
+    import os
+    import sys
+
+    from agent.tools.skills_run import script_env
+
+    monkeypatch.setenv("ATLAS_LLAMA_KEY", "k")
+    monkeypatch.setenv("MY_API_TOKEN", "t")
+    env = script_env(tmp_path)
+    assert "ATLAS_LLAMA_KEY" not in env and "MY_API_TOKEN" not in env
+    assert env["ATLAS_WORKSPACE"] == str(tmp_path)
+    assert env["PATH"].split(os.pathsep)[0] == str(Path(sys.executable).resolve().parent)

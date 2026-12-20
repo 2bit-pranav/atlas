@@ -64,7 +64,7 @@ def _agent(settings, chat: str = "c1", **kw):
 def test_the_four_switches_keep_memory_and_its_tools_out(settings) -> None:
     names = set(_agent(settings).tool_names)
     assert not names & {"retrieve_context", "strands_manage_background_task", "todo_write", "memory"}
-    assert "run_skill" in names and "shell" not in names        # the shell is off by default
+    assert "run_skill" in names and "shell" not in names        # no harness built-in tools
 
 
 def test_one_reader_one_creator_no_editor_and_no_near_twins(settings) -> None:

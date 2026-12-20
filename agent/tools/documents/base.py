@@ -17,8 +17,6 @@ BINARY = {".docx", ".pdf", ".xlsx"}
 TEXT = {".md", ".txt", ".csv", ".json", ".html"}
 
 
-#: Never written with the plain write/edit tools.
-GUARDED = BINARY | {".pptx", ".doc", ".xls"}
 
 
 class DocumentError(Exception):
@@ -52,4 +50,4 @@ def _atomic(path: Path, build: Callable[[Path], dict[str, Any]], check: Callable
         tmp.unlink(missing_ok=True)
 
 
-__all__ = ["BINARY", "DocumentError", "GUARDED", "TEXT"]
+__all__ = ["BINARY", "DocumentError", "TEXT"]

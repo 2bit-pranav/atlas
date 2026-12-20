@@ -49,8 +49,7 @@ announces a step, or a summary read part of a PDF.
 
 **Recovery is hooks, not prompt text.** A 2B model does not reliably follow
 "retry on failure"; a hook always runs. Tool failures must be error results
-(text saying "Error" is a success to Strands). A shell command with a non-zero
-exit is a failure (the harness reports success). A retry quotes the earlier
+(text saying "Error" is a success to Strands). A retry quotes the earlier
 answers and asks for a different approach (a new seed only changes wording).
 Retries of a model call use a short fixed delay: locally the failure is a
 restart, not a rate limit.
@@ -59,8 +58,10 @@ restart, not a rate limit.
 pasted rows into `python -c`, saved CSV text as `.xlsx`, and every safety hole
 found in review was a shell form the classifier did not know. Finding a file
 went from 5/12 to 11/12 with `find_files`/`list_folder`. Skill scripts run
-through `run_skill` (an argv list, no shell). The shell is off by default; when
-on, every command asks with its full text. Arithmetic goes through `calculate`
+through `run_skill` (an argv list, no shell). The harness's `shell` and the
+~1,100 lines only it used (a bash parser, install rules, a command floor, Git
+Bash discovery) were deleted on 2026-12-20; it had been off by default since
+2026-11-15. Arithmetic goes through `calculate`
 and `dates` (the model added five amounts in its head and was off by 60).
 
 **Thinking is the user's choice.** A per-turn guess by code was built and
@@ -492,35 +493,27 @@ copied from the chat's documents). Output: figures need a source. No model
 judges anything, so no rail adds latency. Measured: 0 leaks in 12 injection and
 exfiltration runs.
 
-**One permission grid for every tool.** Each call is (place, action) pairs
-looked up in the mode's grid (look, ask, work). Atlas's own files and other
-chats are a floor no mode reaches. An attached file asks before change or
-delete. After outside content enters a chat, every run, change and delete asks,
-for the rest of the chat. A delete goes to the Recycle Bin through
-`delete_file`. Before the grid, `rm -rf ~/Downloads/*` passed every check.
-
-**The floor is a data file.** `rules.toml` lists commands refused in every mode;
-each rule's examples are checked at load, so a rule that stops matching fails
-the start.
+**One permission grid for every tool.** What a call touches is worked out once
+(`safety/effects.py`: each path, placed as the tool places it, with read, create,
+change or delete) and looked up in the mode's grid (look, ask, work). Atlas's own
+files and other chats are a floor no mode reaches; an MCP tool's paths count as
+writes there whatever its server claims. An attached file asks before change or
+delete. After outside content enters a chat, every change and delete, and every
+create outside the workspace, asks, for the rest of the chat. A delete goes to
+the Recycle Bin through `delete_file`. The floor and the grid had two extractors
+that drifted: a copy destination was placed one way for each (2026-12-20).
 
 **`$ATLAS_WORKSPACE` glued to a full path is that path (2026-11-26).** The model
 wrote `$ATLAS_WORKSPACE/c/Users/.../Downloads/x.pdf`; placed in the workspace, the
 delete was not asked about and failed only because no such file was there. A drive
 path after the variable whose folder exists is now that path, so the grid asks.
 
-**`replace_text` writes only the user's words, and asks after outside content.**
-It makes documents that look like the originals with other words in them, so
-each new text must be in the user's own messages or saved details (text fenced
-as outside content does not count), and once a chat is tainted the call asks
-first, on a card that shows the words.
+**Grants are narrow.** "Allow for this chat" is never offered for a delete, and
+stops counting after outside content. A grant covers the target's folder, never
+a drive root or the home folder.
 
-**Grants are narrow.** "Allow for this chat" is never offered for a delete, a
-command or an install, and stops counting after outside content. Allowing a
-command covers that exact text, never its program.
-
-**Installs are asked, not forbidden.** "Never run pip" also stopped legitimate
-`npm install`s. Skill requirements are installed from the Skills page; the
-click is the approval.
+**Skill requirements are installed from the Skills page;** the click is the
+approval. The agent cannot install anything.
 
 **Web access is through Exa, never fetched from this machine.** `web_fetch`
 could have a page make the model call Atlas's own API on 127.0.0.1; it is

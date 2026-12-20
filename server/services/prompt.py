@@ -13,7 +13,7 @@ from agent.config.settings import (
 )
 from agent.integrations.skills.catalog import SkillManager
 from agent.platform.winpaths import model_path
-from agent.tools.manager import ToolManager
+from agent.tools.manager import enabled_tools
 from agent.tools.reading import DOCUMENTS
 from server.services.workspace import _scan
 
@@ -86,8 +86,7 @@ def _mention_guidance(user_text: str, settings: Settings, mcp: Any,
     skills.update({s: s for s in list(skills.values())})
     servers = {s["name"]: [t["agent_name"] for t in s["tools"] if t["enabled"]]
                for s in mcp.describe() if s["status"] == "connected"}
-    manager = ToolManager(settings)
-    tools = set(manager.builtin_tools()) | set(manager.atlas_tools())
+    tools = set(enabled_tools(settings))
     for server_tools in servers.values():
         tools |= set(server_tools)
 

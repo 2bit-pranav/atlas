@@ -15,8 +15,6 @@ export const agent: Section = {
     {
       title: "Built-in tools",
       fields: [
-        { key: "tools.builtin.shell", label: "shell", control: toggle,
-          help: "Lets Atlas run commands on your computer. Asks you before each one." },
         { key: "tools.atlas.read_file", label: "read_file", control: toggle,
           help: "Reads your files: PDF, Word, Excel, CSV, text and images." },
         { key: "tools.atlas.create_file", label: "create_file", control: toggle,

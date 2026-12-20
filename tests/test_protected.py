@@ -66,9 +66,7 @@ def test_secrets_are_never_read(layout, rel) -> None:
     assert event.cancel_tool and "Atlas's own" in event.cancel_tool
 
 
-def test_shell_and_relative_paths_are_caught_too(layout) -> None:
-    token = (layout.data / "pairing-token").as_posix()
-    assert _run(layout.scope, "shell", {"command": f"cat {token}"}).cancel_tool
+def test_relative_paths_are_caught_too(layout) -> None:
     # From the workspace (.data/chats/c1), ../../pairing-token is the token.
     assert _run(layout.scope, "read_file", {"path": "../../pairing-token"}).cancel_tool
 
@@ -87,31 +85,10 @@ def test_without_protection_nothing_changes(tmp_path) -> None:
     assert _run(scope, "create_file", {"path": (tmp_path / "x.txt").as_posix(), "content": "x"}).cancel_tool is False
 
 
-@pytest.mark.parametrize("command", [
-    "rm -rf ../..",                       # .data: the database, snapshots, the token
-    "rm -rf ..",                          # every chat
-    "rm -rf ../c2",                       # another chat
-    "echo x > ../c2/notes.txt",
-    "cp evil.py ../../../agent/x.py",     # Atlas's own code
-    "format C: /q",                       # the floor's rules
-])
-def test_shell_commands_cannot_reach_atlas_or_other_chats(layout, command) -> None:
-    """The workspace is .data/chats/<id>: a relative path in a shell command
-    reached the data folder and other chats, and no check saw it."""
-    asked = Asked()
-    event = _run(layout.scope, "shell", {"command": command}, asked)
-    assert event.cancel_tool and asked.calls == [], command
-
-
-@pytest.mark.parametrize("command", ["rm -rf build", "echo x > out/notes.txt", "rm -rf ./old", "ls", "ls sub"])
-def test_shell_commands_in_the_workspace_pass(layout, command) -> None:
-    assert not _run(layout.scope, "shell", {"command": command}).cancel_tool, command
-
-
 def test_listing_the_folder_above_the_workspace_is_refused(layout) -> None:
     """It holds every other chat's folder. Reads are placed like writes now (2026-11-12)."""
     asked = Asked()
-    event = _run(layout.scope, "shell", {"command": "ls .."}, asked)
+    event = _run(layout.scope, "list_folder", {"path": ".."}, asked)
     assert event.cancel_tool and asked.calls == []
 
 

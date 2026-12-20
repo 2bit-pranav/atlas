@@ -35,12 +35,6 @@
     "thinking": false,
     "min_p": 0.05
   },
-  "tools": {
-    "interventions": false,
-    "builtin": {
-      "shell": false
-    }
-  },
   "skills": {
     "dir": "skills",
     "disabled": []

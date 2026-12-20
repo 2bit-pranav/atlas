@@ -78,7 +78,7 @@ def test_numbers_are_checked_loosely_but_not_invented() -> None:
 
 
 def test_the_policy_reads_every_input_and_creates_the_table(tmp_path, monkeypatch) -> None:
-    from agent.safety.grid import effects
+    from agent.safety.effects import effects
     from agent.safety.scope import Scope
 
     ws = tmp_path / "ws"

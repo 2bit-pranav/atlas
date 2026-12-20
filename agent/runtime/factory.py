@@ -20,7 +20,6 @@ from agent.ingest.store import store_for
 from agent.integrations.skills.catalog import SkillManager
 from agent.model.sampling import RetryPlan, build_model
 from agent.model.server import effective as effective_caps
-from agent.platform.windows_shell import WindowsLocalEnvironment, default_environment
 from agent.platform.winpaths import shown_in
 from agent.prompt.system import _compose_instructions, _tool_sources
 from agent.recovery.done_check import DoneCheck
@@ -41,7 +40,7 @@ from agent.store.snapshots import SessionManager
 from agent.tools.documents.tool import Drafts, document_tools
 from agent.tools.files import file_tools
 from agent.tools.finding import finding_tools, where_are
-from agent.tools.manager import ToolManager
+from agent.tools.manager import enabled_tools
 from agent.tools.maths.tool import maths_tools
 from agent.tools.read_file import read_file_tool
 from agent.tools.reading import set_window
@@ -77,7 +76,6 @@ def build_agent(
     tainted: Callable[[], bool] | None = None,
     untrusted: Callable[[str], bool] | None = None,
     on_taint: Callable[[], None] | None = None,
-    sandbox: Any = None,
     uploads: Iterable[Path | str] = (),
     request: str = "",
 ) -> Any:
@@ -100,7 +98,6 @@ def build_agent(
         uploads: the files the user attached to this chat: changing or deleting one asks.
         request: the user's message, for the done check (what it asked to be made).
     """
-    tool_manager = ToolManager(settings)
     memory_manager = MemoryManager(settings)
     workspace_dir = paths.chat_dir(settings, chat_id)
     skill_manager = SkillManager(settings)
@@ -113,9 +110,8 @@ def build_agent(
 
     # settings.system_prompt is an *extension*: `instructions=` appends to the
     # harness prompt, so the harness guidance is always retained.
-    builtin = tool_manager.builtin_tools()
     skills = skill_manager.enabled()
-    enabled = set(tool_manager.atlas_tools())
+    enabled = set(enabled_tools(settings))
     scope = _scope(settings, workspace_dir, uploads)
     # The tools place a path exactly as the policy checks it: one rule (Scope.place).
     resolve = scope.place
@@ -151,22 +147,15 @@ def build_agent(
                                                 workspace_dir, scope.place_new, cancelled))
                    if t.tool_name in enabled]
     instructions = _compose_instructions(settings, chat_id, _tool_sources(
-        [*builtin, *(t.tool_name for t in atlas_tools)], [s["name"] for s in skills], list(tools or [])))
+        [t.tool_name for t in atlas_tools], [s["name"] for s in skills], list(tools or [])))
 
     agent = create_harness(
         model=model,
-        # The stock environment shells out to `sh`, which does not exist on
-        # Windows. `sandbox=` is the documented seam; the shell tool picks it
-        # up from `agent.sandbox` with no other change.
-        sandbox=sandbox if sandbox is not None else default_environment(
-            cwd=paths.chat_dir(settings, chat_id), skills=paths.skills_dir(settings),
-            folders=scope.folders),
         instructions=instructions or None,
         session=session_manager,
         skills=[s["path"] for s in skills] or False,
-        interventions=tool_manager.interventions(),
-        tools=[*tool_manager.extra_tools(), *atlas_tools, *(tools or [])],
-        builtin_tools={"*": False, **{name: True for name in builtin}},
+        tools=[*atlas_tools, *(tools or [])],
+        builtin_tools={"*": False},
         # The four off-switches, together. Any one of them alone is not enough.
         **memory_manager.harness_args(),
         conversation_manager=build_conversation_manager(settings),
@@ -198,8 +187,6 @@ def build_agent(
     )
 
     built["agent"] = agent
-    if isinstance(agent.sandbox, WindowsLocalEnvironment):
-        agent.sandbox.cancel_signal = agent.cancel_signal  # Stop ends a running command too
     if restore_snapshot_id:
         _restore(agent, session_manager, restore_snapshot_id, instructions)
 

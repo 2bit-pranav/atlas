@@ -115,11 +115,6 @@ function label(name: string, calls: ToolPart[]): string {
       const result = first.status === "success" && first.text.length < 40 ? ` = ${first.text.trim()}` : ""
       return n === 1 && expr ? `Worked out ${short(expr, 50)}${result}` : "Did the maths"
     }
-    case "shell": {
-      const skill = /ATLAS_SKILLS\}?\/([\w-]+)\//.exec(arg(first, "command"))?.[1]
-      if (failed) return skill ? `The ${skill} tool did not run` : "A command did not run"
-      return skill ? `Ran the ${skill} tool` : n === 1 ? "Ran a command" : `Ran ${n} commands`
-    }
     case "run_skill": {
       const script = arg(first, "script").replace(/\.py$/, "").replace(/_/g, " ")
       return failed ? `The ${script || "skill"} tool did not run` : `Ran the ${script || "skill"} tool`

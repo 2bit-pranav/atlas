@@ -1,9 +1,8 @@
-"""Recovery after a tool runs: re-run a crash, count a non-zero exit as a
-failure, tell the model what to do next, resume once after giving up."""
+"""Recovery after a tool runs: re-run a crash, tell the model what to do next,
+resume once after giving up."""
 
 from __future__ import annotations
 
-import json
 import logging
 from collections import Counter
 from collections.abc import Callable
@@ -24,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 NUDGE = (
     "Your last tool call failed and you stopped. Read the error above, then "
-    "fix the command or arguments, or try a different way, and continue. If it "
+    "fix the arguments, or try a different way, and continue. If it "
     "really cannot be done, tell the user exactly what failed and why."
 )
 
@@ -74,12 +73,6 @@ class ToolFailureRecovery(HookProvider):
                 event.retry = True
                 return
 
-        if _nonzero_exit(event.result):
-            # The harness's `shell` reports a command that exited non-zero as
-            # a *successful* tool call. The model then reads "success" and
-            # tells the user it worked; mark it as the failure it is.
-            event.result = {**event.result, "status": "error"}
-
         if event.result.get("status") != "error" or event.cancel_message is not None:
             self._last_failed = False
             return
@@ -93,7 +86,7 @@ class ToolFailureRecovery(HookProvider):
         if self._failures < limit:
             note = (f"[Atlas] This call failed ({self._failures} of {limit} allowed failures "
                     "this turn). Read the error above, fix the arguments or try a "
-                    "different command, and call a tool again. Do not guess why it failed.")
+                    "different tool, and call a tool again. Do not guess why it failed.")
         else:
             note = (f"[Atlas] {limit} tool calls have failed this turn. Stop calling tools. "
                     "Tell the user what you tried, the exact error, and what they could do.")
@@ -123,21 +116,6 @@ class ToolFailureRecovery(HookProvider):
             # The answer it gave up with is now out of date; the UI folds it away.
             self._notify({"type": "resumed", "reason": "tool failure"})
         event.resume = NUDGE
-
-
-def _nonzero_exit(result: dict[str, Any]) -> bool:
-    """True for a shell result whose JSON body carries a non-zero `exit_code`."""
-    for block in result.get("content") or []:
-        text = block.get("text") if isinstance(block, dict) else None
-        if not isinstance(text, str) or '"exit_code"' not in text:
-            continue
-        try:
-            code = json.loads(text).get("exit_code")
-        except (ValueError, AttributeError):
-            continue
-        if isinstance(code, int) and code != 0:
-            return True
-    return False
 
 
 __all__ = ["NUDGE", "ToolFailureRecovery"]

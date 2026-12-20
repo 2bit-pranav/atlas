@@ -30,7 +30,7 @@ export function question(part: ApprovalPart): { title: string; showCommand: bool
   const tool = line.split(" ")[0]
   if (tool === "web_search") return { title: "OK to search the web?", showCommand: true }
   if (tool === "read_url") return { title: "OK to read a web page?", showCommand: true }
-  if (part.request === "tool" && /^[a-z0-9_-]+$/i.test(tool) && tool !== "shell") {
+  if (part.request === "tool" && /^[a-z0-9_-]+$/i.test(tool)) {
     return { title: `OK to use ${tool.replace(/_/g, " ")}?`, showCommand: true }
   }
   return { title: "OK to run a command?", showCommand: true }

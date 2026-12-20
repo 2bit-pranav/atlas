@@ -17,10 +17,9 @@ small model sometimes thinks and then emits nothing at all.
 1. A tool that **raised** is re-run via `AfterToolCallEvent.retry`, up to
    `tool_crash_retries`. Crashes are usually transient: a subprocess that
    could not spawn, a file briefly locked.
-2. A shell command with a non-zero exit code is marked as an error.
-3. A failed result gets a short instruction appended: read the error, fix the
+2. A failed result gets a short instruction appended: read the error, fix the
    arguments, attempt N of M. The model sees it right after the error text.
-4. If the model then **stops** straight after a failure, `AfterInvocationEvent`
+3. If the model then **stops** straight after a failure, `AfterInvocationEvent`
    resumes it once. Past the failure limit the instruction flips to "stop and
    explain", so this cannot loop.
 """
@@ -33,10 +32,10 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
-from strands.retry import ModelRetryStrategy
 from strands.hooks.events import (
     AfterModelCallEvent,
 )
+from strands.retry import ModelRetryStrategy
 from strands.types.exceptions import ModelThrottledException
 
 from agent.config.settings import ResilienceSettings

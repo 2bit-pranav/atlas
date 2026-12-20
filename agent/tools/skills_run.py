@@ -1,11 +1,9 @@
 """Run a skill's script as a typed call, not a shell command.
 
-Skill scripts ran through `shell`, and a shell command is a language: the
-classifier recognised safe forms, and every hole in Phase 0 was a form it did
-not (2026-11-12). `run_skill(skill, script, args)` runs one script of an
-enabled skill: no shell, an argv list, the venv's Python, the chat workspace as
-its folder, an environment without secrets (`inherited_env`). Nothing in `args`
-is interpreted: `;`, `|`, `$(...)` are just characters.
+`run_skill(skill, script, args)` runs one script of an enabled skill: no shell,
+an argv list, the venv's Python, the chat workspace as its folder, an
+environment without secrets. Nothing in `args` is interpreted: `;`, `|`,
+`$(...)` are just characters.
 
 The tool policy sees every path in `args` (`path_args`), placed exactly as this
 tool places it: a file that exists is read, and an output may be created in its
@@ -15,6 +13,7 @@ not exist yet is created; the folder after an `--out...` option is written to.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -25,7 +24,6 @@ from typing import Any
 
 from strands import tool
 
-from agent.platform.windows_shell import _venv_first
 from agent.tools.result import error
 
 #: File types a script argument names, so "report.pdf:1-3" and "sales.xlsx:Mar" are paths.
@@ -35,6 +33,20 @@ _SCRIPT = re.compile(r"^[\w-]+\.py$")
 _TYPES = {"pdf", "docx", "doc", "word", "xlsx", "xls", "excel", "csv", "pptx", "md", "markdown", "txt"}
 TIMEOUT = 300
 MAX_OUTPUT = 6000
+#: Never passed to a script: Atlas's own variables (the llama-server key) and anything
+#: that reads like a credential in the user's environment.
+_SECRET_NAME = re.compile("(?i)^ATLAS_|KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL")
+
+
+def script_env(workspace: Path) -> dict[str, str]:
+    """The backend's environment without secrets, the venv's Python first on PATH (scripts
+    run `python` and need its packages), UTF-8 output whatever the console."""
+    env = {k: v for k, v in os.environ.items() if not _SECRET_NAME.search(k)}
+    scripts = str(Path(sys.executable).resolve().parent)
+    env["PATH"] = os.pathsep.join([scripts, *(p for p in env.get("PATH", "").split(os.pathsep) if p)])
+    env.setdefault("VIRTUAL_ENV", str(Path(scripts).parent))
+    env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", ATLAS_WORKSPACE=str(workspace))
+    return env
 
 
 def path_args(args: Iterable[str]) -> list[tuple[int, str, str, bool]]:
@@ -71,7 +83,7 @@ def skill_effects(args: Iterable[str], place: Callable[[str], Path]) -> list[tup
 
 def run(argv: list[str], cwd: Path, cancelled: Callable[[], bool], timeout: float = TIMEOUT) -> tuple[int | None, str]:
     """(exit code, output). None: stopped or timed out, the whole process tree ended."""
-    proc = subprocess.Popen(argv, cwd=cwd, env=_venv_first({"ATLAS_WORKSPACE": str(cwd)}),
+    proc = subprocess.Popen(argv, cwd=cwd, env=script_env(cwd),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     end = time.monotonic() + timeout
     while True:

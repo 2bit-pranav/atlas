@@ -17,7 +17,7 @@ export type { Control, Field, Section } from "@/features/settings/controls"
 export const SECTIONS: Section[] = [general, agent, access, model, extension, conversations, shortcuts, recovery, generation, server]
 
 /** Keys shown elsewhere (Skills, MCP pages) or deliberately not editable. */
-export const HIDDEN = new Set(["skills.disabled", "memory.enabled", "tools.interventions"])
+export const HIDDEN = new Set(["skills.disabled", "memory.enabled"])
 
 export function describedKeys(): Set<string> {
   return new Set(SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.fields.map((f) => f.key))))

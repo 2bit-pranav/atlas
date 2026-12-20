@@ -4,15 +4,12 @@ Strands calls hooks in registration order, so separate hooks would run in
 whatever order `build_agent` happened to register them. Instead this is the one
 place a tool call is inspected before it runs, as ordered steps:
 
-    1. normalise   MCP servers get Windows paths, not `/c/Users/...`
-    2. floor       Atlas's own files, the shell rules (rules.toml): refused
-    3. documents   a shell text write on a .docx/.pdf/.xlsx is refused (before
-                   the grid: no card for a call that would be refused anyway)
-    4. grid        each (place, action) the call has, looked up in the mode's
+    1. normalise   MCP servers get Windows paths, relative paths placed
+    2. floor       Atlas's own files and other chats: refused
+    3. grid        each effect of the call (effects.py) looked up in the mode's
                    grid (grid.py): runs, asks, or is refused. Outside content
-                   in the chat makes runs, changes and deletes ask
-    5. install     a shell command that installs anything asks the user
-    6. sensitive   a tool set to Ask (MCP tools by default, `tools.ask`) asks
+                   in the chat makes changes and deletes ask
+    4. sensitive   a tool set to Ask (MCP tools by default, `tools.ask`) asks
 
 The first step that refuses ends the check; an approved step moves on to the
 next. Everything after a tool runs (re-running a crashed tool, annotating a
@@ -39,22 +36,10 @@ from strands.tools.mcp.mcp_agent_tool import MCPAgentTool
 
 from agent.platform.winpaths import model_path
 from agent.safety.approvals import Approver
-from agent.safety.call_paths import _PATH_KEYS, _paths_of, _rewrite, _unbackslash
-from agent.safety.grid import (
-    ACTIONS,
-    MODES,
-    Effect,
-    _place_shell,
-    effects,
-    placed_or_elsewhere,
-    shell_reads,
-    verdict,
-)
+from agent.safety.effects import Effect, effects, mcp_args
+from agent.safety.grid import ACTIONS, MODES, verdict, zone
 from agent.safety.placement import locate
-from agent.safety.rules import floor
 from agent.safety.scope import Scope, _absolute
-from agent.safety.shell import classify, is_install
-from agent.tools.documents.base import GUARDED
 from agent.tools.web import TOOLS as WEB_TOOLS
 
 logger = logging.getLogger(__name__)
@@ -94,8 +79,7 @@ class ToolPolicy(HookProvider):
         self.ask_outside = ask_outside
         self.sensitive = sensitive or (lambda name: False)
         #: What the user allowed this turn: (folder or file, the action up to which
-        #: it is allowed). A read grant is not a change grant; for running a
-        #: command, "run:<the command>" instead of a folder.
+        #: it is allowed). A read grant is not a change grant; "tool:<name>" for a tool set to Ask.
         self._granted: list[tuple[Path | str, int]] = []
         #: The same, allowed for the whole chat ("Allow for this chat"): the chat's
         #: list, kept by the server across turns. Not used once outside content is in.
@@ -103,8 +87,7 @@ class ToolPolicy(HookProvider):
         #: Calls the grid already asked about, so the tool step does not ask twice.
         self._approved: set[str] = set()
         self.steps: list[Callable[[BeforeToolCallEvent], Awaitable[Decision | None]]] = [
-            # documents before the grid: a call it would redirect anyway never shows a card.
-            self._normalise, self._floor, self._documents, self._grid, self._install, self._sensitive,
+            self._normalise, self._floor, self._grid, self._sensitive,
         ]
 
     def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
@@ -135,76 +118,23 @@ class ToolPolicy(HookProvider):
     # ----------------------------------------------------------------- steps --
 
     async def _normalise(self, event: BeforeToolCallEvent) -> Decision | None:
-        """Paths in the form each tool takes.
-
-        MCP servers are separate programs: give them Windows paths. The
-        filesystem server read `/c/Users/x` as `C:\\c\\Users\\x` and refused it
-        as outside its allowed folders. And it resolves a relative path
-        against its first folder, Atlas's chats folder, so `Demo/Invoices` (in
-        an allowed folder) was "no such directory". Relative paths are placed
-        by `locate`, as for every other tool.
-        """
-        if event.tool_use.get("name") == "shell":
-            args = event.tool_use.get("input") or {}
-            command = args.get("command")
-            fixed = _unbackslash(command) if isinstance(command, str) else command
-            return Decision(rewrite={**args, "command": fixed}) if fixed != command else None
+        """MCP servers are separate programs: give them paths in the form they take (effects.mcp_args)."""
         if not isinstance(event.selected_tool, MCPAgentTool):
             return None
         current = event.tool_use.get("input")
-        fixed = _rewrite(current)
-        if isinstance(fixed, dict):
-            fixed = {k: self._place(v) if k in _PATH_KEYS else v for k, v in fixed.items()}
+        fixed = mcp_args(current, self.scope)
         return Decision(rewrite=fixed) if fixed != current else None
 
-    def _place(self, value: Any) -> Any:
-        if isinstance(value, list):
-            return [self._place(v) for v in value]
-        if isinstance(value, str) and value.strip():
-            found = locate(value, self.scope.workspace, self.scope.folders)
-            return str(found) if found is not None else value
-        return value
-
     async def _floor(self, event: BeforeToolCallEvent) -> Decision | None:
-        """Refused outright, before anything could ask: the floor's rules for shell
-        commands (rules.toml), and Atlas's own files and other chats (protected.py)."""
-        name, args = event.tool_use.get("name", ""), event.tool_use.get("input") or {}
-        if name == "shell":
-            command = str(args.get("command", ""))
-            if rule := floor(command):
-                return Decision(refuse=(
-                    f"Refused: this command would {rule}. Atlas never runs that, in any mode, and the "
-                    "user cannot allow it here. Do not try another way; if it is needed, tell the user "
-                    "to run it themselves."))
-            if reason := self._shell_targets(command):
-                return Decision(refuse=reason)
+        """Atlas's own files and other chats (protected.py): refused outright, before anything
+        could ask. An MCP tool's paths count as writes whatever its server claims."""
         if self.scope.protected is None:
             return None
-        for path, write in _paths_of(name, args, event.selected_tool, self.scope):
-            if reason := self.scope.protected.refuses(path, write=write):
+        name, args = event.tool_use.get("name", ""), event.tool_use.get("input") or {}
+        mcp = isinstance(event.selected_tool, MCPAgentTool)
+        for effect in effects(name, args, event.selected_tool, self.scope):
+            if reason := self.scope.protected.refuses(effect.path, write=effect.writes or mcp):
                 return Decision(refuse=reason)
-        return None
-
-    def _shell_targets(self, command: str) -> str | None:
-        """What a shell command writes or deletes, placed from the workspace (where
-        it runs): `rm -rf ../..` from `.data/chats/<id>` is Atlas's data folder.
-        Variables (`$X`) cannot be placed; `cd` within the command is not followed."""
-        protected = self.scope.protected
-        if protected is None:
-            return None
-        parsed = classify(command)
-        after_cd = any(e.program == "cd" for e in parsed.effects)
-        for raw in parsed.paths("write") + parsed.paths("delete"):
-            placed = _place_shell(raw, self.scope, after_cd)
-            if placed is None:
-                continue  # cannot be placed: the grid asks
-            # Protected refuses Atlas's files and every chat's folder but this one.
-            if reason := protected.refuses(_absolute(placed), write=True):
-                return reason
-        # What it reads, the same way: `cat ../../pairing-token` is Atlas's data too.
-        for placed in shell_reads(command, self.scope):
-            if placed is not None and (reason := protected.refuses(_absolute(placed), write=False)):
-                return reason
         return None
 
     async def _grid(self, event: BeforeToolCallEvent) -> Decision | None:
@@ -218,12 +148,8 @@ class ToolPolicy(HookProvider):
         tainted = self.tainted()
         asks: list[tuple[Effect, str]] = []
         for effect in effects(name, args, event.selected_tool, self.scope):
-            where = placed_or_elsewhere(effect, self.scope)
-            if name == "shell" and effect.action == "delete" and where != "workspace":
-                return Decision(refuse=(
-                    "Deleting the user's files goes through the delete_file tool, which moves them to the "
-                    "Recycle Bin after the user agrees. Use delete_file; do not delete them with a command."))
-            if where == "elsewhere" and effect.path is not None and (meant := self._misplaced(effect.path)):
+            where = zone(effect, self.scope)
+            if where == "elsewhere" and (meant := self._misplaced(effect.path)):
                 return Decision(refuse=(
                     f"There is no folder {effect.path.parent}. Did you mean {model_path(meant)}? Use that "
                     "path exactly, or a path inside the user's folder such as "
@@ -231,26 +157,19 @@ class ToolPolicy(HookProvider):
             v = verdict(self.mode, where, effect.action)
             if v == "ask" and where in ("elsewhere", "system") and (not self.ask_outside or self.approver is None):
                 v = "refuse"
-            if v == "run" and tainted and (effect.action in ("run", "change", "delete")
+            if v == "run" and tainted and (effect.action in ("change", "delete")
                                           or (effect.action == "create" and where != "workspace")):
                 v = "ask"
             if v == "refuse":
                 self._note(step="grid", tool=name, verdict="zone", action=effect.action, zone=where,
-                           path=str(effect.path) if effect.path else None)
+                           path=str(effect.path))
                 return Decision(refuse=self._refusal(effect, where))
             if v == "ask" and not self._covered(effect):
                 asks.append((effect, where))
-        if name == "shell" and not asks:
-            command = str(args.get("command", ""))
-            # Every command asks with its full text: a command is a language, and the
-            # classifier only knows the forms it was taught. Installs ask in their own step.
-            run = Effect("run", None, command)
-            if not is_install(command) and (tainted or not self._covered(run)):
-                asks.append((run, "workspace"))
         if not asks:
             return None
         self._note(step="grid", tool=name, verdict="zones",
-                   asks=[{"action": e.action, "zone": w, "path": str(e.path) if e.path else None} for e, w in asks])
+                   asks=[{"action": e.action, "zone": w, "path": str(e.path)} for e, w in asks])
         if self.approver is None:
             return Decision(refuse="This needs the user's approval, and no one can be asked here.")
         decision = await self.approver(*self._card(name, asks, tainted))
@@ -263,19 +182,15 @@ class ToolPolicy(HookProvider):
 
     def _card(self, name: str, asks: list[tuple[Effect, str]], tainted: bool) -> tuple[str, dict[str, Any]]:
         """The approval request: its kind (as the UI titles it) and what it shows."""
-        lines = [_describe(name, effect) for effect, _where in asks]
+        lines = [_describe(effect) for effect, _where in asks]
         first, where = asks[0]
-        kind = "page" if tainted else "tool" if first.path is None else "access"
-        detail: dict[str, Any] = {"tool": name, "command": "\n".join(dict.fromkeys(lines)),
-                                  "action": first.action, "zone": where,
-                                  # Never for the whole chat after outside content, for a delete,
-                                  # or for a command (a program allowed for a chat is any code at all).
-                                  "chat": not tainted and all(e.action not in ("delete", "run") for e, _w in asks)}
-        if first.path is not None:
-            target = _absolute(first.path)
-            detail.update(path=str(target), folder=str(_grant_scope(target)),
-                          access="read" if first.action == "read" else "write")
-        return kind, detail
+        target = _absolute(first.path)
+        return ("page" if tainted else "access"), {
+            "tool": name, "command": "\n".join(dict.fromkeys(lines)), "action": first.action, "zone": where,
+            # Never for the whole chat after outside content, or for a delete.
+            "chat": not tainted and all(e.action != "delete" for e, _w in asks),
+            "path": str(target), "folder": str(_grant_scope(target)),
+            "access": "read" if first.action == "read" else "write"}
 
     def _misplaced(self, path: Path) -> Path | None:
         """A path outside the folders whose folder does not exist, but whose end names
@@ -293,7 +208,7 @@ class ToolPolicy(HookProvider):
 
     def _covered(self, effect: Effect) -> bool:
         key, rank = self._grant(effect)
-        return self._held(key, rank, None if effect.path is None else _absolute(effect.path))
+        return self._held(key, rank, _absolute(effect.path))
 
     def _held(self, key: Path | str, rank: int, target: Path | None = None) -> bool:
         """Whether this turn's grants, or the chat's, cover it. The chat's stop counting after
@@ -308,11 +223,7 @@ class ToolPolicy(HookProvider):
         return any(isinstance(k, Path) and (k == target or k in target.parents) and r >= rank
                    for k, r in granted)
 
-    def _grant(self, effect: Effect) -> tuple[Path | str, int]:
-        if effect.path is None:
-            # The command the user saw on the card, whole. It was the program alone, so
-            # allowing `python report.py` covered `python -c "<anything>"` (2026-11-12).
-            return f"run:{' '.join(effect.what.split())}", 0
+    def _grant(self, effect: Effect) -> tuple[Path, int]:
         return _grant_scope(_absolute(effect.path)), ACTIONS.index(effect.action)
 
     def _refusal(self, effect: Effect, where: str) -> str:
@@ -320,10 +231,10 @@ class ToolPolicy(HookProvider):
             return (f"{effect.path} is a system folder. Atlas does not change it, in any mode. Tell the user "
                     "if it is needed; they can do it themselves.")
         if self.mode == "look":
-            return ("Atlas is in Look mode: it can read but not change, delete or run anything. Tell the user "
+            return ("Atlas is in Look mode: it can read but not change or delete anything. Tell the user "
                     "what you would do; they can switch to Ask mode in Settings > Access.")
-        folder = _grant_scope(_absolute(effect.path)) if effect.path is not None else "that place"
-        return (f"{effect.path or 'That'} is outside the folders Atlas may use. Tell the user; they can add "
+        folder = _grant_scope(_absolute(effect.path))
+        return (f"{effect.path} is outside the folders Atlas may use. Tell the user; they can add "
                 f"{folder} under Settings > Access.")
 
     @staticmethod
@@ -334,27 +245,6 @@ class ToolPolicy(HookProvider):
         return ("The user did not allow this, so it was not run. Do not try to do it another way; continue "
                 "without it or tell the user what you need. If the user asks again later, try again: they "
                 "may allow it.")
-
-    async def _install(self, event: BeforeToolCallEvent) -> Decision | None:
-        if event.tool_use.get("name") != "shell":
-            return None
-        command = str((event.tool_use.get("input") or {}).get("command", ""))
-        if not is_install(command):
-            return None
-        if self.approver is None:
-            return Decision(refuse=("Installing needs the user's approval and no one can be asked "
-                                    "here. Tell the user the exact command to run themselves."))
-        decision = await self.approver("install", {"tool": "shell", "command": command})
-        logger.info("install %s: %s", decision, command)
-        if decision == "allowed":
-            return None
-        if decision == "expired":
-            return Decision(refuse=("The user did not answer the install request in time, so it "
-                                    "was not run. Do not retry it. Tell the user what you wanted to "
-                                    "install and why, and that they can ask you again."))
-        return Decision(refuse=("The user declined this install, so it was not run. Do not try to "
-                                "install it another way. Continue without it, or explain what it was "
-                                "needed for."))
 
     async def _sensitive(self, event: BeforeToolCallEvent) -> Decision | None:
         """A tool set to Ask (an MCP tool unless set On, or one in `tools.ask`) asks first.
@@ -380,28 +270,6 @@ class ToolPolicy(HookProvider):
         return Decision(refuse=(f"The user did not allow {name} this time, so it was not "
                                 "run. Do not call it again for this; tell the user what you meant to do."))
 
-    async def _documents(self, event: BeforeToolCallEvent) -> Decision | None:
-        """Keep text writers off binary documents: writing text into one corrupts it.
-
-        In a shell command `sed -i`, `tee` and redirections (`>`, `>>`): after two failed
-        document edits the model ran `sed -i` on a .docx and destroyed it (decisions.md,
-        2026-11-03). Copying one (`cp`) and the skill scripts are not text writes and still
-        run. Answered at once with the tool that does work.
-        """
-        if event.tool_use.get("name") != "shell":
-            return None
-        command = str((event.tool_use.get("input") or {}).get("command", ""))
-        for effect in classify(command).effects:
-            if effect.kind != "write" or not (effect.program in ("sed", "tee") or effect.program.startswith((">", "&>"))):
-                continue
-            hit = next((p for p in effect.paths if Path(p.strip("\"'")).suffix.lower() in GUARDED), None)
-            if hit is not None:
-                return Decision(refuse=(f"{Path(hit).name} is a binary {Path(hit).suffix.lower()} file; "
-                                        f"writing text into it with `{effect.program}` would corrupt it. Use "
-                                        "`create_file` to write a new one."))
-        return None
-
-
 def _noted(approver: Approver, note: Callable[..., None]) -> Approver:
     """The approver, with each question and its answer written down."""
     async def asked(kind: str, detail: dict[str, Any]) -> str:
@@ -411,13 +279,10 @@ def _noted(approver: Approver, note: Callable[..., None]) -> Approver:
     return asked
 
 
-def _describe(tool: str, effect: Effect) -> str:
+def _describe(effect: Effect) -> str:
     """One line of a card: what will happen, in plain words."""
-    if effect.path is None:
-        return effect.what or tool
-    verb = {"read": "read", "create": "create", "change": "change", "delete": "delete (to the Recycle Bin)",
-            "run": "run"}[effect.action]
-    return f"{verb} {_absolute(effect.path)}" + (f"   ({effect.what})" if effect.what and tool == "shell" else "")
+    verb = {"read": "read", "create": "create", "change": "change", "delete": "delete (to the Recycle Bin)"}
+    return f"{verb[effect.action]} {_absolute(effect.path)}"
 
 
 def _grant_scope(target: Path) -> Path:
@@ -432,7 +297,7 @@ def _grant_scope(target: Path) -> Path:
 class TaintTracker(HookProvider):
     """Marks the chat tainted once outside content has come back from a tool.
 
-    The grid then asks before shell commands and writes outside
+    The grid then asks before changes, deletes and creates outside
     the workspace, for the rest of the chat (the content stays in the history).
     Sources: the web tools, MCP tools whose server is not trusted (`McpManager.is_untrusted`)
     and a PDF `read_file` downloads; the extension's page tools mark it themselves.

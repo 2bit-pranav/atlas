@@ -9,7 +9,7 @@ In `create_file`'s Markdown, a reference on its own line becomes a table:
     {{orders.csv sql: SELECT ...}}     a query over a CSV file (the table is named after it)
 
 Retyped, the data came out wrong: a total of 6,776.70 for 7,260.44, rows dropped
-or changed (2026-11-12). Each file is checked like any read (`call_paths`, `grid`).
+or changed (2026-11-12). Each file is checked like any read (safety/effects.py).
 """
 
 from __future__ import annotations

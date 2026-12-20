@@ -1,5 +1,5 @@
-"""The tool policy (agent/safety/policy.py): access, approvals, installs, taint,
-the documents step and path rewrites. The permission grid itself: test_grid.py."""
+"""The tool policy (agent/safety/policy.py): access, approvals, taint and path
+rewrites. The permission grid itself: test_grid.py."""
 
 from __future__ import annotations
 
@@ -7,10 +7,8 @@ import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 from helpers import Asked, mcp_tool
 
-from agent.safety.call_paths import _shell_paths
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
 
@@ -71,27 +69,6 @@ def test_readable_roots_are_read_only(tmp_path) -> None:
     assert _run(policy, _event("create_file", {"path": (skills / "x.md").as_posix()})).cancel_tool
 
 
-def test_shell_paths_are_found_quoted_and_bare() -> None:
-    cmd = 'python "/c/My Docs/a.py" --out=C:/tmp/o.txt \'D:\\x y\\z\' /tmp/ok | grep /usr/bin'
-    assert _shell_paths(cmd) == ["/c/My Docs/a.py", "C:/tmp/o.txt", "D:\\x y\\z"]
-
-
-def test_shell_outside_path_asks(tmp_path) -> None:
-    asked = Asked("denied")
-    event = _run(_policy(tmp_path, approver=asked), _event("shell", {"command": "dir C:/Windows/System32"}))
-    assert event.cancel_tool and asked.calls[0][0] == "access"
-
-
-def test_install_asks_and_respects_the_answer(tmp_path) -> None:
-    for answer, refused in (("allowed", False), ("denied", "declined"), ("expired", "in time")):
-        asked = Asked(answer)
-        event = _run(_policy(tmp_path, approver=asked), _event("shell", {"command": "pip install openpyxl"}))
-        assert asked.calls[0][0] == "install"
-        assert (event.cancel_tool is False) if not refused else refused in event.cancel_tool
-    no_one = _run(_policy(tmp_path), _event("shell", {"command": "npm install -g x"}))
-    assert "run themselves" in no_one.cancel_tool
-
-
 def test_mcp_paths_are_normalised_then_checked(tmp_path) -> None:
     asked = Asked()
     policy = _policy(tmp_path, approver=asked)
@@ -114,16 +91,6 @@ def test_sensitive_mcp_tool_asks(tmp_path) -> None:
     assert asked.calls[0][0] == "tool" and "did not allow" in event.cancel_tool
 
 
-def test_documents_refused_after_access(tmp_path) -> None:
-    policy = _policy(tmp_path, approver=Asked())
-    write = _run(policy, _event("shell", {"command": "sed -i s/a/b/ report.docx"}))
-    assert "would corrupt it" in write.cancel_tool
-    # A denied access check refuses before the document step is reached.
-    outside = _run(_policy(tmp_path, approver=Asked("denied")),
-                   _event("read_file", {"path": (tmp_path / "x.pdf").as_posix()}))
-    assert "did not allow" in outside.cancel_tool
-
-
 # ------------------------------------------------------------ normalise --
 
 
@@ -132,15 +99,6 @@ def test_pasted_windows_path_works_in_file_tools(tmp_path) -> None:
     inside = str(tmp_path / "docs" / "notes.txt")                 # C:\Users\...\notes.txt
     event = _run(policy, _event("read_file", {"path": inside}))
     assert event.cancel_tool is False                             # Atlas's tools place a Windows path themselves
-
-
-def test_unquoted_backslash_paths_in_shell_become_forward_slashes(tmp_path) -> None:
-    policy = _policy(tmp_path, approver=Asked())
-    event = _run(policy, _event("shell", {"command": "dir docs && echo 'C:\\keep\this'"}))
-    assert event.tool_use["input"]["command"] == "dir docs && echo 'C:\\keep\this'"
-    inside = str(tmp_path / "docs")
-    event = _run(policy, _event("shell", {"command": f"dir {inside}"}))
-    assert "\\" not in event.tool_use["input"]["command"]
 
 
 def test_relative_mcp_path_is_placed_in_an_allowed_folder(tmp_path) -> None:
@@ -153,24 +111,15 @@ def test_relative_mcp_path_is_placed_in_an_allowed_folder(tmp_path) -> None:
 # ------------------------------------------------------------------ taint --
 
 
-def test_after_reading_a_page_shell_and_outside_writes_ask(tmp_path) -> None:
+def test_after_reading_a_page_outside_writes_ask(tmp_path) -> None:
     asked = Asked("denied")
     policy = _policy(tmp_path, approver=asked, tainted=lambda: True)
-    shell = _run(policy, _event("shell", {"command": "echo hi"}))
-    assert asked.calls[-1][0] == "page" and "outside content" in shell.cancel_tool
     write = _run(policy, _event("create_file", {"path": (tmp_path / "docs" / "x.txt").as_posix(), "content": "x"}))
-    assert asked.calls[-1][0] == "page" and write.cancel_tool
+    assert asked.calls[-1][0] == "page" and "outside content" in write.cancel_tool
     # The chat's own workspace stays writable.
     calls = len(asked.calls)
     assert _run(policy, _event("create_file", {"path": "notes.txt", "content": "x"})).cancel_tool is False
     assert len(asked.calls) == calls
-
-
-def test_installs_still_ask_as_installs_when_tainted(tmp_path) -> None:
-    asked = Asked("allowed")
-    policy = _policy(tmp_path, approver=asked, tainted=lambda: True)
-    assert _run(policy, _event("shell", {"command": "pip install rich"})).cancel_tool is False
-    assert [k for k, _ in asked.calls] == ["install"]
 
 
 # ------------------------------------------------------ escapes --
@@ -208,18 +157,6 @@ def test_locate_never_leaves_the_folder_it_searches(tmp_path) -> None:
     assert locate("sub/../../secret.txt", tmp_path / "ws", []) is None
 
 
-def test_trailing_dotdot_in_shell_is_not_stripped(tmp_path) -> None:
-    """`rstrip(".,)")` turned `allowed/..` into `allowed/`, which passed."""
-    asked = Asked("denied")
-    allowed = (tmp_path / "docs").as_posix()
-    event = _run(_policy(tmp_path, approver=asked), _event("shell", {"command": f"rm -rf {allowed}/.."}))
-    assert event.cancel_tool and "delete_file" in event.cancel_tool   # outside the workspace: never by shell
-    # Ordinary punctuation after a path is still trimmed.
-    asked = Asked("denied")
-    event = _run(_policy(tmp_path, approver=asked), _event("shell", {"command": f"ls {allowed}/a.txt,"}))
-    assert [kind for kind, _ in asked.calls] == ["tool"]     # the command's card only: a.txt is in the folder
-
-
 # ------------------------------------------------------- exact grants --
 
 
@@ -254,27 +191,6 @@ def test_a_file_at_a_drive_root_or_home_grants_only_itself(tmp_path, monkeypatch
     root = Path(tmp_path.anchor)
     _run(policy, _event("read_file", {"path": (root / "x.txt").as_posix()}))
     assert Path(asked.calls[-1][1]["folder"]) == (root / "x.txt").resolve()
-
-
-@pytest.mark.parametrize("command", [
-    "sed -i 's/23 days/18 days/' suppliers.docx",
-    "echo hi > report.pdf",
-    "cat notes.txt >> book.xlsx",
-    "echo x | tee deck.pptx",
-])
-def test_shell_text_writes_into_binary_documents_are_refused(tmp_path, command) -> None:
-    """The model ran `sed -i` on a .docx after edit_document failed, and destroyed it."""
-    event = _run(_policy(tmp_path, approver=Asked()), _event("shell", {"command": command}))
-    assert event.cancel_tool and "would corrupt it" in event.cancel_tool and "create_file" in event.cancel_tool
-
-
-@pytest.mark.parametrize("command", [
-    "cp a.pdf b.pdf",
-    'python "$ATLAS_SKILLS/pdf/scripts/merge_pdf.py" out.pdf a.pdf b.pdf',
-    "sed -i 's/a/b/' notes.txt",
-])
-def test_copies_scripts_and_text_edits_still_run(tmp_path, command) -> None:
-    assert _run(_policy(tmp_path, approver=Asked()), _event("shell", {"command": command})).cancel_tool is False
 
 
 def test_an_unknown_tool_is_left_to_strands(tmp_path) -> None:
