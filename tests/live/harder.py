@@ -1,7 +1,7 @@
 """The harder document tasks (tag `hard`): from the evaluation of 2026-11-12.
 
 The suite's writing tasks passed 10/10 and were small. These five failed in 13
-of 19 runs (benchmarks/2026-11-12-harder-documents). Their graders open the file
+of 19 runs. Their graders open the file
 and check its structure: the evaluation's string matching passed a handbook
 that held the reader's marks as text and no table.
 

@@ -4,39 +4,63 @@ version = "0.0.0"
 description = "Atlas: a local agent on Strands and llama.cpp"
 requires-python = ">=3.14,<3.15"
 
-# Dependency *intent* lives in requirements.in; the exact resolved set is
-# committed as requirements.lock.txt.
+dependencies = [
+    # agent
+    "strands-agents==1.58.0",
+    "strands-harness==0.3.1",
+    "pydantic>=2.13",
+    "httpx>=0.28",
+    "pyyaml>=6.0",             # SKILL.md front matter
+    # backend
+    "fastapi>=0.143",
+    "uvicorn>=0.54",
+    "python-multipart>=0.0.32", # uploads
+    # reading files
+    "pypdfium2>=5.0",
+    "rapidocr>=3.0",
+    "onnxruntime>=1.20",       # rapidocr's runtime
+    "python-docx>=1.2",
+    "openpyxl>=3.1",
+    "duckdb>=1.5.6",           # SQL over a workbook's sheets
+    "pillow>=12.0",
+    # writing files
+    "reportlab>=4.0",          # Markdown -> PDF
+    "markdown-it-py>=3.0",
+    "python-dateutil>=2.9",    # the dates tool
+    # safety
+    "tree-sitter>=0.26",       # parsing shell commands
+    "tree-sitter-bash>=0.25",
+    # command line
+    "rich>=13",
+    "psutil>=7.0",             # process identity for atlas stop
+]
 
-# The command stays `atlas` -- that is the product, and it is what the docs
-# and the muscle memory both use. Only the importable package was renamed,
-# atlas -> agent, so that the repository folder and the Python package do not
-# collide.
+# Checks only (python tests/check.py). A skill's own needs are in its requirements.txt.
+[project.optional-dependencies]
+dev = ["ruff==0.17.3", "pyright==1.1.414", "pytest>=8.0"]
+
+# requirements.lock.txt is the resolved set: uv pip compile pyproject.toml --extra dev -o requirements.lock.txt
+
 [project.scripts]
 atlas = "agent.cli.main:main"
 
-# Declared explicitly, not auto-discovered. Flat-layout discovery walks the
-# working directory and helpfully offered to package `data/` and `samples/`
-# as top-level modules the moment the package was renamed -- both are
-# generated, and neither belongs in a wheel. Naming the package removes the
-# guesswork and makes the install independent of what else is on disk.
+# Named, so data folders at the root are never packaged.
 [tool.setuptools.packages.find]
 include = ["agent*", "server*"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+cache-dir = ".cache/ruff"
 
 [tool.ruff.lint]
-# Explicit, so a ruff upgrade never changes what fails. Pyflakes and
-# pycodestyle errors, import order, pyupgrade and bugbear (likely bugs). Line
-# length is not enforced: the code wraps for meaning, not at a column.
+# Pinned rule set: errors, import order, pyupgrade, bugbear. Line length is not enforced.
 select = ["E", "F", "W", "I", "UP", "B"]
 # UP042 (str+Enum -> StrEnum) would change how settings tiers print.
 ignore = ["E501", "UP042"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Offline tests only: `tests/live/` and `tests/bench.py` need the real model
-# and are run by hand (see tests/README.md).
+# Offline tests only; tests/live/ needs the real model (tests/README.md).
 norecursedirs = ["live"]
 cache_dir = ".cache/pytest"

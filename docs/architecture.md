@@ -1,6 +1,6 @@
 # Architecture
 
-How Atlas works today. Why it works this way is in [docs/decisions.md](docs/decisions.md);
+How Atlas works today. Why it works this way is in [docs/decisions.md](decisions.md);
 module-by-module detail is in each folder's `AGENTS.md`.
 
 ```

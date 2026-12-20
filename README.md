@@ -11,7 +11,7 @@ machine, and nothing leaves it except web searches you allow.
   pipelines, a permission grid and guardrails, an HTTP API and a web UI.
 - **UI:** a React web app, and an Edge side panel that works on the page you are on.
 
-How it works: [ARCHITECTURE.md](ARCHITECTURE.md). Why: [docs/decisions.md](docs/decisions.md).
+How it works: [docs/architecture.md](docs/architecture.md). Why: [docs/decisions.md](docs/decisions.md).
 Measured progress: [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).
 
 ## Install (Windows)
@@ -24,7 +24,7 @@ py -3.14 -m venv .venv
 .venv\Scripts\pip install -r requirements.lock.txt -r skills/pdf/requirements.txt ^
     -r skills/docx/requirements.txt -r skills/xlsx/requirements.txt
 .venv\Scripts\pip install -e . --no-deps          # provides the `atlas` command
-copy settings.example.json settings.json
+copy docs\settings.example.json settings.json
 ```
 
 Put a model in `llm/`, one folder each with its `.gguf` (and an `mmproj` file for

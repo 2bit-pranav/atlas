@@ -6,7 +6,7 @@ rejected, and most of what Atlas does instead is code where an agent would ask
 the model. Each entry says what was decided and the evidence. Superseded
 entries are deleted, not struck through: git has the history, and
 [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md) has the measurements.
-How the system works today is in [ARCHITECTURE.md](../ARCHITECTURE.md).
+How the system works today is in [architecture.md](architecture.md).
 
 When a decision changes, rewrite its entry. Add an entry only for something a
 future change could plausibly undo by accident.
@@ -556,6 +556,22 @@ uploads.
 video has them, else one call whose times are limited to the transcript's.
 
 ---
+
+## The codebase
+
+**Streamline: names say the job, one way per thing, no remnants (2026-12-20).**
+After editing was removed the code carried the shapes of earlier designs. Plan,
+from an audit checked claim by claim and an architecture review: one word per
+idea (docs/glossary.md); folders by area, files by job; modules deepened where
+logic was spread (one tool-call gate that works out a call's effects once and
+runs every check in an order held by code; chat operations that own the chat
+tree; running a turn as one module with the model, approvals and page calls
+plugged in from outside; taint as one per-chat object; `read_file` split by
+file kind); the built-in `shell` and everything only it used deleted (off by
+default; skills run through `run_skill`). Benchmark runs older than the model
+choice are deleted (numbers kept in BENCHMARKS.md), dependencies live in
+pyproject.toml, and `extension/` is frozen and out of CI until its scope is
+decided. Tagged `pre-streamline` at the start.
 
 ## Tests
 

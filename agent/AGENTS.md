@@ -2,7 +2,7 @@
 
 Everything that decides what the model is given, what it may do, and how a
 conversation is stored. The server imports this; this never imports the server.
-How a turn flows through it end to end is in [ARCHITECTURE.md](../ARCHITECTURE.md);
+How a turn flows through it end to end is in [docs/architecture.md](../docs/architecture.md);
 why, in [docs/decisions.md](../docs/decisions.md).
 
 ```

@@ -39,8 +39,8 @@ def text_of(result: Any) -> str:
 
 
 def settings_file(tmp_path: Path) -> Path:
-    """settings.example.json with its data and MCP config inside `tmp_path`."""
-    settings = json.loads((ROOT / "settings.example.json").read_text(encoding="utf-8"))
+    """docs/settings.example.json with its data and MCP config inside `tmp_path`."""
+    settings = json.loads((ROOT / "docs" / "settings.example.json").read_text(encoding="utf-8"))
     settings["paths"] = {"data_dir": str(tmp_path / "data")}
     settings["mcp"]["config"] = str(tmp_path / "mcp.json")
     path = tmp_path / "settings.json"

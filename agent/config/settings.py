@@ -443,7 +443,7 @@ def load_settings(path: Path) -> Settings:
     p = Path(path)
     if not p.exists():
         raise SettingsError(
-            f"no settings file at {p}. Copy settings.example.json to settings.json."
+            f"no settings file at {p}. Copy docs/settings.example.json to settings.json."
         )
     try:
         return parse_settings(json.loads(p.read_text(encoding="utf-8")))

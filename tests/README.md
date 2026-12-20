@@ -45,7 +45,7 @@ failures are listed on the run's summary page), and so should you before a commi
 | `helpers.py` | shared: a recording approver, an MCP tool, a settings file for a throwaway Atlas |
 | `test_suite_graders.py` | the live suite's graders: each passes a right answer and fails a wrong one |
 | `client/src/**/*.test.ts(x)` | the web UI (vitest): the store's page calls; tool calls and reasoning drawn collapsed |
-| `extension/lib/**/*.test.ts` | the extension (vitest): pairing only with its own Atlas, typed field values never listed |
+| `extension/lib/**/*.test.ts` | the extension (vitest), run by hand: the extension is frozen and not in check.py or CI |
 
 A test for a known, not yet fixed bug is marked `xfail(strict=True)`, its
 reason saying what is wrong. The fix removes the marker; strict

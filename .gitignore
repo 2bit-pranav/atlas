@@ -1,80 +1,54 @@
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-.Python
+*.egg-info/
 build/
 dist/
-*.egg-info/
-.eggs/
 .venv/
-venv/
 .pytest_cache/
 .ruff_cache/
-.mypy_cache/
-.coverage
-htmlcov/
 
-# Runtime state: written by `atlas up`, machine-specific, never committed.
+# Tool caches (pytest, ruff)
+.cache/
+
+# Everything Atlas writes at run time: database, snapshots, workspaces, logs, launch record
+.data/
 launched.json
 launched.json.tmp
 restart.request
 restart.json
+*.log
 
-# Everything Atlas generates: atlas.db, Strands snapshots, and each chat's
-# uploads and workspace (paths.data_dir). `data/` is the pre-refactor location.
-.data/
-data/
-workspace/
-
-# MCP server config: may hold API keys for remote servers. Per machine.
-mcp.json
-
-# Strands' own snapshot tree (.agent/sessions/<chat>/...). Written relative to
-# the process working directory, so it lands at the repo root when the backend
-# is launched from there. This is conversation history, not source: committing
-# it would bury every message and tool result in the diff. `tests/.agent` is
-# covered by the same rule -- it was branch-leak evidence, and it is evidence
-# only if something can still go wrong.
+# Strands' snapshot tree when a process runs from the repo root
 .agent/
 **/.agent/
 
-# Generated test corpus: `python -m agent.ingest.samples` rebuilds it byte for
-# byte from agent/ingest/samples.py, so committing it would only create merge
-# conflicts on a directory that is derived output.
-samples/
-
-# Model weights: ~6.5 GB of GGUF. Never in git. Individual files run to
-# 2.6 GB, far past GitHub's 100 MB hard limit, and the git-lfs free tier
-# (1 GB storage, 1 GB/month bandwidth) is exhausted by a single push. The
-# directory is ignored outright rather than by extension so that a new model
-# dropped in later is also excluded by default.
+# Per machine: model weights, settings with local paths, MCP config that may hold keys
 llm/
-
-# Local configuration. settings.json holds absolute paths to this machine's
-# GGUF and mmproj, so it is per-machine by nature. settings.example.json is
-# the committed template; copy it and fill in the two paths.
 settings.json
 settings.local.json
-# Per-test settings files written by the probe scripts in %TEMP%\atlas_spikes.
-# Each one is a copy of settings.json with one key changed, so committing any of
-# them would only risk a stale path ending up in a real config.
 settings_*.json
-
-# Local secrets / overrides
+mcp.json
 .env
 .env.*
 
-# Logs. samples/server.log is covered by samples/ above; this catches the
-# launcher and backend writing into the working directory.
-*.log
+# Generated test corpus (python -m agent.ingest.samples)
+samples/
 
-# Stray exports. The SQL guard blocks `COPY ... TO`, but the escape test in
-# L4 proved DuckDB's read_only is not a boundary, so a stray artifact landing
-# in the repo root is worth never committing by accident.
-*.csv.bak
-/atlas_escape*
-/out.csv
+# Only the bundled skills are tracked; installed ones are per machine
+skills/*
+!skills/AGENTS.md
+!skills/_shared.py
+!skills/pdf/
+!skills/docx/
+!skills/xlsx/
+
+# Benchmark traces stay local; summaries and results.json are committed
+benchmarks/*/traces/
+
+# Generated or dumped at the root
+graphify-out/
+/*.xml
 
 # Editors and OS
 .vscode/
@@ -84,21 +58,3 @@ settings_*.json
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# Skills: only Atlas's bundled core is tracked. Skills installed from skills.sh,
-# GitHub or a zip are per-machine (they carry .atlas-source.json) and stay out.
-skills/*
-!skills/AGENTS.md
-!skills/_shared.py
-!skills/pdf/
-!skills/docx/
-!skills/xlsx/
-
-# Tool caches.
-.cache/
-
-# Benchmark traces stay local; summaries and results.json are committed (benchmarks/BENCHMARKS.md)
-benchmarks/*/traces/
-
-# graphify knowledge graph: generated (and cached) by /graphify, rebuilt on demand
-graphify-out/

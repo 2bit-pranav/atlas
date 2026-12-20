@@ -2,7 +2,7 @@
 
     python tests/check.py            # all
     python tests/check.py py         # Python only (ruff, pyright, pytest)
-    python tests/check.py ts         # TypeScript only (client, extension)
+    python tests/check.py ts         # TypeScript only (client)
 
 Exit code 0 only when everything passes. Pyright is a ratchet: the count of
 errors may not rise above PYRIGHT_BASELINE (the count when it was introduced);
@@ -76,9 +76,7 @@ CHECKS = {
     "ts": [("client tsc", lambda: _npx("client", "tsc", "-b", "--noEmit")),
            # Errors only: the remaining warnings are known (see oxlint's output).
            ("client oxlint", lambda: _npx("client", "oxlint")),
-           ("client vitest", lambda: _npx("client", "vitest", "run")),
-           ("extension tsc", lambda: _npx("extension", "tsc", "--noEmit")),
-           ("extension vitest", lambda: _npx("extension", "vitest", "run"))],
+           ("client vitest", lambda: _npx("client", "vitest", "run"))],
 }
 
 

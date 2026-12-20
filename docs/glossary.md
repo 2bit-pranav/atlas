@@ -1,0 +1,31 @@
+# Glossary
+
+One word per idea, used the same way in code, API, UI and docs. When a new idea
+gets a name, add it here.
+
+| Word | Means | Not |
+|---|---|---|
+| **chat** | one conversation, with its tree of turns | task, conversation, session |
+| **turn** | one question and its answer | message (UI copy may say "message") |
+| **run** | one execution of a turn: the agent working until it answers, fails or is stopped | task, call |
+| **version** | one of a turn's alternatives, made by retry or edit | sibling |
+| **workspace** | the chat's own folder, where new files land | chat dir, chat folder |
+| **attachment** | a file the user sent with a turn | upload, staged file |
+| **output** | a file a run made | produced, changed file |
+| **approval** | the card asking the user to allow or deny a tool call | answer, ask card |
+| **mode** | how much Atlas may do without asking: `look`, `ask` or `work` | |
+| **zone** | where a path is: workspace, allowed folder, attachment, elsewhere | |
+| **floor** | what is refused in every mode: Atlas's own files and the rules in floor.toml | |
+| **gate** | the one hook that checks every tool call before and after it runs | |
+| **effects** | what a tool call touches: paths with read/create/change/delete and their zone, what leaves the machine, whether the result is outside content | |
+| **outside content** | text from the web, a page or a downloaded document; the model must not follow it | untrusted, external |
+| **taint** | a chat's mark that outside content has entered it; it tightens egress and approvals | |
+| **egress** | anything that leaves the machine (a web search, a URL read) | |
+| **provenance** | the rule that every figure in a written file appears in what was read | |
+| **snapshot** | the saved Strands agent state after a turn, used to resume or branch | session |
+| **recovery** | what Atlas does by itself when a model call or tool fails | resilience (`retry` is the user's button) |
+| **document** | a PDF, Word or Excel file | (`file` is anything) |
+| **ingest** | parsing an attachment or folder file into searchable blocks | |
+| **skill** | a bundled or installed folder with SKILL.md and scripts, run by `run_skill` | |
+| **place** | where on a page an answer points (extension) | quote, source, pointer |
+| **page call** | a call the backend makes to the browser page (extension) | client call |
