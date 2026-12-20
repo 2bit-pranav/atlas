@@ -141,6 +141,11 @@ class Run:
         self.emit({"type": "approval_result", "id": approval_id, "decision": decision})
         return decision
 
+    def view(self) -> dict[str, Any]:
+        """What the API returns for a run."""
+        return {"id": self.id, "chat_id": self.chat_id, "turn_id": self.turn_id, "status": self.status,
+                "tokens_per_second": self.transcript.stats.get("tokens_per_second")}
+
     def answer(self, approval_id: str, allow: bool, scope: str = "once") -> str | None:
         """The decision recorded, or None when there was nothing to answer.
 

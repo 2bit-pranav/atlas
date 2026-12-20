@@ -15,7 +15,6 @@ from server.schemas import (
     SelectTurn,
     SendMessage,
 )
-from server.views import _run_view
 
 
 def register(api: Any, state: Any) -> None:
@@ -31,7 +30,7 @@ def register(api: Any, state: Any) -> None:
         state.ensure_run_slot()
         turn = state.chats.send(chat_id, body.text, files, refs)
         run = state.launch(turn, thinking=state.thinking(body.thinking), page=body.page)
-        return {"run": _run_view(run), "chat": state.view(chat_id)}
+        return {"run": run.view(), "chat": state.view(chat_id)}
 
     @api.post("/turns/{turn_id}/retry")
     async def retry(turn_id: str, body: RetryTurn | None = None) -> dict[str, Any]:
@@ -43,7 +42,7 @@ def register(api: Any, state: Any) -> None:
         run = state.launch(new, thinking=state.thinking(body.thinking if body else None),
                            retry=RetryPlan(previous=[p for p in previous if p.strip()]),
                            page=body.page if body else None)
-        return {"run": _run_view(run), "chat": state.view(turn["chat_id"])}
+        return {"run": run.view(), "chat": state.view(turn["chat_id"])}
 
     @api.post("/turns/{turn_id}/edit")
     async def edit(turn_id: str, body: EditTurn) -> dict[str, Any]:
@@ -56,7 +55,7 @@ def register(api: Any, state: Any) -> None:
         state.ensure_run_slot()
         new = await state.chats.edit(turn_id, body.text, files, refs)
         run = state.launch(new, thinking=state.thinking(body.thinking), page=body.page)
-        return {"run": _run_view(run), "chat": state.view(new["chat_id"])}
+        return {"run": run.view(), "chat": state.view(new["chat_id"])}
 
     @api.post("/turns/{turn_id}/select")
     async def select(turn_id: str, body: SelectTurn) -> dict[str, Any]:

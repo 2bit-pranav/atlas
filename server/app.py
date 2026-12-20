@@ -35,7 +35,6 @@ from server.backend import Atlas
 from server.routes.chats import register as register_chats
 from server.routes.extension import register as register_extension
 from server.routes.files import register as register_files
-from server.routes.health import register as register_health
 from server.routes.runs import register as register_runs
 from server.routes.settings import register as register_settings
 from server.routes.turns import register as register_turns
@@ -83,7 +82,6 @@ def create_app(settings_path: str | Path | None = None) -> FastAPI:
     api = APIRouter(prefix="/api")
 
     register_extension(api, state, pairing, ports)
-    register_health(api, state)
     register_chats(api, state)
     register_files(api, state)
     register_turns(api, state)

@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -18,8 +19,14 @@ from agent.chats.snapshots import Snapshots
 from agent.chats.store import CANCELLED, COMPLETED, FAILED, INTERRUPTED, ChatStore
 from agent.config import dirs
 from agent.config.settings import (
+    TIERS,
     Settings,
+    SettingsError,
     load_settings,
+    parse_settings,
+    restart_tier_values,
+    set_path,
+    write_settings,
 )
 from agent.extension.basket import Basket
 from agent.harness.build import build_agent
@@ -45,10 +52,35 @@ from server.run.prompt import (
 from server.run.run import Run, RunConflict, RunManager
 from server.run.transcript import Transcript
 from server.schemas import Page
-from server.views import _run_view, _turn_view
 from server.workspace import _changed, _scan
 
 logger = logging.getLogger(__name__)
+
+
+def turn_view(turn: dict[str, Any], versions: list[str]) -> dict[str, Any]:
+    """What the API returns for a turn."""
+    return {
+        "id": turn["id"],
+        "parent_id": turn["parent_turn_id"],
+        "user_text": turn["user_text"],
+        "files": json.loads(turn["files_json"] or "[]"),
+        "refs": json.loads(turn.get("refs_json") or "[]"),
+        "status": turn["status"],
+        "created_at": turn["created_at"],
+        "render": json.loads(turn["render_json"]) if turn["render_json"] else [],
+        "stats": json.loads(turn["stats_json"]) if turn["stats_json"] else None,
+        "error": turn["error"],
+        "version": versions.index(turn["id"]) if turn["id"] in versions else 0,
+        "versions": versions,
+    }
+
+
+def _live_settings(on_disk: dict[str, Any], boot: Settings) -> Settings:
+    """The file's LIVE values, with RESTART values held at what the process started with."""
+    merged = json.loads(json.dumps(on_disk))
+    for key, value in restart_tier_values(boot.model_dump(mode="json")).items():
+        set_path(merged, key, value)
+    return parse_settings(merged)
 
 
 class Atlas:
@@ -140,6 +172,41 @@ class Atlas:
         self.mcp.stop_all()
         self.store.close()
 
+    def launched_restart_values(self) -> dict[str, Any]:
+        """What the running servers were started with.
+
+        launched.json when the CLI wrote one (its `restart_settings` block is flat,
+        `{"model.path": ...}`), otherwise this process's own start-up values.
+        """
+        launched = Path(os.environ.get("ATLAS_LAUNCHED") or dirs.ROOT / "launched.json")
+        if launched.is_file():
+            try:
+                flat = json.loads(launched.read_text(encoding="utf-8")).get("restart_settings")
+                if isinstance(flat, dict) and flat:
+                    return flat
+            except (OSError, json.JSONDecodeError):
+                pass
+        return restart_tier_values(self.boot.model_dump(mode="json"))
+
+    async def save_settings(self, patch: dict[str, Any]) -> None:
+        """Write dotted keys to settings.json. LIVE keys apply on the next turn; RESTART keys
+        at the next `atlas start`. Every settings change goes through here."""
+        unknown = sorted(k for k in patch if k not in TIERS)
+        if unknown:
+            raise HTTPException(422, f"unknown setting(s): {unknown}")
+        on_disk = json.loads(self.settings_path.read_text(encoding="utf-8"))
+        for dotted, value in patch.items():
+            set_path(on_disk, dotted, value)
+        try:
+            write_settings(self.settings_path, on_disk)
+        except SettingsError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        self.settings = _live_settings(on_disk, self.boot)
+        # Servers whose arguments hold {atlas:folders} reconnect with the new list.
+        await asyncio.to_thread(self.mcp.set_settings, self.settings)
+        if any(k.startswith("access.") for k in patch):
+            self.index.wake()   # new folders are indexed now, not in ten minutes
+
     def require_chat(self, chat_id: str) -> dict[str, Any]:
         chat = self.store.get_chat(chat_id)
         if chat is None:
@@ -171,8 +238,8 @@ class Atlas:
         turns = []
         for turn in self.store.path(chat_id):
             versions = [v["id"] for v in self.store.versions_of(turn["id"])]
-            turns.append(_turn_view(turn, versions))
-        return {**chat, "turns": turns, "active_run": _run_view(run) if run else None}
+            turns.append(turn_view(turn, versions))
+        return {**chat, "turns": turns, "active_run": run.view() if run else None}
 
 
     def launch(

@@ -24,7 +24,6 @@ from agent.skills.installer import (
     install_zip,
     preview_or_install,
 )
-from server.services.settings_service import save
 
 
 class InstallSkill(BaseModel):
@@ -98,7 +97,7 @@ def register(app: FastAPI, state: Any) -> None:
     async def toggle_skill(folder: str, body: Toggle) -> list[dict[str, Any]]:
         disabled = set(state.settings.skills.disabled)
         (disabled.discard if body.enabled else disabled.add)(folder)
-        await save(state, {"skills.disabled": sorted(disabled)})
+        await state.save_settings({"skills.disabled": sorted(disabled)})
         return skills()
 
     @api.delete("/skills/{folder}")

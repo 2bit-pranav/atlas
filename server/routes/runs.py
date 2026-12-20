@@ -1,4 +1,4 @@
-"""Runs: their state, the event stream, approvals, client calls, cancel."""
+"""Runs: health (what is running), their state, the event stream, approvals, page calls, cancel."""
 
 from __future__ import annotations
 
@@ -17,10 +17,17 @@ from server.schemas import (
     Answer,
     CallResult,
 )
-from server.views import _run_view
 
 
 def register(api: Any, state: Any) -> None:
+    @api.get("/health")
+    async def health() -> dict[str, Any]:
+        run = state.runs.active()
+        if run is None:
+            return {"status": "ok", "active_run": None}
+        chat = state.store.get_chat(run.chat_id) or {}
+        return {"status": "ok", "active_run": {**run.view(), "chat_title": chat.get("title") or ""}}
+
     # ------------------------------------------------------------- traces --
 
     @api.post("/traces/{run_id}/replay")
@@ -61,7 +68,7 @@ def register(api: Any, state: Any) -> None:
         run = state.runs.get(run_id)
         if run is None:
             raise HTTPException(404, f"no run {run_id}")
-        return {**_run_view(run), "error": run.error, "events": len(run.events)}
+        return {**run.view(), "error": run.error, "events": len(run.events)}
 
     @api.get("/runs/{run_id}/events")
     async def run_events(run_id: str, after: int = 0) -> StreamingResponse:
@@ -104,4 +111,4 @@ def register(api: Any, state: Any) -> None:
         if run is None:
             raise HTTPException(404, f"no run {run_id}")
         state.runs.cancel(run_id)
-        return _run_view(run)
+        return run.view()

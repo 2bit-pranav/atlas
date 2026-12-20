@@ -22,7 +22,6 @@ from agent.model import local as llama
 from agent.skills.catalog import SkillCatalog
 from agent.tools.registry import enabled_tools
 from agent.tools.web import read_key, write_key
-from server.services.settings_service import _launched_restart_values, save
 
 
 def register(api: Any, state: Any) -> Any:
@@ -33,7 +32,7 @@ def register(api: Any, state: Any) -> Any:
         return {
             "values": flatten(parse_settings(on_disk).model_dump(mode="json")),
             "tiers": {k: t.value for k, t in TIERS.items()},
-            "pending_restart": changed_restart_keys(on_disk, _launched_restart_values(state)),
+            "pending_restart": changed_restart_keys(on_disk, state.launched_restart_values()),
             "tools": {"atlas_tools": enabled_tools(state.settings)},
             "skills": SkillCatalog(state.settings).catalogue(),
             "mcp": state.mcp.describe(),
@@ -61,7 +60,7 @@ def register(api: Any, state: Any) -> Any:
 
     @api.put("/settings")
     async def put_settings(patch: dict[str, Any]) -> dict[str, Any]:
-        await save(state, patch)
+        await state.save_settings(patch)
         return settings_view()
 
     # ------------------------------------------------------------- models --
