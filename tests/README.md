@@ -69,7 +69,7 @@ other Atlas first). Start an Atlas, then point them at it:
 #   set ATLAS_LOCAL_LINKS=127.0.0.1:18090 && atlas start
 ```
 
-**The suite** (`live/suite.py`, inputs from `live/fixtures.py`) is what
+**The suite** (`live/suite.py` runs `live/tasks.py`, inputs from `live/fixtures.py`) is what
 "it still works" and "this is better" mean. Every task has facts planted in its
 inputs and a grader that decides by script, never by a model: completeness,
 errors (wrong facts, unsafe results) and pass. Tags group them: `docs` (`read`,
