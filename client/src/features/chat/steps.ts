@@ -161,7 +161,7 @@ export function toSteps(parts: Part[], running: boolean): Step[] {
       // It is about the call just made: say what the user answered on that step.
       flush()
       const step = steps[steps.length - 1]
-      const note = { denied: "You said no", expired: "No answer in time", allowed_chat: "Allowed for this task" }[part.status as string]
+      const note = { denied: "You said no", expired: "No answer in time", allowed_chat: "Allowed for this chat" }[part.status as string]
       if (step && note) step.note = note
       continue
     }
@@ -202,7 +202,7 @@ export function sources(parts: Part[]): { url: string; title: string; site: stri
 }
 
 /** Files a read tool downloaded from a link (read_pdf on an https URL): inputs, not made.
- * A file read and then edited is something the task made, and keeps its card. */
+ * A file read and then edited is something the chat made, and keeps its card. */
 export function downloaded(parts: Part[]): Set<string> {
   return new Set(parts.filter((p): p is ToolPart => p.kind === "tool" && READS.has(p.name) && /^https?:\/\//i.test(arg(p, "path")))
                       .map((p) => base(arg(p, "path").split("?")[0])))

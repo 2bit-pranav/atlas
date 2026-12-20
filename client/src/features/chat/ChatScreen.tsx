@@ -16,14 +16,14 @@ import { usePrefs } from "@/state/prefs"
 import { TurnRow } from "@/features/chat/TurnRow"
 import { Composer } from "@/features/composer/Composer"
 import { cn } from "@/lib/cn"
-import { TaskHome } from "@/features/home/Home"
+import { Home } from "@/features/home/Home"
 import { WorkPanel, type PanelTurn } from "@/features/home/WorkPanel"
-import { PanelLayout, TaskLayout } from "@/features/chat/layout"
+import { PanelLayout, AppLayout } from "@/features/chat/layout"
 
-/** `layout="task"`: the web app's task view, a home page and a work panel beside the answer.
+/** `layout="app"`: the web app's app view, a home page and a work panel beside the answer.
  * The extension's narrow side panel keeps the chat layout. */
 export function ChatScreen({ layout = "chat", emptyView, placeholder, composerExtra, tail, composerTop }: {
-  layout?: "chat" | "task" | "panel"
+  layout?: "chat" | "app" | "panel"
   /** Buttons beside the composer's + (the side panel's screenshot). */
   composerExtra?: React.ReactNode
   /** Shown under the newest answer (the side panel's follow-up pills). */
@@ -34,7 +34,7 @@ export function ChatScreen({ layout = "chat", emptyView, placeholder, composerEx
   emptyView?: React.ReactNode
   placeholder?: string
 }) {
-  const task = layout === "task"
+  const app = layout === "app"
   const panel = layout === "panel"
   const chat = useAtlas((s) => s.chat)
   const live = useAtlas((s) => s.live)
@@ -105,14 +105,14 @@ export function ChatScreen({ layout = "chat", emptyView, placeholder, composerEx
   }, [])
 
   return (
-    <TaskLayout.Provider value={task}>
+    <AppLayout.Provider value={app}>
     <PanelLayout.Provider value={panel}>
     <div className="flex h-full min-h-0 flex-col">
-    {task && (
+    {app && (
       <header className="flex min-h-13 shrink-0 items-center gap-2 border-b py-2.5 pl-14 pr-4 text-sm md:pl-4">
-        {empty ? <b className="font-medium">New task</b> : (
+        {empty ? <b className="font-medium">New chat</b> : (
           <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
-            Tasks<span aria-hidden>/</span><b className="truncate font-medium text-foreground">{chat?.title || "New task"}</b>
+            Chats<span aria-hidden>/</span><b className="truncate font-medium text-foreground">{chat?.title || "New chat"}</b>
           </span>
         )}
       </header>
@@ -139,9 +139,9 @@ export function ChatScreen({ layout = "chat", emptyView, placeholder, composerEx
     >
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
         <div className={cn("mx-auto flex w-full max-w-3xl flex-col", panel ? "px-3" : "px-4",
-                           empty && emptyView ? "" : empty && !task ? "h-full justify-center pb-24" : empty ? "" : panel ? "pb-6 pt-2" : "pb-10 pt-6")}>
-          {empty && emptyView ? emptyView : empty && task ? (
-            <TaskHome />
+                           empty && emptyView ? "" : empty && !app ? "h-full justify-center pb-24" : empty ? "" : panel ? "pb-6 pt-2" : "pb-10 pt-6")}>
+          {empty && emptyView ? emptyView : empty && app ? (
+            <Home />
           ) : empty ? (
             <div className="text-balance px-4 text-center">
               <h1 className="mb-2 text-2xl font-semibold tracking-tight md:text-3xl">Hello there</h1>
@@ -179,12 +179,12 @@ export function ChatScreen({ layout = "chat", emptyView, placeholder, composerEx
             <p className="mx-auto mb-1.5 flex max-w-3xl items-center gap-1.5 px-1 text-xs text-muted-foreground"
                title="Text from outside (a web page, a fetched link, an untrusted MCP server) can carry instructions for the model. It stays in this chat's history, so this lasts for the whole chat.">
               <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-              This task has read outside content: commands, and changes outside its folder, ask you first.
+              This chat has read outside content: commands, and changes outside its folder, ask you first.
             </p>
           ) : null}
           {composerTop}
-          <Composer look={task ? "follow" : panel ? "panel" : "chat"} extra={composerExtra}
-                    placeholder={placeholder ?? (task ? "Ask a follow-up, or tell Atlas what to change…" : undefined)} />
+          <Composer look={app ? "follow" : panel ? "panel" : "chat"} extra={composerExtra}
+                    placeholder={placeholder ?? (app ? "Ask a follow-up, or tell Atlas what to change…" : undefined)} />
         </div>
       )}
 
@@ -198,10 +198,10 @@ export function ChatScreen({ layout = "chat", emptyView, placeholder, composerEx
         </div>
       )}
     </div>
-    {task && !empty && chat && <WorkPanel chatId={chat.id} turns={panelTurns} />}
+    {app && !empty && chat && <WorkPanel chatId={chat.id} turns={panelTurns} />}
     </div>
     </div>
     </PanelLayout.Provider>
-    </TaskLayout.Provider>
+    </AppLayout.Provider>
   )
 }

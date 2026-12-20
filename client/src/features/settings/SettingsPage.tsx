@@ -152,7 +152,7 @@ export function SettingsPage() {
                 <span className={cn("mr-auto text-xs", restartError && !restarting ? "text-destructive" : "text-muted-foreground")}>
                   {restartError && !restarting ? `The last restart failed: ${restartError}`
                     : <>{pending.map(labelOf).join(", ") || "Saved settings"} {pending.length === 1 ? "takes" : "take"} effect after a restart
-                        {answering && !restarting ? ", once the current task finishes" : ""}.</>}
+                        {answering && !restarting ? ", once the current answer finishes" : ""}.</>}
                 </span>
                 <Button onClick={() => void atlas.restart()} disabled={restarting || answering}>
                   {restarting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

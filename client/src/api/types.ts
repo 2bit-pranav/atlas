@@ -39,7 +39,7 @@ export interface ChatSummary {
   page_title?: string
   /** Outside content (a web page, a fetch, an untrusted MCP server) has entered the chat. */
   tainted?: number | boolean
-  /** Its newest turn's status: the task list's dot. */
+  /** Its newest turn's status: the chat list's dot. */
   last_status?: TurnStatus | null
 }
 
@@ -70,7 +70,7 @@ export type Part =
       folder?: string | null
       /** For a folder request: what Allow grants, reading only or also changing. */
       access?: "read" | "write" | null
-      /** Whether "Allow for this task" (the whole chat) is offered (never after outside content, for a delete or a command). */
+      /** Whether "Allow for this chat" (the whole chat) is offered (never after outside content, for a delete or a command). */
       chat?: boolean
       command: string
       status: "pending" | "allowed" | "allowed_chat" | "denied" | "expired"

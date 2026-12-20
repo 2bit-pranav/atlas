@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn"
 import { Tip } from "@/components/ui/Tip"
 
 /** Generation and reading stats, after llama.cpp's `ChatMessageStatistics`. */
-export function Stats({ stats }: { stats: TurnStats }) {
+export function RunStats({ stats }: { stats: TurnStats }) {
   const [view, setView] = useState<"generation" | "reading">("generation")
   const seconds = (stats.duration_ms ?? 0) / 1000
   const time = seconds < 60 ? `${seconds.toFixed(1)}s` : `${Math.floor(seconds / 60)}min ${Math.round(seconds % 60)}s`

@@ -1,5 +1,5 @@
 /**
- * A new task: what Atlas should do, a few starters, what it made lately, and
+ * A new chat: what Atlas should do, a few starters, what it made lately, and
  * which folders it may use. The web app's empty chat (the extension keeps its
  * own greeting).
  */
@@ -24,7 +24,7 @@ const STARTERS = [
 
 const base = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p
 
-export function TaskHome() {
+export function Home() {
   const navigate = useNavigate()
   const now = useNow()
   const folders = useAtlas((s) => s.settings?.values["access.folders"]) as string[] | undefined
@@ -68,7 +68,7 @@ export function TaskHome() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{o.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      from "{o.chat_title || "Untitled task"}" · {timeAgo(o.created_at, now)}
+                      from "{o.chat_title || "Untitled chat"}" · {timeAgo(o.created_at, now)}
                     </span>
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />

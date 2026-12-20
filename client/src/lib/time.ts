@@ -50,7 +50,7 @@ export function timeAgo(then: number, current: number): string {
   })
 }
 
-/** The same, as short as a task list needs: now, 12m, 3h, yest., Tue, 12 Oct. */
+/** The same, as short as a chat list needs: now, 12m, 3h, yest., Tue, 12 Oct. */
 export function shortAgo(then: number, current: number): string {
   const minutes = Math.floor(Math.max(0, current - then) / 60_000)
   if (minutes < 1) return "now"

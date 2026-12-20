@@ -4,7 +4,7 @@ import { atlas } from "@/state/store"
 import { usePrefs } from "@/state/prefs"
 import type { Part } from "@/api/types"
 import { cn } from "@/lib/cn"
-import { question } from "@/features/chat/approvalQuestion"
+import { approvalQuestion } from "@/features/chat/approvalQuestion"
 
 type ApprovalPart = Extract<Part, { kind: "approval" }>
 
@@ -16,7 +16,7 @@ const PLAIN = "bg-card hover:bg-accent"
  * The agent wants to do something that needs the user: save or change a file
  * in their folders, delete one, run a command, install, or use a tool set to
  * Ask. No answer by the deadline counts as No (the backend decides; this only
- * shows the clock). "Allow for this task" covers the rest of the chat.
+ * shows the clock). "Allow for this chat" covers the rest of the chat.
  */
 export function ApprovalCard({ part, live }: { part: ApprovalPart; live: boolean }) {
   const prefs = usePrefs()
@@ -29,12 +29,12 @@ export function ApprovalCard({ part, live }: { part: ApprovalPart; live: boolean
     return () => clearInterval(timer)
   }, [pending])
   const left = Math.max(0, Math.ceil((part.expires_at - now) / 1000))
-  const { title, showCommand } = question(part)
+  const { title, showCommand } = approvalQuestion(part)
   const denyFirst = part.request === "page"
   const outcome = {
     pending: live ? null : "Not answered",
     allowed: "Allowed",
-    allowed_chat: "Allowed for this task",
+    allowed_chat: "Allowed for this chat",
     denied: "Declined",
     expired: "No answer in time",
   }[part.status]
@@ -68,7 +68,7 @@ export function ApprovalCard({ part, live }: { part: ApprovalPart; live: boolean
           </button>
           {part.chat && (
             <button type="button" disabled={sent} onClick={() => answer(true, "chat")} className={cn(BUTTON, PLAIN)}>
-              Allow for this task
+              Allow for this chat
             </button>
           )}
           {!denyFirst && (

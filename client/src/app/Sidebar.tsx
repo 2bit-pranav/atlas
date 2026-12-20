@@ -1,5 +1,5 @@
 /**
- * The task rail: the brand, New task, the app's pages, the task list (a status
+ * The chat rail: the brand, New chat, the app's pages, the chat list (a status
  * dot and when each was last touched, a "more actions" menu on hover) and what
  * Atlas runs on. Collapses to an icon rail; on phones it slides over the page.
  */
@@ -43,7 +43,7 @@ export function Sidebar({ open, onToggle, searching, setSearching, renaming, set
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return q ? chats.filter((c) => (c.title || "New task").toLowerCase().includes(q)) : chats
+    return q ? chats.filter((c) => (c.title || "New chat").toLowerCase().includes(q)) : chats
   }, [chats, query])
 
   const actions: { icon: typeof Search; label: string; action?: ShortcutAction; run: () => void; path?: string }[] = [
@@ -53,7 +53,7 @@ export function Sidebar({ open, onToggle, searching, setSearching, renaming, set
     { icon: Settings, label: "Settings", action: "settings", path: "/settings", run: () => navigate("/settings") },
   ]
 
-  const newTask = () => { atlas.newChat(); navigate("/") }
+  const newChat = () => { atlas.newChat(); navigate("/") }
 
   return (
     <>
@@ -70,7 +70,7 @@ export function Sidebar({ open, onToggle, searching, setSearching, renaming, set
         <div className={cn("flex h-13 shrink-0 items-center gap-2.5", open ? "px-4" : "justify-center")}>
           {open ? (
             <>
-              <button type="button" onClick={newTask} className="flex items-center gap-2.5" aria-label="Atlas, new task">
+              <button type="button" onClick={newChat} className="flex items-center gap-2.5" aria-label="Atlas, new chat">
                 <span className="flex h-6.5 w-6.5 items-center justify-center rounded-lg bg-primary font-display text-[13px] font-semibold text-primary-foreground">A</span>
                 <span className="font-display text-[15px] font-semibold tracking-tight">Atlas</span>
               </button>
@@ -91,15 +91,15 @@ export function Sidebar({ open, onToggle, searching, setSearching, renaming, set
         </div>
 
         {open ? (
-          <button type="button" onClick={newTask}
+          <button type="button" onClick={newChat}
                   className="group mx-3 mb-2.5 mt-1 flex items-center gap-2 rounded-lg border bg-card px-2.5 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent">
-            <SquarePen className="h-4 w-4" />New task
+            <SquarePen className="h-4 w-4" />New chat
             <kbd className="ml-auto font-mono text-[11px] font-normal text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">{shortcutKeys("newChat").join(" ")}</kbd>
           </button>
         ) : (
           <div className="flex flex-col items-center">
-            <Tip label="New task" side="right">
-              <button type="button" onClick={newTask} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-accent">
+            <Tip label="New chat" side="right">
+              <button type="button" onClick={newChat} className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-accent">
                 <SquarePen className="h-4 w-4" />
               </button>
             </Tip>
@@ -136,10 +136,10 @@ export function Sidebar({ open, onToggle, searching, setSearching, renaming, set
         {open && (
           <div className="mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
             <p className="flex h-8 items-center px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {query ? "Search results" : "Tasks"}
+              {query ? "Search results" : "Chats"}
             </p>
             {visible.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-muted-foreground">{query ? "No results found" : "No tasks yet"}</p>
+              <p className="px-2 py-1 text-xs text-muted-foreground">{query ? "No results found" : "No chats yet"}</p>
             ) : (
               <ul className="space-y-0.5">
                 {visible.map((chat) => (
@@ -183,7 +183,7 @@ function SearchBox({ value, onChange, onClose }: { value: string; onChange: (v: 
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
-        placeholder="Search tasks..."
+        placeholder="Search chats..."
         className="h-9 w-full rounded-lg border border-border/30 bg-background/70 pl-8 pr-8 text-sm outline-none focus:border-border"
       />
       <button type="button" onClick={onClose} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Close search">
@@ -193,7 +193,7 @@ function SearchBox({ value, onChange, onClose }: { value: string; onChange: (v: 
   )
 }
 
-/** A task's dot: working, needs you, done, failed or stopped (no dot before its first answer). */
+/** A chat's dot: working, needs you, done, failed or stopped (no dot before its first answer). */
 const DOT: Record<string, "ok" | "bad" | "idle"> = { completed: "ok", failed: "bad", interrupted: "bad", cancelled: "idle" }
 const DOT_CLASS = {
   run: "bg-run ring-[3px] ring-run/15 animate-pulse", ask: "bg-ask ring-[3px] ring-ask/15", ok: "bg-ok", bad: "bg-destructive",
@@ -249,7 +249,7 @@ const ChatItem = memo(function ChatItem({ chat, active, status, when, renaming, 
                 className={cn("h-2 w-2 shrink-0 rounded-full", status ? DOT_CLASS[status] : "bg-transparent")} />
           <span className="flex min-w-0 items-center gap-1.5 text-sm" title={chat.page_url || undefined}>
             {chat.source === "extension" && <Globe className="h-3 w-3 shrink-0 text-muted-foreground" />}
-            <span className="truncate">{chat.title || "New task"}</span>
+            <span className="truncate">{chat.title || "New chat"}</span>
           </span>
         </span>
         <span className="hidden shrink-0 text-xs text-muted-foreground md:block md:group-hover:hidden md:group-focus-within:hidden">{when}</span>

@@ -16,7 +16,7 @@ const ENDED: Record<string, [string, keyof typeof LOOK]> = {
 }
 
 /** "Working · 0:24", "Needs you · 0:31", "Done · 0:41": a turn's state and how long it ran. */
-export function TaskStatus({ turn, parts, stats }: { turn: Turn; parts: Part[]; stats: TurnStats | null }) {
+export function StatusPill({ turn, parts, stats }: { turn: Turn; parts: Part[]; stats: TurnStats | null }) {
   const running = turn.status === "running"
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {

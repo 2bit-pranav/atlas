@@ -38,7 +38,7 @@ function chips(files: ChangedFile[]): Chip[] {
 }
 
 /** Files this answer created or changed, to download. */
-export function ProducedFiles({ files, chatId }: { files: ChangedFile[]; chatId: string }) {
+export function OutputFiles({ files, chatId }: { files: ChangedFile[]; chatId: string }) {
   return (
     <div className="mt-3 flex flex-wrap gap-2">
       {chips(files).map((c) => (

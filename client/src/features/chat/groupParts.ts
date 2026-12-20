@@ -2,7 +2,7 @@ import type { Part } from "@/api/types"
 import type { ToolPart } from "@/features/chat/ToolCalls"
 
 /** Parts as they are drawn: a run of consecutive tool calls is one item. With
- * `merge` (the task view), a stretch of work between two texts is one
+ * `merge` (the app view), a stretch of work between two texts is one
  * reasoning block followed by its tool calls and approvals: the tools sit in
  * the work panel there, and "Reasoning" repeated per model call read as noise. */
 type Item =
@@ -10,7 +10,7 @@ type Item =
   | { reasoning: string; index: number; last: number }
   | { part: Exclude<Part, ToolPart>; index: number }
 
-export function items(parts: Part[], merge = false): Item[] {
+export function groupParts(parts: Part[], merge = false): Item[] {
   const out: Item[] = []
   let work: Item[] = []
   const flush = () => { out.push(...work); work = [] }

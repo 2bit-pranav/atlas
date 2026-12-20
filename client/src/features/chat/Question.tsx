@@ -8,17 +8,17 @@ import { Composer } from "@/features/composer/Composer"
 import { formatBytes } from "@/lib/format"
 import { fullTime, timeAgo, useNow } from "@/lib/time"
 import { Action, CopyButton } from "@/features/chat/MessageActions"
-import { PanelLayout, TaskLayout } from "@/features/chat/layout"
-import { TaskStatus } from "@/features/chat/StatusPill"
+import { PanelLayout, AppLayout } from "@/features/chat/layout"
+import { StatusPill } from "@/features/chat/StatusPill"
 
 // ------------------------------------------------------------------ user --
 
-export function UserMessage({ turn, chatId, editing, setEditing, laterCount, parts, stats }: {
+export function Question({ turn, chatId, editing, setEditing, laterCount, parts, stats }: {
   turn: Turn; chatId: string; editing: boolean; setEditing: (v: boolean) => void; laterCount: number
   parts: Part[]; stats: TurnStats | null
 }) {
   const busy = useAtlas((s) => s.run !== null || s.pending !== null)
-  const task = useContext(TaskLayout)
+  const app = useContext(AppLayout)
   const panel = useContext(PanelLayout)
 
   if (editing) {
@@ -66,12 +66,12 @@ export function UserMessage({ turn, chatId, editing, setEditing, laterCount, par
     )
   }
 
-  if (task) {
-    // The task view: the request as plain text under its state, not a bubble.
+  if (app) {
+    // The app view: the request as plain text under its state, not a bubble.
     return (
       <div className="group/request mt-12 grid gap-2.5">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <TaskStatus turn={turn} parts={parts} stats={stats} />
+          <StatusPill turn={turn} parts={parts} stats={stats} />
           <span>You asked, <SentAt at={turn.created_at} /></span>
           <span className="ml-auto flex items-center gap-1 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover/request:opacity-100">
             <CopyButton text={turn.user_text} />

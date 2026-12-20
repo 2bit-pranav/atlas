@@ -10,7 +10,7 @@ function progress(ingest: IngestStatus | undefined): string | null {
   return "Reading…"
 }
 
-export function FileChip({ file, uploading, ingest, onRemove }: {
+export function AttachmentChip({ file, uploading, ingest, onRemove }: {
   file: ChatFile; uploading: boolean; ingest?: IngestStatus; onRemove: () => void
 }) {
   const ext = file.name.includes(".") ? file.name.split(".").pop()!.slice(0, 4).toUpperCase() : "FILE"

@@ -1,10 +1,10 @@
 /**
- * The task's work, beside the conversation (wide screens): what needs the
+ * The chat's work, beside the conversation (wide screens): what needs the
  * user, the steps in plain words, the files made, the web pages used. Calm by
  * default; Details (a per-browser pref) adds the tool calls and their times,
  * every file read and the run's stats.
  *
- * It covers the whole task, not one turn: the current turn's steps open,
+ * It covers the whole chat, not one turn: the current turn's steps open,
  * earlier turns' steps folded under their question, and the files and sources
  * of every turn on the visible path.
  */
@@ -135,7 +135,7 @@ export function WorkPanel({ chatId, turns }: { chatId: string; turns: PanelTurn[
   const pending = running ? parts.filter((p): p is Extract<Part, { kind: "approval" }> => p.kind === "approval" && p.status === "pending") : []
   const allParts = useMemo(() => turns.flatMap((t) => t.parts), [turns])
   const inputs = useMemo(() => downloaded(allParts), [allParts])
-  // What the task made or changed, newest first, once each (a later turn's change replaces an
+  // What the chat made or changed, newest first, once each (a later turn's change replaces an
   // earlier entry). Only a file downloaded to be read is left out: an input, not a result.
   const made = useMemo(() => {
     const byName = new Map<string, ChangedFile>()
@@ -150,7 +150,7 @@ export function WorkPanel({ chatId, turns }: { chatId: string; turns: PanelTurn[
   const used = stats?.context_used ?? 0
 
   return (
-    <aside aria-label="Task progress"
+    <aside aria-label="Chat progress"
            className="hidden w-[23.75rem] shrink-0 flex-col overflow-y-auto border-l bg-sidebar lg:flex">
       {pending.length > 0 && (
         <section className="space-y-2 border-b px-4 py-3.5">
@@ -182,7 +182,7 @@ export function WorkPanel({ chatId, turns }: { chatId: string; turns: PanelTurn[
                   {f.broken ? (
                     <span className="block text-xs text-destructive" title={f.broken}>Does not open: made wrong</span>
                   ) : (
-                    <span className="block text-xs text-muted-foreground">{f.change === "created" ? "Made in this task" : "Changed"} · {formatBytes(f.size)}</span>
+                    <span className="block text-xs text-muted-foreground">{f.change === "created" ? "Made in this chat" : "Changed"} · {formatBytes(f.size)}</span>
                   )}
                 </span>
                 <Tag tone="new">{f.change === "created" ? "new" : "changed"}</Tag>

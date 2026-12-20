@@ -1,7 +1,7 @@
 import { memo, useState } from "react"
 import type { Part, Turn, TurnStats } from "@/api/types"
-import { UserMessage } from "@/features/chat/Question"
-import { AssistantMessage } from "@/features/chat/Answer"
+import { Question } from "@/features/chat/Question"
+import { Answer } from "@/features/chat/Answer"
 
 // ------------------------------------------------------------------ turn --
 
@@ -19,9 +19,9 @@ export const TurnRow = memo(function TurnRow({ turn, chatId, isLast, laterCount,
   const running = turn.status === "running"
   return (
     <div className="w-full" data-turn-id={turn.id}>
-      <UserMessage turn={turn} chatId={chatId} editing={editing} setEditing={setEditing} laterCount={laterCount}
+      <Question turn={turn} chatId={chatId} editing={editing} setEditing={setEditing} laterCount={laterCount}
                    parts={parts} stats={liveStats ?? turn.stats} />
-      <AssistantMessage turn={turn} chatId={chatId} parts={parts} stats={liveStats ?? turn.stats} running={running} isLast={isLast} />
+      <Answer turn={turn} chatId={chatId} parts={parts} stats={liveStats ?? turn.stats} running={running} isLast={isLast} />
     </div>
   )
 })

@@ -18,11 +18,11 @@ import { answerText } from "@/state/transcript"
 import { Markdown } from "@/features/chat/Markdown"
 import { ToolGroup, type ToolPart } from "@/features/chat/ToolCalls"
 import { ApprovalCard } from "@/features/chat/ApprovalCard"
-import { ProducedFiles } from "@/features/chat/OutputFiles"
+import { OutputFiles } from "@/features/chat/OutputFiles"
 import { Action, CopyButton } from "@/features/chat/MessageActions"
 import { toSteps, workSummary } from "@/features/chat/steps"
 import { cn } from "@/lib/cn"
-import { Notice } from "@/features/chat/GuardNote"
+import { GuardNote } from "@/features/chat/GuardNote"
 
 export function PanelAnswer({ turn, chatId, parts, stats, running, isLast }: {
   turn: Turn; chatId: string; parts: Part[]; stats: TurnStats | null; running: boolean; isLast: boolean
@@ -83,7 +83,7 @@ export function PanelAnswer({ turn, chatId, parts, stats, running, isLast }: {
       )}
 
       {approvals.map((p) => <ApprovalCard key={p.id} part={p} live={running} />)}
-      {notices.map((p, i) => <Notice key={i} text={p.text} />)}
+      {notices.map((p, i) => <GuardNote key={i} text={p.text} />)}
 
       <div className={cn(texts.length > 0 && "mt-1.5")}>
         {texts.map((p, i) => p.kind === "superseded" ? null : <Markdown key={i} text={(p as { text: string }).text} />)}
@@ -97,7 +97,7 @@ export function PanelAnswer({ turn, chatId, parts, stats, running, isLast }: {
         </p>
       )}
 
-      {!running && stats?.files && stats.files.length > 0 && <ProducedFiles files={stats.files} chatId={chatId} />}
+      {!running && stats?.files && stats.files.length > 0 && <OutputFiles files={stats.files} chatId={chatId} />}
       {!running && extras && turn.status === "completed" && extras(turn, answerText(parts))}
 
       {!running && (

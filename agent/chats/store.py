@@ -198,7 +198,7 @@ class ChatStore:
         return self.get_chat(cid)  # type: ignore[return-value]
 
     def list_chats(self) -> list[dict[str, Any]]:
-        """Every chat, newest first, with its newest turn's status (the task list's dot)."""
+        """Every chat, newest first, with its newest turn's status (the chat list's dot)."""
         return self._rows("SELECT c.*, (SELECT t.status FROM turns t WHERE t.chat_id=c.id "
                           "ORDER BY t.created_at DESC, t.rowid DESC LIMIT 1) AS last_status FROM chats c ORDER BY updated_at DESC")
 

@@ -10,7 +10,7 @@ import { Tip } from "@/components/ui/Tip"
 import { ContextGauge } from "@/features/chat/ContextGauge"
 import { filterMentions, MentionMenu, useMentionables, type Mention } from "@/features/composer/MentionMenu"
 import { Recorder } from "@/features/composer/recorder"
-import { FileChip } from "@/features/composer/AttachmentChip"
+import { AttachmentChip } from "@/features/composer/AttachmentChip"
 import { useIngest } from "@/features/composer/useIngest"
 
 /** Pasting more than this many characters attaches the text as a file instead. */
@@ -26,15 +26,15 @@ interface EditProps {
   onCancel: () => void
 }
 
-/** The task view's card: a squarer box with a soft shadow (`home` is the new task page's, taller, with Start). */
-const TASK_CARD = "border bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/0.04),0_8px_24px_oklch(0_0_0/0.04)] focus-within:border-foreground/25"
+/** The app view's card: a squarer box with a soft shadow (`home` is the new chat page's, taller, with Start). */
+const CARD = "border bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/0.04),0_8px_24px_oklch(0_0_0/0.04)] focus-within:border-foreground/25"
 
 export const Composer = memo(function Composer({ edit, placeholder, look = "chat", extra }: {
   edit?: EditProps; placeholder?: string; look?: "chat" | "home" | "follow" | "panel"
   /** Buttons beside + (the side panel's screenshot). */
   extra?: React.ReactNode
 }) {
-  const task = look === "home" || look === "follow"
+  const card = look === "home" || look === "follow"
   const prefs = usePrefs()
   const busy = useAtlas((s) => s.run !== null)
   const sending = useAtlas((s) => s.pending !== null)   // a message on its way, before its run
@@ -239,7 +239,7 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
             <button type="button" aria-label="Add files"
                     className={cn("flex h-8 w-8 shrink-0 items-center justify-center hover:bg-accent",
                                   panel ? "rounded-lg text-muted-foreground hover:text-foreground"
-                                    : task ? "rounded-lg border bg-card" : "rounded-full bg-background shadow-sm dark:bg-muted-foreground/15")}>
+                                    : card ? "rounded-lg border bg-card" : "rounded-full bg-background shadow-sm dark:bg-muted-foreground/15")}>
               <Plus className="h-4 w-4" />
             </button>
           </Dropdown.Trigger>
@@ -262,7 +262,7 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
     </>
   )
 
-  const thinkButton = !supportsThinking ? null : task && !panel ? (
+  const thinkButton = !supportsThinking ? null : card && !panel ? (
     <Tip label="Slower, but better at tasks with several steps">
       <button type="button" onClick={() => atlas.setThinking(!thinking)} aria-pressed={thinking}
               className={cn("flex h-8 items-center rounded-lg border bg-card px-2.5 text-xs font-medium transition-colors hover:bg-accent",
@@ -329,7 +329,7 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
           <button type="submit" disabled={!canSend} aria-label="Send"
                   className={cn("flex shrink-0 items-center justify-center bg-primary text-primary-foreground transition-opacity disabled:opacity-40",
                                 panel ? "h-8 w-8" : "h-9 w-9 md:h-8 md:w-8",
-                                task || panel ? "rounded-lg" : "rounded-full")}>
+                                card || panel ? "rounded-lg" : "rounded-full")}>
             {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
           </button>
         )
@@ -340,7 +340,7 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
   const chips = files.length > 0 && (
     <div className={cn("flex gap-2 overflow-x-auto", panel ? "px-2 pt-2" : "px-3 pt-3")}>
       {files.map((f) => (
-        <FileChip key={f.key} file={f} uploading={f.uploading} ingest={ingest[f.name]}
+        <AttachmentChip key={f.key} file={f} uploading={f.uploading} ingest={ingest[f.name]}
                   onRemove={() => edit ? setEditFiles((x) => x.filter((y) => y.path !== f.path)) : atlas.unstage(f.key)} />
       ))}
     </div>
@@ -379,18 +379,18 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
           </div>
         </div>
       ) : (
-        <div className={cn("overflow-hidden", task ? cn(TASK_CARD, "rounded-[14px]") : cn(INPUT_CLASSES, "rounded-4xl backdrop-blur-md md:rounded-3xl"))}>
+        <div className={cn("overflow-hidden", card ? cn(CARD, "rounded-[14px]") : cn(INPUT_CLASSES, "rounded-4xl backdrop-blur-md md:rounded-3xl"))}>
           {chips}
-          <div className={cn("relative min-h-12", task ? "py-2.5" : "py-2 md:py-3")}>
+          <div className={cn("relative min-h-12", card ? "py-2.5" : "py-2 md:py-3")}>
             {recordingLine}
-            <div className={cn(task ? "px-4 py-1.5" : "px-5 py-1.5", recording && "hidden")}>{textArea}</div>
-            <div className={cn("flex items-center px-3 pt-1", task ? "gap-2" : "gap-3")}>
+            <div className={cn(card ? "px-4 py-1.5" : "px-5 py-1.5", recording && "hidden")}>{textArea}</div>
+            <div className={cn("flex items-center px-3 pt-1", card ? "gap-2" : "gap-3")}>
               {plusMenu}
               {extra}
               {thinkButton}
               <div className="ml-auto flex items-center gap-1.5">
                 {!edit && prefs.showContextMeter && <ContextGauge />}
-                {!edit && !task && modelName && (
+                {!edit && !card && modelName && (
                   <span className="hidden max-w-40 truncate rounded-sm bg-background px-1.5 py-1 text-xs shadow-sm dark:bg-muted-foreground/15 sm:inline" title={modelName}>
                     {modelName}
                   </span>
