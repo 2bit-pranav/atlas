@@ -27,12 +27,14 @@ def test_a_command_that_runs_cannot_print_the_llama_key(tmp_path, monkeypatch) -
     monkeypatch.setenv("ORDINARY_SETTING", "kept")
     shell = WindowsLocalEnvironment(cwd=tmp_path, skills=tmp_path / "skills", folders=[])
 
-    async def run(command: str) -> str:
-        out = ""
+    async def run(command: str) -> tuple[str, str]:
+        out = err = ""
         async for chunk in shell.execute_streaming(command, timeout=30):
             out += str(getattr(chunk, "stdout", "") or "")
-        return out
+            err += f"{getattr(chunk, 'stderr', '') or ''} (exit {getattr(chunk, 'exit_code', '?')})"
+        return out, err
 
-    printed = asyncio.run(run('echo "key=[$ATLAS_LLAMA_KEY] kept=[$ORDINARY_SETTING] skills=[$ATLAS_SKILLS]"; env'))
+    printed, errors = asyncio.run(run('echo "key=[$ATLAS_LLAMA_KEY] kept=[$ORDINARY_SETTING] skills=[$ATLAS_SKILLS]"; env'))
     assert "llama-secret" not in printed
-    assert "key=[]" in printed and "kept=[kept]" in printed and "skills=[]" not in printed
+    assert "key=[]" in printed and "kept=[kept]" in printed and "skills=[]" not in printed, (
+        f"shell={shell.shell_dir} stderr={errors[-1500:]}")
