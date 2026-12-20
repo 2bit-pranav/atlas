@@ -13,37 +13,41 @@ failures are listed on the run's summary page), and so should you before a commi
 
 | File | What it pins down |
 |---|---|
-| `test_policy.py` | the tool policy's steps: approvals, installs, taint, the documents step, path rewrites |
-| `test_grid.py` | the permission grid in each mode: place x action, Allow for this chat, Recycle Bin deletes |
-| `test_protected.py` | Atlas's own files are refused to every tool, the shell and relative paths included |
-| `test_rules.py` | the floor: shell commands refused in every tier, and the rule file checking its own examples |
-| `test_shell_classify.py` | shell commands parsed into read, write, delete, install, other |
-| `test_installs.py` | install commands recognised by parsing |
+| `test_policy.py` | the tool policy's steps: approvals, taint, the documents step, path rewrites |
+| `test_permissions.py` | the permission grid in each mode: place x action, Allow for this chat, Recycle Bin deletes |
+| `test_floor.py` | Atlas's own files are refused to every tool, relative paths included |
+| `test_scope.py` | where a path lands: the workspace, allowed folders, new files placed |
 | `test_taint.py` | outside content taints the chat, and which MCP servers are trusted |
 | `test_limits.py` | run limits: model calls, minutes, repeated calls |
-| `test_security.py`, `test_extension_scope.py` | who may call the API, and what the extension's token opens |
+| `test_rails.py` | guardrails: the fence on a real turn, instruction detection, the egress rails, number provenance |
+| `test_security.py` | who may call the API, and what the extension's token opens |
 | `test_mcp.py`, `test_redact_logs.py` | secrets never reach the UI; MCP tools ask unless set On |
 | `test_skills.py` | installing a skill stays inside its download; what a skill needs installed |
+| `test_run_skill.py` | `run_skill`: an enabled skill's own scripts only, no secrets, Stop, every path argument seen by the policy |
+| `test_links.py` | document links in skill scripts: only public addresses, at every redirect |
 | `test_read_file.py` | `read_file`: routing by type, the map (once a turn, kept when trimmed), `fields`, `against` |
 | `test_reading.py` | the text and image readers behind `read_file`: caps, footers, errors |
 | `test_web.py` | `web_search` / `read_url` against a fake Exa: shaping, labels, refused queries and addresses, errors, asking and taint |
 | `test_finding.py` | `find_files` and `list_folder`: ranking, junk folders, content; copy and move never overwrite |
 | `test_ingest.py` | the ingest store and the PDF, Word and Excel readers: OCR, search, ownership, cleanup |
-| `test_create_tool.py` | `create_file`: never replaces a file, may make the turn's own draft again |
-| `test_model_call.py`, `test_pipelines.py` | the workflow lane: Stop, limits and trace for a question asked by code; values not in their file left out, every change found |
 | `test_indexer.py` | the folder index: documents found by what they say, junk and big files skipped, text only |
-| `test_run_skill.py` | `run_skill`: an enabled skill's own scripts only, no shell, Stop, every path argument seen by the policy |
-| `test_context.py` | earlier tool results stubbed near the window, answers kept |
-| `test_harness_contract.py` | what Atlas assumes about Strands, on a scripted model |
-| `test_rails.py` | guardrails: the fence on a real turn, instruction detection, the egress rails, number provenance |
+| `test_create_file.py` | `create_file`: never replaces a file, may make the turn's own draft again; what it makes of what a small model writes |
 | `test_formula_injection.py`, `test_combine_xlsx.py` | spreadsheets: `=` text stays text; the combine script |
 | `test_maths.py` | `calculate` and `dates`: results, the forms people write, what is refused |
+| `test_model_call.py`, `test_pipelines.py` | the workflow lane: Stop, limits and trace for a question asked by code; values not in their file left out, every change found |
+| `test_gguf.py` | what a model can do, from its GGUF headers |
+| `test_trim.py` | earlier tool results stubbed near the window, answers kept |
+| `test_done_check.py` | when a turn is done is decided by code |
+| `test_harness_contract.py` | what Atlas assumes about Strands, on a scripted model |
 | `test_chats.py` | the chat tree: send, retry, edit, version switching, crash recovery |
-| `test_runs.py`, `test_server_runs.py` | runs: approvals, cancel, replay; however a run ends, its slot is freed |
+| `test_runs.py` | runs: approvals, cancel, replay; however a run ends, its slot is freed |
+| `test_trace.py`, `test_transcript.py` | a trace per run on disk; the stored fold against the client's shared cases |
 | `test_uploads.py` | uploads into the workspace, ingest at upload, its progress |
+| `test_page_message.py` | the page sent with a side-panel message, without a tool call |
+| `test_basket.py`, `test_form_fill.py`, `test_moments.py` | the extension's backend: file basket, fill suggestions, a video's key moments |
 | `test_processes.py` | stopping a service ends everything it started |
-| `helpers.py` | shared: a recording approver, an MCP tool, a settings file for a throwaway Atlas |
-| `test_suite_graders.py` | the live suite's graders: each passes a right answer and fails a wrong one |
+| `test_live_graders.py` | the live suite's graders, harder tasks included: each passes a right answer and fails a wrong one |
+| `helpers.py` | shared: a recording approver, an MCP tool, a tool context, a settings file for a throwaway Atlas |
 | `client/src/**/*.test.ts(x)` | the web UI (vitest): the store's page calls; tool calls and reasoning drawn collapsed |
 | `extension/lib/**/*.test.ts` | the extension (vitest), run by hand: the extension is frozen and not in check.py or CI |
 
@@ -81,7 +85,7 @@ llama-server started with `--metrics` counts model work. Results go to
 `benchmarks/<date>-<name>/` (see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md)):
 `summary.txt` by tag and `results.json` are committed; one trace per run goes to
 `traces/`, which is not. The graders are themselves tested offline
-(`test_suite_graders.py`), each against a right and a wrong answer.
+(`test_live_graders.py`), each against a right and a wrong answer.
 
 Run the suite more than once before believing a difference: a single run of a
 task varies (decisions.md, 2026-11-03 and 2026-11-04).

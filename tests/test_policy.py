@@ -1,5 +1,5 @@
 """The tool policy (agent/safety/policy.py): access, approvals, taint and path
-rewrites. The permission grid itself: test_grid.py."""
+rewrites. The permission grid itself: test_permissions.py."""
 
 from __future__ import annotations
 
