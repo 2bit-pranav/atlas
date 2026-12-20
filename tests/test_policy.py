@@ -149,7 +149,7 @@ def test_relative_paths_inside_scope_still_run_without_asking(tmp_path) -> None:
 
 
 def test_locate_never_leaves_the_folder_it_searches(tmp_path) -> None:
-    from agent.safety.placement import locate
+    from agent.safety.scope import locate
 
     (tmp_path / "ws").mkdir()
     (tmp_path / "secret.txt").write_text("x")

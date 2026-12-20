@@ -190,7 +190,7 @@ class AccessSettings(StrictModel):
 
 
 class ApprovalSettings(StrictModel):
-    """Questions the agent has to ask the user first (agent/safety/approvals.py)."""
+    """Questions the agent has to ask the user first (agent/safety/policy.py)."""
 
     timeout: int = Field(default=60, ge=30, le=120) # no answer = DENY
 

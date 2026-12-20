@@ -21,7 +21,6 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agent.common.ids import new_ulid
 from agent.config.settings import changed_restart_keys, restart_tier_values
 
 IS_WINDOWS = sys.platform == "win32"
@@ -29,7 +28,6 @@ IS_WINDOWS = sys.platform == "win32"
 
 @dataclass
 class LaunchedInfo:
-    launch_id: str
     started_at: int
     mode: str = "normal"
     processes: dict[str, Any] = field(default_factory=dict)
@@ -39,7 +37,7 @@ class LaunchedInfo:
 
     @classmethod
     def new(cls, mode: str) -> LaunchedInfo:
-        return cls(launch_id=new_ulid(), started_at=int(time.time() * 1000), mode=mode)
+        return cls(started_at=int(time.time() * 1000), mode=mode)
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)

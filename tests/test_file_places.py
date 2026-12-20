@@ -6,8 +6,7 @@ from types import SimpleNamespace
 
 from agent.config.settings import RecoverySettings
 from agent.recovery.tool_failures import ToolFailureRecovery
-from agent.safety.placement import locate
-from agent.safety.scope import Scope
+from agent.safety.scope import Scope, locate
 from agent.tools.files import file_tools
 from agent.tools.find import where_are
 

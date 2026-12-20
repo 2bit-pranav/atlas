@@ -12,13 +12,11 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from strands_harness import create_harness
+from strands_harness import build_system_prompt, create_harness
 
 from agent.chats.snapshots import SessionManager
 from agent.config import dirs as paths
 from agent.config.settings import Settings
-from agent.harness.memory import MEMORY_OFF
-from agent.harness.restore import _restore
 from agent.ingest.store import store_for
 from agent.model.build import RetryPlan, build_model
 from agent.model.call import ModelCall
@@ -27,12 +25,11 @@ from agent.prompt.system import _compose_instructions, _tool_sources
 from agent.recovery.done_check import DoneCheck
 from agent.recovery.model_retry import LocalModelRetry
 from agent.recovery.tool_failures import ToolFailureRecovery
-from agent.safety.approvals import Approver
 from agent.safety.egress import EgressGuard
 from agent.safety.fence import InputFence
 from agent.safety.floor import Protected
 from agent.safety.limits import RunLimits
-from agent.safety.policy import TaintTracker, ToolPolicy
+from agent.safety.policy import Approver, TaintTracker, ToolPolicy
 from agent.safety.provenance import Provenance
 from agent.safety.scope import Scope, upload_key
 from agent.skills.catalog import SkillManager
@@ -46,6 +43,24 @@ from agent.tools.run_skill import skill_run_tools
 from agent.tools.web import read_key, web_tools
 from agent.tools.writing.create_file import Drafts, document_tools
 from agent.windows.paths import shown_in
+
+#: Long-term memory off (decisions.md): all four are required; `memory=False` alone is not enough.
+MEMORY_OFF: dict[str, Any] = {
+    # Harness long-term memory: writes .agent/memory/*.md and retrieves into
+    # every turn.
+    "memory": False,
+    # The harness context manager's "agentic" mode adds a `retrieve_context`
+    # tool and offloads bulky tool results to an external stash. The same family
+    # of leak as memory: the stash is not part of any snapshot, so restore
+    # cannot rewind it.
+    "context_manager": False,
+    # Vends `strands_manage_background_task`. It survives turning off memory,
+    # the context manager, built-in tools and plugins; only this removes it.
+    "background_tasks": False,
+    # The `todos` plugin vends `todo_write`; `environment` vends its own tools.
+    # Neither is persistent, but every tool schema costs prompt tokens.
+    "builtin_plugins": [],
+}
 
 
 def build_conversation_manager(settings: Settings) -> Any:
@@ -211,4 +226,55 @@ def _scope(settings: Settings, workspace: Path, uploads: Iterable[Path | str] = 
     )
 
 
-__all__ = ["build_agent", "build_conversation_manager"]
+def _restore(
+    agent: Any, session_manager: Any, snapshot_id: str, instructions: str
+) -> None:
+    """Restore a snapshot, then re-apply what the snapshot may have overridden.
+
+    The snapshot's stored `system_prompt` wins over the one passed to
+    `create_harness`, so the prompt is set again afterwards. Without this, an
+    edited prompt would have no effect on any chat that already has history.
+
+    The prompt is **recomposed** with `build_system_prompt`, the harness's own
+    function: assigning our text raw dropped the harness guidance, leaving only
+    our text on the first restored turn.
+    """
+    ok = _run(session_manager.restore_snapshot(agent, snapshot_id=snapshot_id))
+    if not ok:
+        raise ValueError(
+            f"restore_snapshot({snapshot_id}) failed. The id is unknown, or the "
+            "snapshot file was pruned. Retrying is not possible; the chat tree "
+            "points at a snapshot that does not exist."
+        )
+    agent.system_prompt = _harness_prompt(instructions)
+
+
+def _harness_prompt(instructions: str) -> str:
+    """The harness prompt with our instructions appended, as the harness would.
+
+    Returns an empty string when there is nothing to append, which leaves the
+    agent on the harness default.
+    """
+    if not instructions or not instructions.strip():
+        return ""
+    return str(build_system_prompt(instructions=instructions))
+
+
+def _run(coro: Any) -> Any:
+    """Run a coroutine from sync code, whether or not a loop is already running."""
+    import asyncio
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    # Called on a thread with a running loop: run in a private loop on another
+    # thread. The server calls `build_agent` via `asyncio.to_thread`, so it
+    # normally takes the `asyncio.run` path above.
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro).result()
+
+
+__all__ = ["MEMORY_OFF", "build_agent", "build_conversation_manager"]

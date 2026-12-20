@@ -34,15 +34,17 @@ from strands.hooks import HookProvider, HookRegistry
 from strands.hooks.events import AfterToolCallEvent, BeforeToolCallEvent
 from strands.tools.mcp.mcp_agent_tool import MCPAgentTool
 
-from agent.safety.approvals import Approver
 from agent.safety.effects import Effect, effects, mcp_args
 from agent.safety.permissions import ACTIONS, MODES, verdict, zone
-from agent.safety.placement import locate
-from agent.safety.scope import Scope, _absolute
+from agent.safety.scope import Scope, _absolute, locate
 from agent.tools.web import TOOLS as WEB_TOOLS
 from agent.windows.paths import model_path
 
 logger = logging.getLogger(__name__)
+
+
+#: Asks the user: `(kind, detail) -> "allowed" | "allowed_chat" | "denied" | "expired"` (the run's request_approval).
+Approver = Callable[[str, dict[str, Any]], Awaitable[str]]
 
 
 @dataclass
@@ -323,4 +325,4 @@ def _brief(args: dict[str, Any], limit: int = 200) -> str:
     return text if len(text) <= limit else text[:limit] + "..."
 
 
-__all__ = ["Decision", "TaintTracker", "ToolPolicy"]
+__all__ = ["Approver", "Decision", "TaintTracker", "ToolPolicy"]

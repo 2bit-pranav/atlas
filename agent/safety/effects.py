@@ -11,8 +11,7 @@ from typing import Any
 
 from strands.tools.mcp.mcp_agent_tool import MCPAgentTool
 
-from agent.safety.placement import locate
-from agent.safety.scope import Scope
+from agent.safety.scope import Scope, locate
 from agent.tools.writing.references import referenced
 from agent.windows.paths import drive_path, windows_path
 
