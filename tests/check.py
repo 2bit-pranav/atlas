@@ -12,6 +12,7 @@ lower it here whenever errors are fixed.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -36,23 +37,31 @@ def _tool(name: str) -> str:
 
 def ruff() -> tuple[bool, str]:
     r = _run([_tool("ruff"), "check", "agent", "server", "skills", "tests"])
-    return r.returncode == 0, (r.stdout + r.stderr).strip().splitlines()[-1] if r.returncode else "clean"
+    return r.returncode == 0, "\n".join((r.stdout + r.stderr).strip().splitlines()[-20:]) if r.returncode else "clean"
 
 
 def pyright() -> tuple[bool, str]:
     r = _run([_tool("pyright"), "agent", "server", "skills", "--pythonpath", PYTHON, "--level", "error",
               "--outputjson"])
     try:
-        errors = json.loads(r.stdout)["summary"]["errorCount"]
+        report = json.loads(r.stdout)
+        errors = report["summary"]["errorCount"]
     except (ValueError, KeyError):
         return False, (r.stdout + r.stderr).strip()[-300:]
-    return errors <= PYRIGHT_BASELINE, f"{errors} errors (baseline {PYRIGHT_BASELINE})"
+    detail = f"{errors} errors (baseline {PYRIGHT_BASELINE})"
+    if errors > PYRIGHT_BASELINE:
+        detail += "".join(f"\n{d['file']}:{d['range']['start']['line'] + 1}  {d['message'].splitlines()[0]}"
+                          for d in report["generalDiagnostics"] if d["severity"] == "error")
+    return errors <= PYRIGHT_BASELINE, detail
 
 
 def pytest() -> tuple[bool, str]:
-    r = _run([PYTHON, "-m", "pytest", "-q"])
+    # -rfE lists every failure and error by name in the short summary.
+    r = _run([PYTHON, "-m", "pytest", "-q", "-rfE", "--tb=short"])
     lines = (r.stdout + r.stderr).strip().splitlines()
-    return r.returncode == 0, lines[-1] if lines else "no output"
+    if r.returncode == 0 or not lines:
+        return r.returncode == 0, lines[-1] if lines else "no output"
+    return False, "\n".join(lines[-80:])
 
 
 def _npx(folder: str, *args: str) -> tuple[bool, str]:
@@ -75,15 +84,21 @@ CHECKS = {
 
 def main() -> int:
     groups = sys.argv[1:] or list(CHECKS)
-    failed = []
+    failed, summary, details = [], [], []
     for group in groups:
         for name, check in CHECKS[group]:
             t0 = time.time()
             ok, detail = check()
             print(f"{'PASS' if ok else 'FAIL'}  {name:16} {time.time() - t0:5.1f}s  {detail}", flush=True)
+            summary.append(f"| {'✅' if ok else '❌'} | {name} | {detail.splitlines()[0] if ok else 'see below'} |")
             if not ok:
                 failed.append(name)
+                details.append(f"\n<details open><summary>{name}</summary>\n\n```\n{detail}\n```\n</details>\n")
     print("\nall checks passed" if not failed else f"\nfailed: {', '.join(failed)}")
+    # On GitHub Actions, the same results on the run's page, readable without opening the log.
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write("| | check | result |\n|---|---|---|\n" + "\n".join(summary) + "\n" + "".join(details))
     return 1 if failed else 0
 
 

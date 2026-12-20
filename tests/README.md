@@ -2,8 +2,9 @@
 
 Two kinds, kept apart on purpose.
 
-**Offline checks** need no model and run in seconds. CI runs them on every push
-(`.github/workflows/checks.yml`), and so should you before a commit:
+**Offline checks** need no model and run in seconds. CI runs them on pushes to `dev` and `main`
+and on PRs into them (`.github/workflows/checks.yml`, jobs `python` and `typescript`;
+failures are listed on the run's summary page), and so should you before a commit:
 
 ```
 .venv\Scripts\python tests\check.py        # ruff, pyright, pytest, tsc, oxlint
@@ -28,7 +29,7 @@ Two kinds, kept apart on purpose.
 | `test_web.py` | `web_search` / `read_url` against a fake Exa: shaping, labels, refused queries and addresses, errors, asking and taint |
 | `test_finding.py` | `find_files` and `list_folder`: ranking, junk folders, content; copy and move never overwrite |
 | `test_ingest.py` | the ingest store and the PDF, Word and Excel readers: OCR, search, ownership, cleanup |
-| `test_edit_tools.py` | `create_file`, and `edit_file` by id: cells, paragraphs, deletes, section moves |
+| `test_create_tool.py` | `create_file`: never replaces a file, may make the turn's own draft again |
 | `test_model_call.py`, `test_pipelines.py` | the workflow lane: Stop, limits and trace for a question asked by code; values not in their file left out, every change found |
 | `test_indexer.py` | the folder index: documents found by what they say, junk and big files skipped, text only |
 | `test_run_skill.py` | `run_skill`: an enabled skill's own scripts only, no shell, Stop, every path argument seen by the policy |

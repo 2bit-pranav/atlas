@@ -564,6 +564,16 @@ ruff, pyright (a ratchet), pytest and the TypeScript checks. Real-model checks
 (`tests/live/suite.py`) run by hand on the GPU, graded by script, never by a
 model. No fake llama-server: behaviour is judged on the real model.
 
+**CI: two jobs, dev and main only, failures on the summary page (2026-12-20).**
+Runs since 2026-11-08 failed in CI while `tests/check.py` passed locally, in a
+clean clone too, even at the failing commit b3e5b85; the cause was unreadable
+because check.py printed one line per check and the log needs a sign-in. Now a
+failing check prints its failures (pytest `-rfE`, pyright's new errors, ruff's
+list) and the results table goes to `GITHUB_STEP_SUMMARY`. Triggers are pushes to
+`dev`/`main` and PRs into them (any-branch push plus PR ran everything twice),
+with stale runs cancelled; actions moved off Node 20 (checkout, setup-python,
+setup-node v7; setup-uv pinned to v10.4.2, cached, after a 504 fetching uv).
+
 **The suite names each task's action, so it overstates real use (2026-11-26).**
 "Compare these", "summarise this": the model is pointed at the job and only has
 to pick the tool. A real request ("legal sent a new version, anything to worry

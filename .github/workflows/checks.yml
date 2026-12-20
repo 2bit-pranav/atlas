@@ -1,38 +1,49 @@
-# Every offline check on every push: the same `python tests/check.py` that runs
-# locally. Windows, because Atlas is Windows-first (Git Bash paths, taskkill,
-# job objects). No model, no secrets, no network beyond installing packages.
+# Every offline check: the same `python tests/check.py` that runs locally, split
+# into two jobs so a PR shows "python" and "typescript" as separate checks.
+# Windows, because Atlas is Windows-first (Git Bash paths, taskkill, job objects).
+# No model, no secrets, no network beyond installing packages. Results also land
+# on the run's summary page (tests/check.py writes GITHUB_STEP_SUMMARY).
 name: checks
 
+# Pushes to dev/main, and PRs into them. Not "push: any branch" plus
+# "pull_request": a push to a branch with an open PR then ran everything twice.
 on:
   push:
+    branches: [dev, main]
   pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to the same branch or PR cancels the run it makes stale.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  checks:
+  python:
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
 
-      - uses: actions/setup-node@v4
+      # Pinned release, and its cache: a 504 fetching uv once failed a run.
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          node-version: "26"
-          cache: npm
-          cache-dependency-path: |
-            client/package-lock.json
-            extension/package-lock.json
-
-      - uses: astral-sh/setup-uv@v6
+          enable-cache: true
+          cache-dependency-glob: |
+            requirements.lock.txt
+            requirements-dev.in
+            skills/*/requirements.txt
 
       - name: Python dependencies
         run: |
@@ -42,10 +53,35 @@ jobs:
             -r skills/pdf/requirements.txt -r skills/docx/requirements.txt -r skills/xlsx/requirements.txt
           uv pip install --python .venv/Scripts/python.exe -e . --no-deps
 
+      - name: ruff, pyright, pytest
+        run: .venv/Scripts/python.exe tests/check.py py
+
+  typescript:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      # Only to run tests/check.py itself; it needs nothing installed.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            extension/package-lock.json
+
       - name: Node dependencies
         run: |
           npm ci --prefix client
           npm ci --prefix extension
 
-      - name: Checks
-        run: .venv/Scripts/python.exe tests/check.py
+      - name: tsc, oxlint, vitest (client and extension)
+        run: python tests/check.py ts
