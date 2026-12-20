@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
-import shutil
 from typing import Any
 
 from fastapi import HTTPException
 
-from agent.chats import trace
-from agent.chats.snapshots import Snapshots
 from agent.config import dirs
-from agent.ingest.store import store_for
 from server.schemas import (
     CreateChat,
     RenameChat,
@@ -54,29 +49,15 @@ def register(api: Any, state: Any) -> None:
         state.require_chat(chat_id)
         if state.runs.active_for_chat(chat_id):
             raise HTTPException(409, "cannot delete a chat with an active run")
-        state.store.delete_chat(chat_id)
         state.chat_grants.pop(chat_id, None)
-        await Snapshots(state.settings, chat_id).delete_all()
-        shutil.rmtree(dirs.workspace(state.settings, chat_id), ignore_errors=True)
-        trace.delete_chat(dirs.data_dir(state.settings), chat_id)   # it holds the whole conversation
-        # Its parsed documents too, unless another chat has the same file.
-        await asyncio.to_thread(store_for(dirs.data_dir(state.settings)).forget_chat, chat_id)
+        await state.chats.delete(chat_id)
         return {"deleted": chat_id}
 
     @api.get("/chats/{chat_id}/export")
     async def export_chat(chat_id: str) -> dict[str, Any]:
-        """Everything needed to restore the chat elsewhere, version tree and
-        Strands snapshots included, so an imported chat can be continued."""
         state.require_chat(chat_id)
-        rows = state.store.export_rows(chat_id)
-        snaps = await Snapshots(state.settings, chat_id).read_snapshots(
-            t["after_snap"] for t in rows["turns"])
-        return {"format": "atlas-chat", "version": 1, **rows, "snapshots": snaps}
+        return await state.chats.export(chat_id)
 
     @api.post("/chats/import")
     async def import_chat(body: dict[str, Any]) -> dict[str, Any]:
-        if body.get("format") != "atlas-chat" or not isinstance(body.get("turns"), list):
-            raise HTTPException(422, "not an Atlas chat export")
-        chat_id = state.store.import_rows(body.get("chat") or {}, body["turns"])
-        await Snapshots(state.settings, chat_id).write_snapshots(body.get("snapshots") or {})
-        return state.store.get_chat(chat_id)  # type: ignore[return-value]
+        return await state.chats.import_(body)

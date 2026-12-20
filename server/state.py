@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from agent.chats import trace
+from agent.chats.chats import Chats
 from agent.chats.snapshots import Snapshots
 from agent.chats.store import CANCELLED, COMPLETED, FAILED, INTERRUPTED, ChatStore
 from agent.config import dirs
@@ -59,6 +60,7 @@ class Atlas:
         self.boot = load_settings(self.settings_path)
         self.settings = self.boot
         self.store = ChatStore(dirs.database(self.settings))
+        self.chats = Chats(self.settings, self.store)
         self.runs = RunManager()
         # Mcp connections are per-process, not per-turn
         self.mcp = McpPool(self.settings)
@@ -151,9 +153,7 @@ class Atlas:
         return turn
 
     def workspace(self, chat_id: str) -> Path:
-        path = dirs.workspace(self.settings, chat_id)
-        path.mkdir(parents=True, exist_ok=True)
-        return path
+        return self.chats.workspace(chat_id)
 
     def ensure_run_slot(self) -> None:
         try:

@@ -26,8 +26,10 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import JSONResponse
 
+from agent.chats.chats import ChatError
 from agent.config import dirs
 from server.routes.chats import register as register_chats
 from server.routes.extension import register as register_extension
@@ -55,7 +57,7 @@ def create_app(settings_path: str | Path | None = None) -> FastAPI:
         if sys.platform == "win32" and "Proactor" not in type(loop).__name__:
             # The Selector loop cannot start subprocesses (see server/main.py).
             # `uvicorn --reload` is the usual cause.
-            logger.error("running on %s: shell tools will not work. Start the backend "
+            logger.error("running on %s: skill scripts will not run. Start the backend "
                          "with `atlas start`, or uvicorn WITHOUT --reload.",
                          type(loop).__name__)
         # Connected in the background: a slow `npx` download must not hold up
@@ -68,6 +70,11 @@ def create_app(settings_path: str | Path | None = None) -> FastAPI:
         state.close()
 
     app = FastAPI(title="Atlas", lifespan=lifespan)
+
+    @app.exception_handler(ChatError)
+    async def chat_error(_: Request, exc: ChatError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code={"missing": 404, "conflict": 409}.get(exc.kind, 422))
+
     app.state.atlas = state
     pairing = Pairing(dirs.data_dir(state.settings) / "pairing-token")
     ports = state.boot.ports

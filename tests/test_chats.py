@@ -1,5 +1,5 @@
-"""The chat tree (agent/chats/store.py): send, retry, edit, version switching
-and crash recovery."""
+"""The chat tree (agent/chats/store.py) and the chat operations on it (chats.py): send, retry,
+edit, version switching, delete, and crash recovery."""
 
 from __future__ import annotations
 
@@ -154,3 +154,32 @@ def test_an_imported_chat_keeps_its_taint_and_page(store) -> None:
     assert store.is_tainted(copy) and _texts(store, copy) == ["a"]
     got = store.get_chat(copy)
     assert (got["source"], got["page_url"], got["page_title"]) == ("extension", "https://x.test/a", "A")
+
+
+def test_chat_operations_say_why_they_cannot_be_done(tmp_path, store) -> None:
+    """Chats (agent/chats/chats.py): the server maps each kind to its status code."""
+    import asyncio
+
+    from helpers import settings_file
+
+    from agent.chats.chats import ChatError, Chats
+    from agent.config.settings import load_settings
+
+    chats = Chats(load_settings(settings_file(tmp_path)), store)
+    chat = store.create_chat()["id"]
+    first = chats.send(chat, "hello there", [], [])
+    assert store.get_chat(chat)["title"] == "hello there"
+    for call, kind in ((lambda: chats.send(chat, "again", [], []), "conflict"),             # the last did not finish
+                       (lambda: asyncio.run(chats.import_({"format": "zip"})), "invalid"),
+                       (lambda: chats.attachments(chat, [{"path": str(tmp_path / "settings.json")}], []), "invalid")):
+        with pytest.raises(ChatError) as caught:
+            call()
+        assert caught.value.kind == kind
+    store.finish_turn(first["id"], "completed", after_snap=None)
+    chats.send(chat, "next", [], [])
+    with pytest.raises(ChatError, match="only the last answer"):
+        chats.retry(store.get_turn(first["id"]))
+    workspace = chats.workspace(chat)
+    (workspace / "made.txt").write_text("x")
+    asyncio.run(chats.delete(chat))
+    assert store.get_chat(chat) is None and not workspace.exists()
