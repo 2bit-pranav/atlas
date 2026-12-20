@@ -292,7 +292,6 @@ class Atlas:
                 uploads=[f["path"] for row in self.store.path(run.chat_id)
                          for f in json.loads(row["files_json"] or "[]") if isinstance(f, dict) and f.get("path")],
                 request=turn["user_text"],
-                turn_id=turn["id"],
             )
             run.agent = agent
             if run.cancel.is_set():
@@ -338,7 +337,7 @@ class Atlas:
         stats = {**run.transcript.final_stats(), "run_id": run.id}
         try:
             stats["files"] = _changed(run.workspace_before,
-                                      _scan(self.chat_dir(run.chat_id)), self.chat_dir(run.chat_id), turn=run.turn_id)
+                                      _scan(self.chat_dir(run.chat_id)), self.chat_dir(run.chat_id))
         except OSError:
             logger.warning("could not scan the workspace of chat %s", run.chat_id, exc_info=True)
         try:

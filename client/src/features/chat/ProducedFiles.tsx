@@ -1,12 +1,10 @@
-import { useState } from "react"
-import { Download, Undo2 } from "lucide-react"
-import { undoEdit, needsToken } from "@/api/client"
+import { Download } from "lucide-react"
 import type { ChangedFile } from "@/api/types"
 import { FileLink } from "@/features/chat/FileLink"
 import { Tip } from "@/components/ui/tip"
 import { formatBytes } from "@/lib/format"
 
-type Chip = { key: string; label: string; badge: string; detail: string; broken?: string; link: string; saveAs?: string; undo?: boolean }
+type Chip = { key: string; label: string; badge: string; detail: string; broken?: string; link: string; saveAs?: string }
 
 /** One chip per file, and one per folder of several: the copies of several files come as one zip. */
 function chips(files: ChangedFile[]): Chip[] {
@@ -19,7 +17,7 @@ function chips(files: ChangedFile[]): Chip[] {
       const label = f.name.split("/").pop() ?? f.name
       const badge = label.includes(".") ? label.split(".").pop()!.slice(0, 4).toUpperCase() : "FILE"
       out.push({ key: f.name, label, badge, link: f.name, broken: f.broken && `Does not open as a ${badge} file`,
-                 detail: `${f.change === "created" ? "Created" : "Updated"} · ${formatBytes(f.size)}`, undo: f.undo })
+                 detail: `${f.change === "created" ? "Created" : "Updated"} · ${formatBytes(f.size)}` })
       continue
     }
     const folder = f.name.slice(0, cut)
@@ -39,14 +37,8 @@ function chips(files: ChangedFile[]): Chip[] {
   return out
 }
 
-/** Files this answer created or changed, to download; an edited one can be put back (web UI only). */
-export function ProducedFiles({ files, chatId, turnId }: { files: ChangedFile[]; chatId: string; turnId?: string }) {
-  const [undone, setUndone] = useState<Record<string, string>>({})
-  const undo = (name: string) => {
-    if (!turnId) return
-    undoEdit(chatId, name, turnId).then(() => setUndone((u) => ({ ...u, [name]: "Put back as it was" })),
-                                        (e: Error) => setUndone((u) => ({ ...u, [name]: e.message })))
-  }
+/** Files this answer created or changed, to download. */
+export function ProducedFiles({ files, chatId }: { files: ChangedFile[]; chatId: string }) {
   return (
     <div className="mt-3 flex flex-wrap gap-2">
       {chips(files).map((c) => (
@@ -57,17 +49,9 @@ export function ProducedFiles({ files, chatId, turnId }: { files: ChangedFile[];
             {c.broken ? (
               <span className="block text-xs text-destructive" title={c.broken}>{c.broken}</span>
             ) : (
-              <span className="block text-xs text-muted-foreground">{undone[c.link] ?? c.detail}</span>
+              <span className="block text-xs text-muted-foreground">{c.detail}</span>
             )}
           </span>
-          {c.undo && turnId && !needsToken() && !undone[c.link] && (
-            <Tip label="Undo this answer's changes to the file">
-              <button type="button" onClick={() => undo(c.link)} aria-label={`Undo changes to ${c.label}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground">
-                <Undo2 className="h-3.5 w-3.5" />
-              </button>
-            </Tip>
-          )}
           <Tip label={c.saveAs ? "Download as a zip" : "Download"}>
             <FileLink chatId={chatId} name={c.link} download saveAs={c.saveAs}
                       className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground">

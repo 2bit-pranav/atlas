@@ -41,6 +41,18 @@ def test_a_script_runs_and_never_replaces_a_file(run_skill) -> None:
     assert "merged.pdf" in out and (ws / "a.pdf").read_bytes() == before   # an existing first name is an input, never replaced
 
 
+def test_rotate_turns_the_pages_asked_into_a_new_file(run_skill) -> None:
+    import pypdfium2 as pdfium
+
+    ws, tool = run_skill
+    _pdf(ws / "scan.pdf", 3)
+    before = (ws / "scan.pdf").read_bytes()
+    assert "scan_rotated.pdf" in str(tool(skill="pdf", script="rotate_pdf.py", args=["scan.pdf", "-90", "--pages", "2-3"]))
+    assert [p.get_rotation() for p in pdfium.PdfDocument(str(ws / "scan_rotated.pdf"))] == [0, 270, 270]
+    assert (ws / "scan.pdf").read_bytes() == before
+    assert "multiple of 90" in str(tool(skill="pdf", script="rotate_pdf.py", args=["scan.pdf", "45"]))
+
+
 def test_only_an_enabled_skills_own_scripts_run(run_skill) -> None:
     _, tool = run_skill
     assert "no enabled skill" in str(tool(skill="docx", script="docx_to_pdf.py", args=["x.docx"]))

@@ -14,7 +14,6 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-import editing
 import harder
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -151,7 +150,6 @@ def build() -> None:
             _simple_pdf(WEB / name, title, paras, f"Published by {site}")
     _supply_versions()
     harder.build(FIXTURES)
-    editing.build(FIXTURES)
     if not (FIXTURES / "notes.txt").exists():
         (FIXTURES / "notes.txt").write_text(NOTES, encoding="utf-8")
     if not (WEB / "brief.pdf").exists():

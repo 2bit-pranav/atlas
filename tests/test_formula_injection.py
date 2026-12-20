@@ -14,10 +14,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from openpyxl import Workbook, load_workbook
+from openpyxl import load_workbook
 
 from agent.extension.table_export import write_table
-from agent.tools.documents.blocks import set_xlsx_cells
 from agent.tools.documents.create import create
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,20 +39,6 @@ def test_create_document_writes_text(tmp_path) -> None:
     create(path, f"| name | note |\n|---|---|\n| a | {EVIL} |\n| b | =1+1 |")
     _no_formulas(path)
     assert {c.value: c.data_type for c in _cells(path)}["=1+1"] == "s"
-
-
-def test_set_cell_does_not_turn_text_into_a_formula(tmp_path) -> None:
-    src = tmp_path / "in.xlsx"
-    wb = Workbook()
-    ws = wb.active
-    assert ws is not None
-    ws["A1"] = "total: PLACEHOLDER"
-    ws["A2"] = "=1+1"                                  # the user's own formula
-    wb.save(src)
-    set_xlsx_cells(src, src, [("A1", EVIL)])
-    cells = {c.coordinate: c for c in _cells(src)}
-    assert cells["A1"].value == EVIL and cells["A1"].data_type == "s"
-    assert cells["A2"].data_type == "f"                # left as it was
 
 
 def test_saved_web_table_xlsx_writes_text(tmp_path) -> None:

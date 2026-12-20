@@ -94,7 +94,6 @@ one); `events.py` translates only the raw one. Translating both is what put
 | `POST /traces/{run}/replay?call=N` | a run's model call N sent again as saved; then and now (`atlas replay`). 409 during a run. Not open to the extension |
 | `POST /chats/{id}/files/import` | `{url}`: a PDF by its link (`file://` copied, `http(s)://` downloaded) into the workspace, as an attachment |
 | `DELETE /chats/{id}/files/{path}` | remove an upload before it is sent |
-| `POST /chats/{id}/undo` | `{name, turn}`: put a file back as it was before that turn's `edit_file` changes (the chip's Undo). Web UI only |
 | `POST /chats/{id}/messages` | send `{text, files, refs, thinking}` → `{run, chat}` |
 | `POST /turns/{id}/retry` | last turn only → `{run, chat}` |
 | `POST /turns/{id}/edit` | `{text, files?, thinking}`, destructive → `{run, chat}` |

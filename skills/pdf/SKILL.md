@@ -1,51 +1,14 @@
 ---
 name: pdf
-description: Change words inside existing PDFs (a name, a number) keeping their layout and pictures, merge, split and convert PDF documents, and create PDFs from Markdown. Use this to edit text in a PDF, combine PDFs or chosen pages, split one into parts, turn one into a Word document, or write a new PDF. Its scripts, run with run_skill: merge_pdf.py (args: the new file, then the PDFs), split_pdf.py, pdf_to_docx.py. To read or search a PDF, compare two versions or pull the same facts out of many PDFs, use the read_file tool; no skill is needed.
+description: Merge, split, rotate and convert PDF files. Use this to combine PDFs or chosen pages, split one into parts, turn pages, or make a Word document from a PDF. Its scripts, run with run_skill: merge_pdf.py (args: the new file, then the PDFs), split_pdf.py, rotate_pdf.py, pdf_to_docx.py. Do NOT use it to read, search or summarise a PDF (use read_file) or to change the words in one.
 ---
 
 # PDFs
 
-Reading is the `read_file` tool, not this skill. Use `run_skill` to run the
-scripts below. Do not write PDF code yourself.
+Run these with `run_skill`. Do not read the file first and do not write PDF code
+yourself: each script does the whole job in one call and never replaces a file.
 
-Facts from many PDFs into a table (invoices, receipts): `read_file` with
-`fields`, on the PDFs as they are (see the xlsx skill). What changed between two
-versions: `read_file` with `against`. Never merge or split for those.
-
-## Change words in a PDF that exists
-
-A name, a number, a date to change, in one file or many: call **`edit_file`**.
-It changes only those words in the file itself; the layout, fonts, pictures and
-tables stay as they were, and the version before is kept, so the user can undo it.
-
-```
-edit_file(path=["a.pdf", "b.pdf"], old=["Acme Ltd", "Invoice no 104"], new=["Apex Ltd", "Invoice no 105"], pages="1")
-```
-
-One `new` text for each `old` one, in the same order. For a short value put the
-word before it in both ("Invoice no 104", not "104"), so only that one changes.
-For a changed version under another name, `copy_file` first and edit the copy.
-
-To add text, put the words it goes after in `old` and the same words followed
-by the new text in `new`, in the same call as any other change:
-
-```
-edit_file(path="form.pdf", old=["Faculty Name Prof. A", "Batch / Division"], new=["Faculty Name Prof. B", "Batch / Division D20C"])
-edit_file(path="form.pdf", old=["Sign"], new=["Sign\nSubmitted on 10 Nov 2026"])
-```
-
-The first fills the empty table cell beside "Batch / Division"; the second, with
-a line break, adds a line below "Sign". A PDF cannot move its content down, so
-an addition needs blank space there; if there is none, the result says so.
-
-`pages` is optional: the pages to change ("1", "1-2"); leave it out for every page.
-
-## Merge, split, convert
-
-**For these, do not read the file first and do not rebuild it with `create_file`.** The scripts copy pages exactly, images included, in one call.
-
-Combine files, or chosen pages of them, in the order given (`5-` runs to the
-last page):
+Combine files, or chosen pages of them, in the order given (`5-` runs to the last page):
 
 ```
 run_skill(skill="pdf", script="merge_pdf.py", args=["combined.pdf", "a.pdf", "b.pdf:2-5", "c.pdf:1,3"])
@@ -58,27 +21,15 @@ run_skill(skill="pdf", script="split_pdf.py", args=["<file>"])
 run_skill(skill="pdf", script="split_pdf.py", args=["<file>", "1-3", "4-10", "11-"])
 ```
 
-Make an editable Word document (`--pages 1-3` for part of it):
+Rotate pages clockwise (90, 180, 270; -90 is anticlockwise), all or some:
+
+```
+run_skill(skill="pdf", script="rotate_pdf.py", args=["<file>", "90"])
+run_skill(skill="pdf", script="rotate_pdf.py", args=["<file>", "180", "--pages", "2-3"])
+```
+
+Make a Word document from a PDF (`--pages 1-3` for part of it):
 
 ```
 run_skill(skill="pdf", script="pdf_to_docx.py", args=["<file>"])
 ```
-
-## Create a PDF
-
-Do not use `run_skill` for this. Call the **`create_file`** tool
-with the whole document as **Markdown**:
-
-- `path`: a file name such as `summary.pdf` (it is saved in your workspace)
-- `content`: Markdown -- `#` headings, paragraphs, `**bold**`, `- bullets`,
-  `1. numbered`, and tables:
-
-```
-| Month | Total |
-|---|---|
-| Jan | 489337.15 |
-```
-
-To keep a source document's images, copy the `![...](asset:...)` lines
-`read_file` printed into the Markdown, exactly. This is for a new PDF: to change
-words in one that exists, use `edit_file` (above).

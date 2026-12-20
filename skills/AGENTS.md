@@ -10,7 +10,7 @@ An output never replaces a file (`_shared.output_path` picks a free name).
 skills/
   _shared.py           friendly import errors, input and output paths, and the one
                        document-link resolver (`open_link`, `save_link`)
-  pdf/   SKILL.md  scripts/merge_pdf.py, split_pdf.py, pdf_to_docx.py
+  pdf/   SKILL.md  scripts/merge_pdf.py, split_pdf.py, rotate_pdf.py, pdf_to_docx.py
   docx/  SKILL.md  scripts/docx_to_pdf.py   (needs Word or LibreOffice)
   xlsx/  SKILL.md  scripts/combine_xlsx.py, xlsx_to_csv.py
   <installed>/  ...  .atlas-source.json                  (where it came from)
@@ -18,8 +18,8 @@ skills/
 
 Documents are *read* with Atlas's own `read_file`, from what was parsed at upload, and
 made with `create_file`; no skill is loaded for either. The bundled skills are for
-what those are not: merging, splitting and converting. An existing document is
-changed with `edit_file`, always offered.
+what those are not: merging, splitting, rotating and converting, each a script that
+writes a new file. Atlas does not change a document that exists (decisions.md, 2026-12-19).
 What a skill needs is listed on the Skills page with an install button.
 
 ## Writing one for a 2B model
@@ -90,6 +90,6 @@ Switch a skill off instead of deleting it to keep it around; the switch is
 - **Option names starting with `--out` are treated as written folders** by the
   policy (`skills_run.path_args`). Name an output-folder option that way, or the
   policy will check it as a read.
-- PyMuPDF is AGPL-3.0. `pdf2docx` brings it in, and `edit_file` edits PDFs with it
-  (`agent/tools/documents/pdf_edit.py`): before Atlas is distributed as anything but
+- PyMuPDF is AGPL-3.0. `pdf2docx` brings it in, and `read_file` opens PDFs with it
+  (`agent/tools/read_file.py`): before Atlas is distributed as anything but
   AGPL-compatible source, it needs a commercial licence or another PDF engine.

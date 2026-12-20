@@ -41,9 +41,7 @@ agent/
                 reading.py       the text and image readers behind it (capped; copy hints for CSV)
                 doc_reading.py   the PDF, Word, Excel readers: from the ingest store; sealed DuckDB SQL
                 documents/       create_file (markdown.py parses, references.py fills {{...}},
-                                 docx/pdf/xlsx write, base.py atomic); edit_file: any existing file changed
-                                 in place (replace.py finds a phrase; pdf_edit.py + pdf_stream.py for PDFs,
-                                 ooxml.py for Office files; blocks.py ids, cells, moves; versions.py undo)
+                                 docx/pdf/xlsx write, base.py atomic). No tool changes a file that exists
                 pipelines.py     read_file's fields (one checked question per file) and against (changes)
                 skills_run.py    run_skill: a skill's script as an argv list, no shell
                 files.py         delete_file (Recycle Bin), copy_file, move_file (never over a file)
@@ -95,8 +93,8 @@ place. The UI shows unknown keys under Storage → Other; to place one, add it t
 ## Tools and skills
 
 Tool names are `<verb>_<scope>`: `*_file` works on any format and every one is offered from
-the start (`read_file`, `create_file`, `edit_file`, `copy_file`, ...). No `skills` call is needed
-to read, create or edit a document. Atlas's tools are switched one by one in `tools.atlas`;
+the start (`read_file`, `create_file`, `copy_file`, ...). No `skills` call is needed
+to read or create a document, and no tool changes one that exists (decisions.md, 2026-12-19). Atlas's tools are switched one by one in `tools.atlas`;
 `tools.builtin` has only the harness's `shell` (off).
 
 ## Non-Obvious Invariants & Footguns
@@ -120,7 +118,7 @@ to read, create or edit a document. Atlas's tools are switched one by one in `to
 
 **Tools for a 2B model**
 - **No dictionary argument with free keys**: Gemma's string marks (`<|"|>`) stay on the
-  keys. Use strings and lists of strings (`edit_file(old=[...], new=[...])`).
+  keys. Use strings and lists of strings (`read_file(fields=[...])`).
 - **A tool that takes many files is called once per file as often as once for all**:
   the result must be the same either way (one output folder per turn, not per call).
 - **No near-twins.** Two tools that could both do a job are a choice the model gets wrong
@@ -151,15 +149,10 @@ to read, create or edit a document. Atlas's tools are switched one by one in `to
   and `run_skill`'s arguments `place_new` (its tool, `call_paths` and `grid` alike).
 - **Every binary document is written atomically and reopened before it is moved
   into place** (`documents/base._atomic`); a failure leaves the old file.
-- **A file that exists is changed in place, never read and made again** (`edit_file`), and
-  the version before is kept first (`documents/versions.py`, the workspace's `.versions/`):
-  every edit can be undone. No content guard refuses what the model writes: guards tuned on
-  one 2B model's mistakes (a retype detector, "only the user's own words") cost a stronger
-  model most of its failed calls (decisions.md, 2026-12-17).
+- **No tool changes a file that exists.** Editing was removed (decisions.md, 2026-12-19):
+  even a precise engine left a person checking every edit. `create_file` never replaces a file.
 - **pypdfium belongs to the ingest worker's thread.** Anything else that opens a PDF
   uses PyMuPDF: two threads in pypdfium is an access violation that poisons the process.
-- **A PDF's new text must be spliced into the page's stream** (`pdf_edit._reorder`), not
-  left appended: readers return text in drawing order.
 - **DuckDB is sealed** (`_seal`) after loading a sheet or CSV: its own readers
   could open any file on the disk.
 - **The model never sees the workspace path**; workspace files are named bare and

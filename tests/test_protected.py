@@ -43,7 +43,7 @@ def _run(scope: Scope, name: str, args: dict, approver=None):
 
 @pytest.mark.parametrize("name, rel, content", [
     ("create_file", "agent/safety/policy.py", "x"),
-    ("edit_file", "settings.json", None),
+    ("move_file", "settings.json", None),
     ("create_file", "mcp.json.md", "x"),
     ("create_file", "skills/pdf/SKILL.md", "x"),
     ("create_file", ".venv/Lib/x.py", "x"),
@@ -52,8 +52,8 @@ def _run(scope: Scope, name: str, args: dict, approver=None):
 def test_atlas_itself_is_never_written(layout, name, rel, content) -> None:
     asked = Asked()
     args = {"path": (layout.root / rel).as_posix(), "content": content or "x"}
-    if name == "edit_file":
-        args = {"path": args["path"], "old_string": "a", "new_string": "b"}
+    if name == "move_file":
+        args = {"path": args["path"], "destination": (layout.root.parent / "s.json").as_posix()}
     event = _run(layout.scope, name, args, asked)
     assert event.cancel_tool and "Atlas's own" in event.cancel_tool
     assert asked.calls == []                                # refused outright, never asked

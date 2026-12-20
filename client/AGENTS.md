@@ -170,9 +170,7 @@ extension's side panel keeps the chat layout, so nothing there changed.
 
 - **Download chips** under an answer list the files that turn created or
   changed, to download and open in the user's own apps. Several files in one
-  folder are one chip that downloads the folder as a zip. A file the turn edited
-  in place (`undo` on it) has an Undo that puts it back as it was before that
-  turn (`POST /chats/{id}/undo`; web UI only). There is no in-app
+  folder are one chip that downloads the folder as a zip. There is no in-app
   preview (removed 2026-10-22): desktop apps view and edit documents better,
   and the extension's viewer covers PDFs. Older turns still show their quoted
   passages (`refs`), which only the preview could create.

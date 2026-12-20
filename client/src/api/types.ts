@@ -101,8 +101,6 @@ export interface ChangedFile {
   change: "created" | "modified"
   /** Why the document does not open (a .xlsx holding CSV text): not offered as done. */
   broken?: string
-  /** The run edited it in place and kept the version before: it can be put back. */
-  undo?: boolean
 }
 
 export interface WorkspaceFile {

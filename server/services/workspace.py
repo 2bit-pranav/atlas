@@ -8,17 +8,14 @@ from pathlib import Path
 from typing import Any
 
 from agent.recovery.done_check import document_problem, scan
-from agent.tools.documents.versions import Versions
 
 _scan = scan   # the agent's done check scans the same way (agent/recovery/done_check.py)
 
 
 def _changed(before: dict[str, tuple[int, int]], after: dict[str, tuple[int, int]],
-             root: Path | None = None, turn: str = "") -> list[dict[str, Any]]:
+             root: Path | None = None) -> list[dict[str, Any]]:
     """Files a run created or modified, for the download chips under its answer.
-    A document that does not open says so (`broken`): the chip must not offer it as done.
-    A file `turn` edited and kept the version of (`edit_file`) can be undone (`undo`)."""
-    versions = Versions(root, turn) if root is not None and turn else None
+    A document that does not open says so (`broken`): the chip must not offer it as done."""
     out = []
     for name, (size, mtime) in sorted(after.items()):
         if name not in before:
@@ -29,8 +26,6 @@ def _changed(before: dict[str, tuple[int, int]], after: dict[str, tuple[int, int
             continue
         if root is not None and (problem := document_problem(root / name)) is not None:
             entry["broken"] = problem
-        if versions is not None and versions.first_of_turn(root / name, turn) is not None:
-            entry["undo"] = True
         out.append(entry)
     return out
 

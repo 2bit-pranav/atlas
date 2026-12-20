@@ -79,7 +79,7 @@ def without_reader_marks(text: str) -> str:
     """The reader's addresses taken back out of text copied from it.
 
     The Word reader prints `[b2]` before a paragraph, `[b3]` after a heading, and a table
-    as a `[t1: table, ...]` line then `r1: a | b | c` rows, so edit_file can name
+    as a `[t1: table, ...]` line then `r1: a | b | c` rows, so an answer can name
     them. Asked to rebuild a document, the model copied that output as it was: the
     new file held the marks as text and the table as lines of prose (3 of 4 runs,
     2026-11-12). Here the marks go, and the rows become a table again.

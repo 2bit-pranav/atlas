@@ -163,28 +163,21 @@ def test_a_folder_downloads_as_one_zip_and_never_one_outside_the_chat(client) ->
     assert client.get(f"/api/chats/{client.chat}/files/nothing?download=1").status_code == 404
 
 
-def test_a_turns_edit_shows_an_undo_and_the_undo_puts_the_file_back(client) -> None:
-    """edit_file changes a file in place and keeps the version before (documents/versions.py): its chip
-    offers Undo, which puts back the file as it was before that turn."""
-    from agent.tools.documents.versions import Versions
+def test_a_turns_new_and_changed_files_get_chips_and_there_is_no_undo(client) -> None:
+    """Files a run made or changed are listed for download; Atlas does not edit files, so there is no Undo
+    (decisions.md, 2026-12-19)."""
     from server.services.workspace import _changed, _scan
 
-    notes = client.workspace / "notes.md"
     client.workspace.mkdir(parents=True, exist_ok=True)
+    notes = client.workspace / "notes.md"
     notes.write_text("before the turn")
     before = _scan(client.workspace)
-    turn = Versions(client.workspace, turn="t1")
-    turn.save(notes)
-    notes.write_text("first edit")
-    turn.save(notes)
-    notes.write_text("second edit, same turn")
-    files = _changed(before, _scan(client.workspace), client.workspace, turn="t1")
-    assert files == [{"name": "notes.md", "size": notes.stat().st_size, "change": "modified", "undo": True}]
-    assert client.post(f"/api/chats/{client.chat}/undo", json={"name": "notes.md", "turn": "t2"}).status_code == 404
-    r = client.post(f"/api/chats/{client.chat}/undo", json={"name": "notes.md", "turn": "t1"})
-    assert r.status_code == 200 and notes.read_text() == "before the turn"
-    assert client.post(f"/api/chats/{client.chat}/undo", json={"name": "notes.md", "turn": "t1"}).status_code == 404
-    assert client.post(f"/api/chats/{client.chat}/undo", json={"name": "../x", "turn": "t1"}).status_code in (400, 404)
+    notes.write_text("changed by a script, longer")
+    (client.workspace / "made.txt").write_text("new")
+    files = _changed(before, _scan(client.workspace), client.workspace)
+    assert {f["name"]: f["change"] for f in files} == {"notes.md": "modified", "made.txt": "created"}
+    assert all("undo" not in f for f in files)
+    assert client.post(f"/api/chats/{client.chat}/undo", json={"name": "notes.md", "turn": "t1"}).status_code in (404, 405)
 
 
 def test_each_turn_gets_the_context_llama_server_actually_gave(client, monkeypatch) -> None:

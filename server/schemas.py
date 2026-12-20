@@ -29,13 +29,6 @@ class Page(BaseModel):
     kind: str = Field(default="", max_length=40)
 
 
-class UndoEdit(BaseModel):
-    """A file a turn edited, to put back as it was before that turn."""
-
-    name: str = Field(min_length=1, max_length=500)
-    turn: str = Field(min_length=1, max_length=64)
-
-
 class RenameChat(BaseModel):
     title: str
 

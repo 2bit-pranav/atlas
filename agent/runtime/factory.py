@@ -39,7 +39,6 @@ from agent.safety.rails import InputFence
 from agent.safety.scope import Scope, upload_key
 from agent.store.snapshots import SessionManager
 from agent.tools.documents.tool import Drafts, document_tools
-from agent.tools.documents.versions import Versions
 from agent.tools.files import file_tools
 from agent.tools.finding import finding_tools, where_are
 from agent.tools.manager import ToolManager
@@ -81,7 +80,6 @@ def build_agent(
     sandbox: Any = None,
     uploads: Iterable[Path | str] = (),
     request: str = "",
-    turn_id: str = "",
 ) -> Any:
     """Build one Strands `Agent` for one turn.
 
@@ -101,7 +99,6 @@ def build_agent(
         on_taint: called when a tool brings outside content in (`TaintTracker`).
         uploads: the files the user attached to this chat: changing or deleting one asks.
         request: the user's message, for the done check (what it asked to be made).
-        turn_id: the turn, recorded with each version an edit keeps (the UI undoes a turn's edits).
     """
     tool_manager = ToolManager(settings)
     memory_manager = MemoryManager(settings)
@@ -137,13 +134,12 @@ def build_agent(
     # Files the writing tools made this turn: the turn may make them again (documents/tool._free).
     drafts = Drafts()
 
-    writers = document_tools(workspace_dir, shown, resolve, store, chat_id, drafts, place_new=scope.place_new,
-                             versions=Versions(workspace_dir, turn=turn_id))
+    writers = document_tools(workspace_dir, shown, resolve, store, chat_id, drafts, place_new=scope.place_new)
     atlas_tools = [t for t in (*finding_tools(scope, resolve, shown, store),
                                read_file_tool(store, chat_id, resolve, shown, workspace_dir,
                                               bool(effective_caps(settings)["vision"]), ask, on_taint,
                                               place_new=scope.place_new, drafts=drafts),
-                               writers["create_file"], writers["edit_file"],
+                               writers["create_file"],
                                *file_tools(resolve, shown, scope.place_target),
                                # Not offered without a key: a tool that only fails wastes a turn.
                                *(web_tools(paths.data_dir(settings)) if read_key(paths.data_dir(settings)) else []),

@@ -96,8 +96,6 @@ export const exportChat = (id: string) => request<Record<string, unknown>>(`/cha
 export const importChat = (data: unknown) => request<ChatSummary>("/chats/import", json("POST", data))
 
 /** Put a file back as it was before `turn` edited it. */
-export const undoEdit = (chatId: string, name: string, turn: string) =>
-  request<{ name: string; restored: boolean }>(`/chats/${chatId}/undo`, json("POST", { name, turn }))
 
 export const ingestStatus = (chatId: string, names: string[]) =>
   request<Record<string, IngestStatus>>(`/chats/${chatId}/ingest?names=${encodeURIComponent(names.join(","))}`)

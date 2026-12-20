@@ -21,8 +21,6 @@ export const agent: Section = {
           help: "Reads your files: PDF, Word, Excel, CSV, text and images." },
         { key: "tools.atlas.create_file", label: "create_file", control: toggle,
           help: "Creates Word, PDF, Excel and text files." },
-        { key: "tools.atlas.edit_file", label: "edit_file", control: toggle,
-          help: "Edits your files in place. Every edit can be undone." },
         { key: "tools.atlas.run_skill", label: "run_skill", control: toggle,
           help: "Merges, splits and converts files using your skills." },
         { key: "tools.atlas.calculate", label: "calculate", control: toggle,

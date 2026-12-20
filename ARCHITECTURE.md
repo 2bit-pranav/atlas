@@ -92,17 +92,9 @@ a text file as written, filling `{{file#t1}}`, `{{file!A1:C9}}` and
 to a temp path, reopened to prove it parses, then moved, and never over an
 existing one.
 
-**Changing a file that exists** is `edit_file(path, old, new, pages, move, before, undo)`,
-also always offered, for every format. Each exact `old` text becomes its `new` text
-everywhere it appears (`agent/tools/documents/replace.py` finds a phrase by its words): no
-model, and the document never enters the context. A PDF is edited through PyMuPDF
-(`pdf_edit.py`, with `pdf_stream.py` to keep the page's reading order); a Word, Excel or
-PowerPoint file as a zip of XML (`ooxml.py`), where only the text nodes change; a text file
-by exact string. An `old` that is a reader id (`b12`, `t1.r3.c2`, `Mar!B4`) names that block
-or cell, and `move` reorders Word sections with their formatting (`blocks.py`). The file
-itself changes, checked before it replaces the old one, and the version before is kept in
-the workspace's `.versions/` (`versions.py`): `undo` puts it back, and so does the Undo on
-the turn's download chip.
+**Files that exist are not changed.** Atlas reads them and writes new ones; editing is
+the user's, in their own apps (docs/decisions.md, 2026-12-19). The readers still print block
+and cell ids (`b12`, `t1.r3.c2`), kept for later use.
 
 **Reads across files** (`agent/tools/pipelines.py`), for work with a known shape.
 Code loops; where a model is needed it answers one schema-constrained question per

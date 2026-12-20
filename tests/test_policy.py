@@ -114,10 +114,10 @@ def test_sensitive_mcp_tool_asks(tmp_path) -> None:
     assert asked.calls[0][0] == "tool" and "did not allow" in event.cancel_tool
 
 
-def test_documents_redirected_after_access(tmp_path) -> None:
+def test_documents_refused_after_access(tmp_path) -> None:
     policy = _policy(tmp_path, approver=Asked())
     write = _run(policy, _event("shell", {"command": "sed -i s/a/b/ report.docx"}))
-    assert "edit_file" in write.cancel_tool
+    assert "would corrupt it" in write.cancel_tool
     # A denied access check refuses before the document step is reached.
     outside = _run(_policy(tmp_path, approver=Asked("denied")),
                    _event("read_file", {"path": (tmp_path / "x.pdf").as_posix()}))
@@ -130,7 +130,7 @@ def test_documents_redirected_after_access(tmp_path) -> None:
 def test_pasted_windows_path_works_in_file_tools(tmp_path) -> None:
     policy = _policy(tmp_path, approver=Asked())
     inside = str(tmp_path / "docs" / "notes.txt")                 # C:\Users\...\notes.txt
-    event = _run(policy, _event("edit_file", {"path": inside, "old": ["a"], "new": ["b"]}))
+    event = _run(policy, _event("read_file", {"path": inside}))
     assert event.cancel_tool is False                             # Atlas's tools place a Windows path themselves
 
 
@@ -180,7 +180,7 @@ def test_relative_escape_from_the_workspace_asks(tmp_path) -> None:
     """`../` in a relative path was never access-checked."""
     (tmp_path / "settings.json").write_text("{}")
     for name, args in (("create_file", {"path": "../settings.json.md", "content": "x"}),
-                       ("edit_file", {"path": "../settings.json", "old": ["b1"], "new": ["x"]}),
+                       ("move_file", {"path": "../settings.json", "destination": "s.json"}),
                        ("create_file", {"path": "../../x.txt", "content": "x"}),
                        ("read_file", {"path": "../settings.json"})):
         asked = Asked("denied")
@@ -265,7 +265,7 @@ def test_a_file_at_a_drive_root_or_home_grants_only_itself(tmp_path, monkeypatch
 def test_shell_text_writes_into_binary_documents_are_refused(tmp_path, command) -> None:
     """The model ran `sed -i` on a .docx after edit_document failed, and destroyed it."""
     event = _run(_policy(tmp_path, approver=Asked()), _event("shell", {"command": command}))
-    assert event.cancel_tool and "would corrupt it" in event.cancel_tool and "edit_file" in event.cancel_tool
+    assert event.cancel_tool and "would corrupt it" in event.cancel_tool and "create_file" in event.cancel_tool
 
 
 @pytest.mark.parametrize("command", [

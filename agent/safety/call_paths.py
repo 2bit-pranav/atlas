@@ -16,7 +16,7 @@ from agent.tools.documents.references import referenced
 #: What each of Atlas's file tools does to its `path`, for the floor and the grid.
 TOOL_ACTIONS = {
     **{name: "read" for name in ("read_file", "find_files", "list_folder", "copy_file")},
-    "create_file": "create", "edit_file": "change",
+    "create_file": "create",
     "move_file": "change", "delete_file": "delete",
 }
 #: Other arguments that name files a tool reads.

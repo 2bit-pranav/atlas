@@ -6,9 +6,8 @@ place a tool call is inspected before it runs, as ordered steps:
 
     1. normalise   MCP servers get Windows paths, not `/c/Users/...`
     2. floor       Atlas's own files, the shell rules (rules.toml): refused
-    3. documents   a shell text write on a .docx/.pdf/.xlsx is redirected to
-                   edit_file (before the grid: no card for a call that would
-                   be redirected anyway)
+    3. documents   a shell text write on a .docx/.pdf/.xlsx is refused (before
+                   the grid: no card for a call that would be refused anyway)
     4. grid        each (place, action) the call has, looked up in the mode's
                    grid (grid.py): runs, asks, or is refused. Outside content
                    in the chat makes runs, changes and deletes ask
@@ -399,8 +398,7 @@ class ToolPolicy(HookProvider):
             if hit is not None:
                 return Decision(refuse=(f"{Path(hit).name} is a binary {Path(hit).suffix.lower()} file; "
                                         f"writing text into it with `{effect.program}` would corrupt it. Use "
-                                        "`edit_file` to change it, keeping its layout, or `create_file` to write "
-                                        "a new one."))
+                                        "`create_file` to write a new one."))
         return None
 
 
@@ -419,8 +417,6 @@ def _describe(tool: str, effect: Effect) -> str:
         return effect.what or tool
     verb = {"read": "read", "create": "create", "change": "change", "delete": "delete (to the Recycle Bin)",
             "run": "run"}[effect.action]
-    if tool == "edit_file" and effect.what:
-        return effect.what            # the words it will write: what the user is agreeing to
     return f"{verb} {_absolute(effect.path)}" + (f"   ({effect.what})" if effect.what and tool == "shell" else "")
 
 

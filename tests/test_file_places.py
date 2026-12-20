@@ -84,7 +84,7 @@ def test_one_mistake_made_in_parallel_counts_once() -> None:
     recovery._before_invocation(SimpleNamespace())
 
     def fail(text: str) -> str:
-        event = SimpleNamespace(tool_use={"toolUseId": text, "name": "edit_file", "input": {}}, exception=None,
+        event = SimpleNamespace(tool_use={"toolUseId": text, "name": "create_file", "input": {}}, exception=None,
                                 cancel_message=None, result={"status": "error", "content": [{"text": text}]})
         recovery._after_tool(event)
         return event.result["content"][-1]["text"]

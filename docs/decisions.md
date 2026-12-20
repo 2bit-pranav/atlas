@@ -272,6 +272,45 @@ refused request now trims this turn's older reads, newest kept (`runtime/context
 both summary runs finished with every fact; one still ran out of room for its last answer.
 Which to trade, context or speed, is a setting for later (restart tier).
 
+**Editing removed; skills only merge, split, rotate and convert (2026-12-19).** Even a
+precise engine leaves a person checking every edit, and a 4B model is best at reading, finding
+and writing text, not at placing it. Atlas is a harness that reads documents well (text,
+tables, images, media), answers from them and writes new files. Gone: `edit_file` and its
+engines (`replace`, `pdf_edit`, `pdf_stream`, `ooxml`, `blocks`, `versions`), the chip's Undo
+and `POST /chats/{id}/undo`, the editing tasks of the live suite. Kept: the readers' block and
+cell ids, for if editing comes back. The bundled skills keep only their scripts, each writing
+a new file: pdf merge, split, rotate (new) and to-docx; docx to-pdf; xlsx combine and to-csv.
+Neither an editor screen beside the chat nor a new PDF engine was built. What the probes for
+that engine measured (PyMuPDF 2.0; the two chat PDFs, the bench fixtures, the IRS W-9 and an
+arXiv paper):
+- Cells from the drawn lines (snap the rules, close the rectangles, merge where an inner edge
+  is missing) gave the form's true 3×2 grid (right edge 561.5) and the W-9's boxes;
+  `find_tables(strategy="lines")` and pymupdf4llm both stopped the form's table at x≈294, the
+  text's edge. Tables ruled only across (arXiv) close no cells: those keep the text-based table.
+- pymupdf4llm boxes as blocks: 0.14–0.8 s a page with `use_ocr=False` (1.4 s with it),
+  1.1–1.8× the characters of today's reader. "Sign" is classed a page footer.
+- Embedded fonts cannot write new text: the subset fonts have 0 Unicode code points, so new
+  text always takes a system font (Times New Roman, Segoe UI are present here).
+- `insert_htmlbox` with the system font: size and line step exact, first baseline within 0.2 pt
+  once the box starts at baseline − ascent and leading; it needs about 2 pt of slack or a
+  text that just fits reports no fit. Each call embeds the whole font (+550 KB an edit);
+  `subset_fonts()` brings 30 edits to +195 KB.
+- Every PyMuPDF writer, not only `insert_htmlbox`, reads back spaces as U+00A0 (Times, Arial,
+  Calibri) and Segoe UI's brackets as U+FD3E/U+FD3F; rewriting those in the font's ToUnicode
+  map fixes it.
+- Text a redaction removed and `insert_htmlbox` wrote can be replaced again on the edited file;
+  replaying 30 edits on the original takes 0.5 s.
+- New text is drawn last: pymupdf4llm reads it in place, today's reader (pypdfium) at the end
+  of the page.
+- Free space below a block: the median is under one body line in every PDF; 2–22% of gaps hold
+  three lines. Room for an insert can be made by moving the rest of the page down as a clipped
+  copy of the original page (`show_pdf_page`): 0 changed pixels (on a whole-pixel shift), text
+  still selectable and in order, where the page's bottom margin has the room.
+- W-9 fields fill and read back; their names (`f1_01`) and tooltips are empty, so a field's
+  label has to come from the text near it. `____` runs and standalone short rules are found
+  from the characters and drawings. A value too wide for its cell left 15 dark pixels on the
+  border lines, a fitting one 0: the border check tells them apart.
+
 **Images on the CPU when the projector does not fit (2026-12-18).** Qwen3.5-4B reads images
 with its 672 MB projector (`mmproj-F16.gguf`, Unsloth). llama.cpp's fit sizes the context
 without it, so with Qwen's context fitted to the 4 GB card the projector found no room and

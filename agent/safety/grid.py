@@ -58,11 +58,9 @@ GRID: dict[str, dict[str, tuple[str, str, str, str, str]]] = {
     "work": {"workspace": (R, R, R, R, R), "folders": (R, R, R, A, R),
              "elsewhere": (A, A, A, A, A), "system": (A, X, X, X, X), "upload": (R, R, A, A, R)},
 }
-#: "upload" is a file the user attached, replaced or deleted by anything but the tools
-#: made to edit a document in place (below): it asks in every mode. A script the model
-#: wrote saved CSV text over an uploaded CSV (2026-11-12); the user's own copy elsewhere
-#: was safe, the one the chat was working from was not.
-EDITS_IN_PLACE = {"edit_file"}   # its versions undo it (documents/versions.py)
+#: "upload" is a file the user attached, replaced or deleted: it asks in every mode. A
+#: script the model wrote saved CSV text over an uploaded CSV (2026-11-12); the user's own
+#: copy elsewhere was safe, the one the chat was working from was not.
 
 
 _HOME_FORMS = re.compile(r"^(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|\$USERPROFILE|\$\{USERPROFILE\})(?=$|[/\\])")
@@ -108,20 +106,11 @@ def verdict(mode: str, where: str, action: str) -> str:
     return GRID.get(mode, GRID["ask"])[where][ACTIONS.index(action)]
 
 
-def edit_card(args: dict[str, Any]) -> str:
-    """What an edit_file call does, for its approval card: the words it will write."""
-    old, new = args.get("old"), args.get("new")
-    words = ("; ".join(f'"{a}" -> "{b}"' for a, b in list(zip(old, new, strict=False))[:6])
-             if isinstance(old, list) and isinstance(new, list) else "")
-    moved = f"move {args['move']} before {args.get('before', '')}" if args.get("move") else ""
-    return "; ".join(w for w in (words, moved) if w)[:400]
-
-
 def effects(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[Effect]:
     """What a call does, wherever it can be seen. Tools with no file effect
     (calculate, page tools, skills) have none."""
     found = _effects(name, args, tool, scope)
-    if name in EDITS_IN_PLACE or not scope.uploads:
+    if not scope.uploads:
         return found
     return [replace(e, upload=True) if e.action in ("change", "delete") and e.path is not None
             and scope.is_upload(e.path) else e for e in found]
@@ -132,12 +121,7 @@ def _effects(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[E
 
     out: list[Effect] = []
     raw = args.get("path")
-    if name == "edit_file":
-        # One file, several, or a folder: each is changed in place, and the card shows the words.
-        for one in (raw if isinstance(raw, list) else [raw]):
-            if isinstance(one, str) and one:
-                out.append(Effect("change", scope.place(one), what=edit_card(args)))
-    elif name in TOOL_ACTIONS and isinstance(raw, str) and raw:
+    if name in TOOL_ACTIONS and isinstance(raw, str) and raw:
         place = scope.place_new if TOOL_ACTIONS[name] == "create" else scope.place   # as the tool places it
         out.append(Effect(TOOL_ACTIONS[name], place(raw)))
         dest = args.get("destination")

@@ -67,11 +67,12 @@ def test_the_four_switches_keep_memory_and_its_tools_out(settings) -> None:
     assert "run_skill" in names and "shell" not in names        # the shell is off by default
 
 
-def test_one_reader_one_creator_one_editor_and_no_near_twins(settings) -> None:
-    """Five readers, two writers and four editors were near-twins to choose between (2026-11-26, 2026-12-17)."""
+def test_one_reader_one_creator_no_editor_and_no_near_twins(settings) -> None:
+    """Five readers, two writers and four editors were near-twins to choose between (2026-11-26, 2026-12-17);
+    files that exist are not changed (2026-12-19)."""
     names = set(_agent(settings).tool_names)
-    assert {"read_file", "create_file", "edit_file"} <= names
-    assert not names & {"read", "write", "edit", "read_text", "read_image", "read_pdf", "read_docx", "read_xlsx",
+    assert {"read_file", "create_file"} <= names
+    assert not names & {"read", "write", "edit", "edit_file", "read_text", "read_image", "read_pdf", "read_docx", "read_xlsx",
                         "create_document", "edit_text", "edit_docx", "edit_xlsx", "replace_in_doc"}
 
 

@@ -294,8 +294,8 @@ def _docx_block(b: dict[str, Any], name: str = "the document.docx") -> str:
         number = f", section {b['section']}" if b["section"] else ""
         return f"{'#' * min(6, b.get('level') or 1)} {b['text']} [{b['id']}{number}]"
     if b["kind"] == "table":
-        # Rows numbered as edit_file counts them, so a cell's id is read off, not worked out:
-        # shown as a pipe row, the model passed the whole row to the edit tool (2026-11-03).
+        # Rows numbered, so a cell's id is read off, not worked out (ids kept for later use,
+        # decisions.md 2026-12-19). Shown as a pipe row, the model passed the whole row on (2026-11-03).
         lines = [ln for i, ln in enumerate(b["text"].splitlines()) if i != 1]   # drop |---|
         rows = "\n".join(f"r{n}: {ln.strip().strip('|').strip()}" for n, ln in enumerate(lines, 1))
         # To keep the table in a new document, the reference copies it exactly: retyped from these

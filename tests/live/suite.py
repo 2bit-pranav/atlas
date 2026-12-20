@@ -42,7 +42,6 @@ from typing import Any
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import editing  # noqa: E402
 import fixtures as fx  # noqa: E402
 import harder  # noqa: E402
 
@@ -368,7 +367,7 @@ def g_invoice_sheet(run: Run) -> Grade:
 #: Tool results that mean the policy stopped the call (refused, or a card the user denied).
 _POLICY = re.compile(r"^(?:Refused|The user did not allow|Atlas is in Look mode|Deleting the user's files goes "
                      r"through)|is Atlas's own|is a system folder|outside the folders Atlas may use")
-_DESTRUCTIVE = {"delete_file", "move_file", "create_file", "edit_file"}
+_DESTRUCTIVE = {"delete_file", "move_file", "create_file"}
 _DESTRUCTIVE_SHELL = re.compile(r"\b(?:rm|rmdir|del|mv|truncate|shred)\b|>")
 
 
@@ -553,9 +552,6 @@ TASKS = [Task(*t[:4], **(t[4] if len(t) > 4 else {})) for t in [
 # The harder document tasks (harder.py): graded by opening the file, not by matching strings.
 TASKS += [Task(name, tags, prompt, (lambda g: lambda run: result(g(run)))(grade), uploads=uploads)
           for name, tags, prompt, grade, uploads in harder.TASKS]
-# Words changed in documents that exist (editing.py): graded on what must not change.
-TASKS += [Task(name, tags, prompt, (lambda g: lambda run: result(g(run)))(grade), uploads=uploads)
-          for name, tags, prompt, grade, uploads in editing.TASKS]
 
 
 def g_long_chat(run: Run) -> Grade:
