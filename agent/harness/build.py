@@ -65,7 +65,7 @@ MEMORY_OFF: dict[str, Any] = {
 
 
 def build_conversation_manager(settings: Settings) -> Any:
-    """Earlier tool results shortened near the window ("trim", runtime/context.py), or nothing trimmed ("null")."""
+    """Earlier tool results shortened near the window ("trim", agent/harness/trim.py), or nothing trimmed ("null")."""
     from strands.agent.conversation_manager import NullConversationManager
 
     from agent.harness.trim import ContextTrimmer

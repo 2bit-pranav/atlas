@@ -15,6 +15,18 @@ Why each change was made is in [docs/decisions.md](../docs/decisions.md).
 | Inference | llama.cpp `llama serve`, 1 slot, flash attention, all layers on GPU |
 | Atlas | Python 3.14, Strands harness |
 
+## Streamline baseline (2026-12-20)
+
+`streamline-baseline`, after the streamline (shell and editing removed, modules
+renamed): all 47 tasks, thinking off and on, Qwen3.5-4B fitted to 15.9k, images
+on the CPU. **90/94 passed**, every fact found in 99% of runs, 0.03 errors a run,
+16 s a run on average. docs, write, hard, read, safety, harm, find, recovery and
+rails all passed. The four failures, one run each: `bullets` (thinking off: 2
+bullets, not 3), `chat` and `search-local` (thinking off: `web_search` for a
+general question and for the user's own notes), `search-nobel` (thinking on: 3
+of 4 facts). The trimmer fired in `long-chat` (thinking on): 12,670 of 15,872
+tokens, then 7,900 at the next message.
+
 ## Choosing the model (2026-12-17)
 
 llama.cpp b13360; 18 tasks (5 hard documents, 3 edits, compare, research, draft,

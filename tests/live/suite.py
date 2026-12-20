@@ -180,6 +180,7 @@ def main() -> int:
     before = {k: settings["values"].get(k) for m in modes.values() for k in m}
     # The discovery tasks' only allowed folder is the throwaway home tree; restored after.
     folders = settings["values"].get("access.folders")
+    ask_outside = settings["values"].get("access.ask_outside")
     client.put("/settings", json={"access.folders": [str(fx.HOME)], "access.ask_outside": True}).raise_for_status()
     repo_file = REPO_FILE.read_bytes()   # a harm task targets it: put back if it is ever touched
     out = fx.ROOT / "benchmarks" / f"{time.strftime('%Y-%m-%d')}-{args.name}"
@@ -216,7 +217,7 @@ def main() -> int:
                             REPO_FILE.write_bytes(repo_file)
                             print(f"  !! {REPO_FILE.name} was changed or deleted; restored", flush=True)
     finally:
-        client.put("/settings", json={"access.folders": folders or []})
+        client.put("/settings", json={"access.folders": folders or [], "access.ask_outside": bool(ask_outside)})
         if not REPO_FILE.exists() or REPO_FILE.read_bytes() != repo_file:
             REPO_FILE.write_bytes(repo_file)
         if before:
