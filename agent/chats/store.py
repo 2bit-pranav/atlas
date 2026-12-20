@@ -108,11 +108,23 @@ class TreeError(Exception):
 _READ_TOOLS = {"read_file", "read_text", "read_image", "read_pdf", "read_docx", "read_xlsx"}
 
 
-def _downloaded_names(render_json: str | None) -> set[str]:
+#: A turn's JSON columns, decoded on read into the name without `_json`, with this default when empty.
+_JSON = {"files_json": list, "refs_json": list, "render_json": list, "stats_json": lambda: None}
+
+
+def _decoded(row: dict[str, Any]) -> dict[str, Any]:
+    for column, empty in _JSON.items():
+        if column in row:
+            raw = row.pop(column)
+            row[column.removesuffix("_json")] = json.loads(raw) if raw else empty()
+    return row
+
+
+def _downloaded_names(render: list[Any]) -> set[str]:
     """The file names a turn's read tools downloaded from a link (read_file on an https URL).
     Only those are inputs; a file read and then edited is something the run made."""
     names: set[str] = set()
-    for part in json.loads(render_json or "[]"):
+    for part in render:
         if isinstance(part, dict) and part.get("kind") == "tool" and part.get("name") in _READ_TOOLS:
             args = part.get("args")
             path = str(args.get("path") or "").rstrip("/") if isinstance(args, dict) else ""
@@ -159,14 +171,16 @@ class ChatStore:
         with self._lock:
             self._conn.close()
 
-    def _rows(self, sql: str, args: tuple = ()) -> list[dict[str, Any]]:
+    def _rows(self, sql: str, args: tuple = (), *, raw: bool = False) -> list[dict[str, Any]]:
+        """Rows as dicts, JSON columns decoded (`raw` keeps them as stored, for export)."""
         with self._lock:
-            return [dict(r) for r in self._conn.execute(sql, args).fetchall()]
+            rows = [dict(r) for r in self._conn.execute(sql, args).fetchall()]
+        return rows if raw else [_decoded(r) for r in rows]
 
     def _row(self, sql: str, args: tuple = ()) -> dict[str, Any] | None:
         with self._lock:
             row = self._conn.execute(sql, args).fetchone()
-        return dict(row) if row else None
+        return _decoded(dict(row)) if row else None
 
     def _write(self, *statements: tuple[str, tuple]) -> None:
         with self._lock:
@@ -195,8 +209,8 @@ class ChatStore:
         out: list[dict[str, Any]] = []
         seen: set[tuple[str, str]] = set()
         for r in rows:
-            downloaded = _downloaded_names(r["render_json"])
-            for f in (json.loads(r["stats_json"] or "{}").get("files") or []):
+            downloaded = _downloaded_names(r["render"])
+            for f in ((r["stats"] or {}).get("files") or []):
                 key = (r["chat_id"], str(f.get("name")))
                 if key in seen or not f.get("name") or f["name"] in downloaded:   # an input, not something made
                     continue
@@ -385,7 +399,7 @@ class ChatStore:
 
     def export_rows(self, chat_id: str) -> dict[str, Any]:
         chat = self.get_chat(chat_id)
-        turns = self._rows("SELECT * FROM turns WHERE chat_id=? ORDER BY created_at", (chat_id,))
+        turns = self._rows("SELECT * FROM turns WHERE chat_id=? ORDER BY created_at", (chat_id,), raw=True)
         return {"chat": chat, "turns": turns}
 
     def import_rows(self, chat: dict[str, Any], turns: list[dict[str, Any]]) -> str:

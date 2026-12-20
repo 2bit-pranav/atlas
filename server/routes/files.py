@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import io
-import json
 import mimetypes
 import zipfile
 from pathlib import Path
@@ -165,7 +164,7 @@ def register(api: Any, backend: Any) -> None:
         """
         target = workspace_file(chat_id, name)
         for row in backend.store.export_rows(chat_id)["turns"]:
-            if any(f.get("name") == target.name for f in json.loads(row["files_json"] or "[]")):
+            if any(f.get("name") == target.name for f in row["files"]):
                 raise HTTPException(409, f"{target.name} was sent with a message and is kept")
         target.unlink()
         return {"deleted": name}

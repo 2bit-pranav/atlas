@@ -63,12 +63,12 @@ def turn_view(turn: dict[str, Any], versions: list[str]) -> dict[str, Any]:
         "id": turn["id"],
         "parent_id": turn["parent_turn_id"],
         "user_text": turn["user_text"],
-        "files": json.loads(turn["files_json"] or "[]"),
-        "refs": json.loads(turn.get("refs_json") or "[]"),
+        "files": turn["files"],
+        "refs": turn["refs"],
         "status": turn["status"],
         "created_at": turn["created_at"],
-        "render": json.loads(turn["render_json"]) if turn["render_json"] else [],
-        "stats": json.loads(turn["stats_json"]) if turn["stats_json"] else None,
+        "render": turn["render"],
+        "stats": turn["stats"],
         "error": turn["error"],
         "version": versions.index(turn["id"]) if turn["id"] in versions else 0,
         "versions": versions,
@@ -297,7 +297,7 @@ class Backend:
         row = self.store.get_turn(turn["parent_turn_id"]) if turn.get("parent_turn_id") else None
         while row is not None:
             if row["status"] == "completed":
-                seen.add(str(json.loads(row["stats_json"] or "{}").get("page_hash") or ""))
+                seen.add(str((row["stats"] or {}).get("page_hash") or ""))
             row = self.store.get_turn(row["parent_turn_id"]) if row["parent_turn_id"] else None
         seen.discard("")
         return seen
@@ -322,12 +322,12 @@ class Backend:
         # slot, and every later message got 409 until a restart.
         try:
             settings = self.served_settings()
-            files = json.loads(turn["files_json"] or "[]")
+            files = turn["files"]
             # A passage selected in the preview names its file relative to the
             # workspace; the model is given the full path, ready for edit_document.
             workspace = self.workspace(run.chat_id)
             refs = [{**r, "path": r.get("path") or str(workspace / str(r.get("file", "")))}
-                    for r in json.loads(turn.get("refs_json") or "[]") if isinstance(r, dict)]
+                    for r in turn["refs"] if isinstance(r, dict)]
             media = [f for f in files if _media_kind(f) and Path(str(f.get("path", ""))).is_file()]
             text = _agent_text(turn["user_text"], files, refs, workspace=workspace)
             if guidance := _mention_guidance(turn["user_text"], settings, self.mcp, workspace):
@@ -358,7 +358,7 @@ class Backend:
                 chat_grants=self.chat_grants.setdefault(run.chat_id, []),
                 taint=run.taint,
                 uploads=[f["path"] for row in self.store.path(run.chat_id)
-                         for f in json.loads(row["files_json"] or "[]") if isinstance(f, dict) and f.get("path")],
+                         for f in row["files"] if isinstance(f, dict) and f.get("path")],
                 request=turn["user_text"],
             )
             run.agent = agent

@@ -4,7 +4,6 @@ documents kept in step. The server's routes only translate HTTP (server/routes/c
 from __future__ import annotations
 
 import asyncio
-import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -72,8 +71,7 @@ class Chats:
             raise ChatError("conflict", "only the last answer can be retried; edit earlier turns")
         earlier = list(reversed(self.store.versions_of(turn["id"])))
         new = self.store.insert_turn(turn["chat_id"], turn["user_text"], parent_turn_id=turn["parent_turn_id"],
-                                     before_snap=turn["before_snap"], files=json.loads(turn["files_json"] or "[]"),
-                                     refs=json.loads(turn.get("refs_json") or "[]"))
+                                     before_snap=turn["before_snap"], files=turn["files"], refs=turn["refs"])
         return new, earlier
 
     async def edit(self, turn_id: str, text: str, files: list[dict[str, Any]], refs: list[dict[str, Any]]) -> dict[str, Any]:

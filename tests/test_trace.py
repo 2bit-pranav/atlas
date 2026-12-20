@@ -92,9 +92,9 @@ def test_an_interrupted_turn_shows_what_its_trace_recorded(tmp_path) -> None:
     try:
         row = second.store.get_turn(turn["id"])
         assert row["status"] == "interrupted"
-        render = json.loads(row["render_json"])
+        render = row["render"]
         assert render[0] == {"kind": "text", "text": "The report says "} and render[1]["name"] == "read_pdf"
-        assert json.loads(row["stats_json"])["run_id"] == "run42" and "retry" in row["error"]
+        assert row["stats"]["run_id"] == "run42" and "retry" in row["error"]
     finally:
         second.close()
 
