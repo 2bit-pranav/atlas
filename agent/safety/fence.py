@@ -68,7 +68,7 @@ def run_rails(rails: Iterable[Rail], stage: Stage, item: Any, ctx: Any,
 
 _OPEN, _CLOSE = "<untrusted", "</untrusted>"
 _TAG = re.compile(r"</?\s*untrusted\b", re.I)
-#: The fence's own lines, for whoever shows a result to a person (server/events.py).
+#: The fence's own lines, for whoever shows a result to a person (server/run/events.py).
 FENCE = re.compile(r"\A<untrusted source=\"[^\"\n]*\">\n|\n</untrusted>\Z")
 
 

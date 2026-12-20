@@ -31,16 +31,16 @@ from fastapi.responses import JSONResponse
 
 from agent.chats.chats import ChatError
 from agent.config import dirs
+from server.backend import Atlas
 from server.routes.chats import register as register_chats
 from server.routes.extension import register as register_extension
 from server.routes.files import register as register_files
 from server.routes.health import register as register_health
 from server.routes.runs import register as register_runs
 from server.routes.settings import register as register_settings
-from server.routes.spa import _serve_client
 from server.routes.turns import register as register_turns
+from server.routes.web_ui import _serve_client
 from server.security import Pairing, guard, trusted_origins
-from server.state import Atlas
 
 logger = logging.getLogger(__name__)
 

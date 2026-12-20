@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from agent.safety.taint import Taint
-from server.transcript import Transcript, stats_from_timings
+from server.run.transcript import Transcript, stats_from_timings
 
 logger = logging.getLogger(__name__)
 

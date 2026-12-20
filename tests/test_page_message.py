@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from agent.chats.store import ChatStore
 from agent.prompt.page import INLINE_CHARS, page_hash, page_note
 from agent.tools.page import UNTRUSTED
-from server.state import Atlas
+from server.backend import Atlas
 
 PAGE = {"url": "https://college.example/regulations", "title": "Academic Regulations",
         "kind": "article", "content": "# Attendance\nA student must have a minimum of 75% attendance. [Apply](e4)"}

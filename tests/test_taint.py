@@ -16,7 +16,7 @@ from helpers import mcp_tool, settings_file
 from agent.chats.store import ChatStore
 from agent.mcp.pool import FOLDERS, McpPool, _Server
 from agent.safety.taint import Taint
-from server.state import Atlas
+from server.backend import Atlas
 
 
 def _after(name: str, tool=None) -> SimpleNamespace:

@@ -33,7 +33,7 @@ def context_args(gguf: Path, context_size: int) -> list[str]:
     at 32k on a 4 GB card generated 25 tokens/s, fitted at 16k 45 (2026-12-17). So `-c` is left unset,
     the model's trained length (where an unset context starts) is lowered to `context_size`, and
     llama.cpp's fit brings it down from there. The YaRN base stays the model's own. The context
-    actually given is in /props (`server/state.py`)."""
+    actually given is in /props (`server/backend.py`)."""
     try:
         meta = header(gguf)
     except (OSError, GGUFError, ValueError):

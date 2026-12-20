@@ -17,9 +17,9 @@ from agent.chats import trace
 from agent.model.llamacpp import LlamaServerModel
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
-from server.runs import Run
-from server.state import Atlas
-from server.transcript import Transcript
+from server.backend import Atlas
+from server.run.run import Run
+from server.run.transcript import Transcript
 
 
 def _run(tmp_path: Path) -> Run:

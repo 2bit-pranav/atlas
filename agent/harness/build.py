@@ -137,7 +137,7 @@ def build_agent(
     limits = RunLimits(settings.limits, observer=observer)
     # The tools place a path exactly as the policy checks it: one rule (the scope).
     ctx = ToolContext(scope, store, chat_id, shown, vision=bool(effective(settings)["vision"]),
-                      # Sized for the served window (server/state.py).
+                      # Sized for the served window (server/backend.py).
                       budget=read_budget(settings.context.window or settings.model.context_size),
                       taint=taint.set, ask=ModelCall(settings, observer=observer, limits=limits, cancelled=cancelled),
                       drafts=Drafts(), cancelled=cancelled)

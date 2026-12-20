@@ -33,10 +33,8 @@ from agent.prompt.page import inline_limit, page_hash, page_note
 from agent.safety.taint import Taint
 from agent.tools.page import page_file_name, page_tools
 from agent.windows.paths import model_path
-from server.events import _aiter, translate
-from server.runs import Run, RunConflict, RunManager
-from server.schemas import Page
-from server.services.prompt import (
+from server.run.events import _aiter, translate
+from server.run.prompt import (
     _agent_text,
     _link_guidance,
     _media_blocks,
@@ -44,9 +42,11 @@ from server.services.prompt import (
     _mention_guidance,
     _strip_hint,
 )
-from server.services.workspace import _changed, _scan
-from server.transcript import Transcript
+from server.run.run import Run, RunConflict, RunManager
+from server.run.transcript import Transcript
+from server.schemas import Page
 from server.views import _run_view, _turn_view
+from server.workspace import _changed, _scan
 
 logger = logging.getLogger(__name__)
 

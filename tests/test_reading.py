@@ -70,7 +70,7 @@ def test_read_image_returns_the_image(tmp_path) -> None:
 
 def test_a_long_text_attachment_is_announced_with_its_search_form(tmp_path) -> None:
     """Told only to read it, the model read the first lines and said the log had no errors."""
-    from server.services.prompt import _agent_text
+    from server.run.prompt import _agent_text
 
     (tmp_path / "short.txt").write_text("a\n" * 10)
     (tmp_path / "long.log").write_text("a\n" * 400)
@@ -84,7 +84,7 @@ def test_a_long_text_attachment_is_announced_with_its_search_form(tmp_path) -> N
 
 def test_an_attached_image_is_named_and_a_wrong_name_gets_the_right_one(tmp_path) -> None:
     """Unnamed, the model guessed "image.png" on a follow-up and gave up (2026-11-07)."""
-    from server.services.prompt import _agent_text
+    from server.run.prompt import _agent_text
 
     shot = "Screenshot 2026-11-01 142100.png"
     (tmp_path / shot).write_bytes(b"\x89PNG")

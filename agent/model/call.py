@@ -11,7 +11,7 @@ Every call goes through the same gates as the agent's own:
   none starts past `max_minutes` (agent/safety/limits.py);
 - Stop: checked before each call, so a loop of twelve ends at the next one;
 - the trace: the exact request and response, as `model_request` and
-  `model_response`, through the run's observer (server/runs.py).
+  `model_response`, through the run's observer (server/run/run.py).
 
 What comes back is data for code to check, never an action: no tools are
 offered, and the answer is parsed against the schema.

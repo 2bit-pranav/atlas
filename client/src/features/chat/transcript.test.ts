@@ -1,4 +1,4 @@
-// The live fold against the shared cases the stored fold (server/transcript.py) also runs.
+// The live fold against the shared cases the stored fold (server/run/transcript.py) also runs.
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { Part, RunEvent } from "@/api/types"

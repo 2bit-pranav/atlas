@@ -102,7 +102,7 @@ def test_atlas_own_results_and_errors_are_not_fenced() -> None:
 
 
 def test_the_ui_shows_a_result_without_its_fence() -> None:
-    from server.events import _result_text
+    from server.run.events import _result_text
 
     assert _result_text({"content": [{"text": untrusted("page text", "read_url: x")}]}) == "page text"
 

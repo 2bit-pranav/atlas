@@ -1,4 +1,4 @@
-"""The stored fold (server/transcript.py) against the shared cases the client fold also runs."""
+"""The stored fold (server/run/transcript.py) against the shared cases the client fold also runs."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from server.transcript import Transcript
+from server.run.transcript import Transcript
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "transcript.json").read_text(encoding="utf-8"))
 

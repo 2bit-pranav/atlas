@@ -166,7 +166,7 @@ def test_a_folder_downloads_as_one_zip_and_never_one_outside_the_chat(client) ->
 def test_a_turns_new_and_changed_files_get_chips_and_there_is_no_undo(client) -> None:
     """Files a run made or changed are listed for download; Atlas does not edit files, so there is no Undo
     (decisions.md, 2026-12-19)."""
-    from server.services.workspace import _changed, _scan
+    from server.workspace import _changed, _scan
 
     client.workspace.mkdir(parents=True, exist_ok=True)
     notes = client.workspace / "notes.md"

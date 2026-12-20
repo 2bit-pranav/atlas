@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from server.runs import Run
+from server.run.run import Run
 
 
 def _turn_view(turn: dict[str, Any], versions: list[str]) -> dict[str, Any]:

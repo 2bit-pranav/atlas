@@ -1,7 +1,7 @@
 /**
  * Fold run events into the parts a turn shows.
  *
- * The same rules as `server/transcript.py`, which builds the stored copy. The
+ * The same rules as `server/run/transcript.py`, which builds the stored copy. The
  * live view and the reloaded view must be built identically or a finished
  * answer visibly changes shape when the run ends; change both together.
  *

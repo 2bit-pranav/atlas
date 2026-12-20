@@ -8,7 +8,7 @@ import asyncio
 import pytest
 from helpers import settings_file
 
-from server.state import Atlas
+from server.backend import Atlas
 
 
 @pytest.fixture

@@ -8,13 +8,13 @@ from typing import Any
 from fastapi import HTTPException
 
 from agent.model.build import RetryPlan
+from server.run.transcript import answer_of
 from server.schemas import (
     EditTurn,
     RetryTurn,
     SelectTurn,
     SendMessage,
 )
-from server.transcript import answer_of
 from server.views import _run_view
 
 

@@ -22,7 +22,7 @@ from server.schemas import (
     ImportFile,
 )
 from server.security import EXTENSION_SCHEMES
-from server.services.workspace import _scan, safe_name, unique_path
+from server.workspace import _scan, safe_name, unique_path
 from skills._shared import LinkError, save_link  # the one document-link resolver
 
 #: The largest file one upload may hold.

@@ -1,4 +1,4 @@
-"""Runs (server/runs.py): one active run, approvals, client
+"""Runs (server/run/run.py): one active run, approvals, client
 calls, cancel, and replaying the event stream from a sequence number."""
 
 from __future__ import annotations
@@ -7,7 +7,7 @@ import asyncio
 
 import pytest
 
-from server.runs import RunConflict, RunManager
+from server.run.run import RunConflict, RunManager
 
 
 def test_only_one_run_at_a_time() -> None:

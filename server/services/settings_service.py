@@ -22,7 +22,7 @@ from agent.config.settings import (
     set_path,
     write_settings,
 )
-from server.state import Atlas
+from server.backend import Atlas
 
 # ---------------------------------------------------------------- helpers --
 

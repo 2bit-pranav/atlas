@@ -110,7 +110,7 @@ def test_a_resume_already_set_or_a_turn_that_did_not_end_is_left_alone(tmp_path)
 
 
 def test_a_broken_file_is_marked_on_its_chip(tmp_path) -> None:
-    from server.services.workspace import _changed, _scan
+    from server.workspace import _changed, _scan
 
     before = _scan(tmp_path)
     (tmp_path / "north.xlsx").write_text("id,region\n")
