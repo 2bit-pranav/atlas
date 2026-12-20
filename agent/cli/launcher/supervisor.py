@@ -43,7 +43,7 @@ from agent.cli.launcher.services import (
 )
 from agent.cli.ports import http_ok, port_owner, stop_by_port
 from agent.cli.procs import ProcessGroup, SpawnFailed
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import Settings, SettingsError, load_settings
 from agent.model import local as llama
 
@@ -93,7 +93,7 @@ class Launcher:
         self.emit = emit
         self.settings: Settings = load_settings(settings_path)
         self.group = ProcessGroup()
-        self.info = rec.LaunchedInfo.new("dev" if options.dev else "normal")
+        self.info = rec.LaunchRecord.new("dev" if options.dev else "normal")
         self.state: dict[str, str] = {}
         self.started_at = time.time()
         self._logs: dict[str, IO[str]] = {}
@@ -110,7 +110,7 @@ class Launcher:
 
     @property
     def log_dir(self) -> Path:
-        return paths.data_dir(self.settings) / "logs"
+        return dirs.data_dir(self.settings) / "logs"
 
     def log_path(self, service: str) -> Path:
         return self.log_dir / f"{service}.log"

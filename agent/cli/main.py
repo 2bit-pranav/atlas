@@ -33,7 +33,7 @@ from agent.cli.commands import (
 )
 from agent.cli.launcher.supervisor import SERVICES
 from agent.cli.tracing import cmd_replay, cmd_trace
-from agent.config import dirs as paths
+from agent.config import dirs
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -73,7 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
     trace_cmd.add_argument("run", nargs="?", help="the run's id or its start (default: the newest run)")
     trace_cmd.add_argument("--last", action="store_true", help="the newest run (the default)")
     trace_cmd.add_argument("--prompt", type=int, metavar="N", help="print model call N's request in full")
-    trace_cmd.set_defaults(func=lambda a: cmd_trace(a, paths.data_dir(_settings(a))))
+    trace_cmd.set_defaults(func=lambda a: cmd_trace(a, dirs.data_dir(_settings(a))))
 
     replay = sub.add_parser("replay", help="send a run's model call again and compare the answer")
     replay.add_argument("run", help="the run's id or its start")

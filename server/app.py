@@ -28,7 +28,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from server.routes.chats import register as register_chats
 from server.routes.extension import register as register_extension
 from server.routes.files import register as register_files
@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 
 
 def create_app(settings_path: str | Path | None = None) -> FastAPI:
-    state = Atlas(paths.resolve(settings_path or "settings.json"))
+    state = Atlas(dirs.resolve(settings_path or "settings.json"))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -69,7 +69,7 @@ def create_app(settings_path: str | Path | None = None) -> FastAPI:
 
     app = FastAPI(title="Atlas", lifespan=lifespan)
     app.state.atlas = state
-    pairing = Pairing(paths.data_dir(state.settings) / "pairing-token")
+    pairing = Pairing(dirs.data_dir(state.settings) / "pairing-token")
     ports = state.boot.ports
     trusted = trusted_origins(ports, dev=bool(os.environ.get("ATLAS_DEV_UI")))
     app.middleware("http")(guard(pairing, trusted))

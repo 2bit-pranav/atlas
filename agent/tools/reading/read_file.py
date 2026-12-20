@@ -35,7 +35,7 @@ from typing import Any
 
 from strands import tool
 
-from agent.ingest.store import PENDING, Store, kind_of
+from agent.ingest.store import PENDING, IngestStore, kind_of
 from agent.model.call import ModelCall, ModelCallError
 from agent.tools.reading.documents import _cells, _fit, _span, doc_read_tools
 from agent.tools.reading.fields import (
@@ -91,7 +91,7 @@ def _first_line(text: str, width: int = 60) -> str:
 # --------------------------------------------------------------------- map --
 
 
-def file_map(target: Path, store: Store) -> str:
+def file_map(target: Path, store: IngestStore) -> str:
     """What the file is and how it is laid out, from what the parser stored; "" when unknown."""
     name, kind = target.name, kind_of(target)
     if kind is not None:
@@ -246,7 +246,7 @@ def _money(values: list[str]) -> bool:
 # -------------------------------------------------------------------- tool --
 
 
-def read_file_tool(store: Store, chat: str, resolve: Callable[[str], Path], shown: Callable[[Path], str],
+def read_file_tool(store: IngestStore, chat: str, resolve: Callable[[str], Path], shown: Callable[[Path], str],
                    workspace: Path, vision: bool, ask: ModelCall | None = None,
                    on_taint: Callable[[], None] | None = None, place_new: Callable[[str], Path] | None = None,
                    drafts: set[Path] | None = None) -> Any:

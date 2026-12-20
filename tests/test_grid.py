@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from helpers import Asked, mcp_tool
 
-from agent.safety.floor import Protected
+from agent.safety.floor import AtlasFiles
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
 from agent.safety.taint import Taint
@@ -32,7 +32,7 @@ def _policy(home: Path, mode: str = "ask", answer: str = "allowed", tainted: boo
     # As the factory builds it: the skills folder readable, this chat's workspace named.
     workspace = home / ".data" / "chats" / "c1"
     scope = Scope(workspace, folders=[home / "Docs"], readable=[home / "atlas" / "skills"],
-                  protected=Protected(root=home / "atlas", data=home / ".data", mcp_config=home / "atlas" / "mcp.json",
+                  protected=AtlasFiles(root=home / "atlas", data=home / ".data", mcp_config=home / "atlas" / "mcp.json",
                                       venv=home / "atlas" / ".venv", skills=home / "atlas" / "skills",
                                       workspace=workspace))
     return ToolPolicy(scope, approver=asked, mode=mode, taint=Taint(tainted)), asked

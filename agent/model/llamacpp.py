@@ -1,4 +1,4 @@
-"""`AtlasLlamaCppModel`: the stock `LlamaCppModel`, fixed for llama-server.
+"""`LlamaServerModel`: the stock `LlamaCppModel`, fixed for llama-server.
 
 1. **Thinking.** The stock model builds the request body from a whitelist of
    keys, silently dropping `chat_template_kwargs`. Without this override
@@ -41,7 +41,7 @@ from agent.model.local import auth_headers
 logger = logging.getLogger(__name__)
 
 
-class AtlasLlamaCppModel(LlamaCppModel):
+class LlamaServerModel(LlamaCppModel):
     """A `LlamaCppModel` that handles thinking and streams reasoning_content.
 
     Args:
@@ -392,4 +392,4 @@ def _sendable(block: Any) -> Any:
     return block
 
 
-__all__ = ["AtlasLlamaCppModel"]
+__all__ = ["LlamaServerModel"]

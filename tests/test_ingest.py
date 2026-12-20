@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from helpers import text_of
 
-from agent.ingest.store import Store
+from agent.ingest.store import IngestStore
 from agent.tools.reading.documents import doc_read_tools, parse_pages
 from agent.tools.reading.text import budget
 from agent.tools.writing.write import create
@@ -73,7 +73,7 @@ def _xlsx(path: Path) -> Path:
     return path
 
 
-def _ready(store: Store, sha: str | None) -> dict:
+def _ready(store: IngestStore, sha: str | None) -> dict:
     assert sha
     e = store.wait(sha, lambda e: e["status"] == "ready", 60)
     assert e and e["status"] == "ready", e
@@ -88,10 +88,10 @@ def ws(tmp_path):
 
 @pytest.fixture
 def store(tmp_path):
-    return Store(tmp_path / "parsed")
+    return IngestStore(tmp_path / "parsed")
 
 
-def _tools(store: Store, ws: Path, chat: str = "c1", tainted: list | None = None):
+def _tools(store: IngestStore, ws: Path, chat: str = "c1", tainted: list | None = None):
     pdf, docx, xlsx = doc_read_tools(store, chat, lambda p: ws / p, ws,
                                      (lambda: tainted.append(1)) if tainted is not None else None)
     return pdf, docx, xlsx

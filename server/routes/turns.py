@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from agent.chats.snapshots import SessionManager
+from agent.chats.snapshots import Snapshots
 from agent.chats.store import COMPLETED, RUNNING, TreeError
 from agent.model.build import RetryPlan
 from server.schemas import (
@@ -29,7 +29,7 @@ def _own(state: Any, chat_id: str, files: list[dict[str, Any]], refs: list[dict[
     message could attach any file on the disk (2026-11-12). A path must be inside
     the chat's folder and name a file there; a quoted passage keeps no path of the
     client's (the run fills it from the file's name)."""
-    root = state.chat_dir(chat_id).resolve()
+    root = state.workspace(chat_id).resolve()
     own: list[dict[str, Any]] = []
     for f in files:
         raw = str(f.get("path") or f.get("name") or "") if isinstance(f, dict) else ""
@@ -76,7 +76,7 @@ def register(api: Any, state: Any) -> None:
         # Newest first: the version the user just rejected is the one most
         # worth steering away from.
         previous = [answer_of(json.loads(v["render_json"] or "[]"))
-                    for v in reversed(state.store.siblings_of(turn_id))]
+                    for v in reversed(state.store.versions_of(turn_id))]
         new = state.store.insert_turn(
             turn["chat_id"], turn["user_text"], parent_turn_id=turn["parent_turn_id"],
             before_snap=turn["before_snap"], files=json.loads(turn["files_json"] or "[]"),
@@ -103,7 +103,7 @@ def register(api: Any, state: Any) -> None:
             old, snaps = state.store.cut_from(turn_id)
         except TreeError as exc:
             raise HTTPException(404, str(exc)) from exc
-        await SessionManager(state.settings, old["chat_id"]).delete_snapshots(snaps)
+        await Snapshots(state.settings, old["chat_id"]).delete_snapshots(snaps)
         # Files in the workspace are never touched by an edit: documents the
         # agent made or changed for the deleted turns stay, and stay listed.
         new = state.store.insert_turn(
@@ -119,7 +119,7 @@ def register(api: Any, state: Any) -> None:
         turn = state.require_turn(turn_id)
         if state.runs.active_for_chat(turn["chat_id"]):
             raise HTTPException(409, "wait for the current answer to finish")
-        versions = state.store.siblings_of(turn_id)
+        versions = state.store.versions_of(turn_id)
         ids = [v["id"] for v in versions]
         index = max(0, min(ids.index(turn_id) + body.delta, len(ids) - 1))
         state.store.select(ids[index])

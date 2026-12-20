@@ -1,4 +1,4 @@
-"""`SessionManager`: where Strands keeps a chat's snapshots.
+"""`Snapshots`: where Strands keeps a chat's snapshots.
 
 Atlas stores no model history of its own. Strands writes every message into
 snapshots; Atlas's chat tree stores only snapshot *ids* (`before_snap`,
@@ -32,7 +32,7 @@ from strands.session import SnapshotSessionManager
 from strands.session.snapshot_session_manager import _snapshot_key
 from strands.storage import LocalFileStorage
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 AGENT_ID = "default"
 
 
-class SessionManager:
+class Snapshots:
     """Session policy: where snapshots live, and which ones to delete."""
 
     def __init__(self, settings: Settings, chat_id: str) -> None:
@@ -50,7 +50,7 @@ class SessionManager:
         self.chat_id = chat_id
 
     def storage_dir(self) -> Path:
-        return paths.sessions_dir(self.settings)
+        return dirs.sessions_dir(self.settings)
 
     def manager(self) -> SnapshotSessionManager:
         """A fresh Strands session manager for this chat."""
@@ -111,4 +111,4 @@ class SessionManager:
         await self.manager().delete_session()
 
 
-__all__ = ["AGENT_ID", "SessionManager"]
+__all__ = ["AGENT_ID", "Snapshots"]

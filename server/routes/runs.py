@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
 from agent.chats import trace
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.model import local as llama
 from server.schemas import (
     Answer,
@@ -32,7 +32,7 @@ def register(api: Any, state: Any) -> None:
         """
         if state.runs.active() is not None:
             raise HTTPException(409, "a run is active; replay when it has finished")
-        path = trace.find(paths.data_dir(state.settings), run_id) if len(run_id) >= 6 else None
+        path = trace.find(dirs.data_dir(state.settings), run_id) if len(run_id) >= 6 else None
         if path is None:
             raise HTTPException(404, f"no trace for run {run_id}")
         records = await asyncio.to_thread(trace.read, path)

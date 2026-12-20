@@ -11,7 +11,7 @@ from typing import Any
 from agent.config.settings import (
     Settings,
 )
-from agent.skills.catalog import SkillManager
+from agent.skills.catalog import SkillCatalog
 from agent.tools.reading.text import DOCUMENTS
 from agent.tools.registry import enabled_tools
 from agent.windows.paths import model_path
@@ -82,7 +82,7 @@ def _mention_guidance(user_text: str, settings: Settings, mcp: Any,
     names = list(dict.fromkeys(q or n for q, n in _MENTION.findall(user_text or "")))
     if not names:
         return ""
-    skills = {s["folder"]: s["name"] for s in SkillManager(settings).enabled()}
+    skills = {s["folder"]: s["name"] for s in SkillCatalog(settings).enabled()}
     skills.update({s: s for s in list(skills.values())})
     servers = {s["name"]: [t["agent_name"] for t in s["tools"] if t["enabled"]]
                for s in mcp.describe() if s["status"] == "connected"}

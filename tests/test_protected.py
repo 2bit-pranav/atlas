@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 from helpers import Asked
 
-from agent.safety.floor import Protected
+from agent.safety.floor import AtlasFiles
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
 
@@ -27,7 +27,7 @@ def layout(tmp_path):
     workspace = data / "chats" / "c1"
     for d in (workspace, data / "sessions", root / "agent", root / "skills" / "pdf", root / ".venv"):
         d.mkdir(parents=True)
-    protected = Protected(root=root, data=data, mcp_config=root / "mcp.json", venv=root / ".venv",
+    protected = AtlasFiles(root=root, data=data, mcp_config=root / "mcp.json", venv=root / ".venv",
                           workspace=workspace)
     # The whole Desktop is an allowed folder, as on the user's machine.
     scope = Scope(workspace, folders=[tmp_path / "Desktop"], protected=protected)

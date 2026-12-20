@@ -21,9 +21,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import Settings
-from agent.safety.floor import Protected
+from agent.safety.floor import AtlasFiles
 from agent.safety.scope import Scope
 from agent.tools.find import rank
 
@@ -65,11 +65,11 @@ class Basket:
 
 def _scope(settings: Settings) -> Scope:
     folders = [Path(f).expanduser() for f in settings.access.folders if f.strip()]
-    # A workspace no chat has: with none, Protected would let every chat's files through.
-    nowhere = paths.data_dir(settings) / "chats" / "_basket"
+    # A workspace no chat has: with none, AtlasFiles would let every chat's files through.
+    nowhere = dirs.data_dir(settings) / "chats" / "_basket"
     return Scope(workspace=nowhere, folders=folders,
-                 protected=Protected(root=paths.ROOT, data=paths.data_dir(settings),
-                                     mcp_config=paths.mcp_config(settings), workspace=nowhere))
+                 protected=AtlasFiles(root=dirs.ROOT, data=dirs.data_dir(settings),
+                                     mcp_config=dirs.mcp_config(settings), workspace=nowhere))
 
 
 def refusal(settings: Settings, path: Path) -> str | None:

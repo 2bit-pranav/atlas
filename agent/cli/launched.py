@@ -27,7 +27,7 @@ IS_WINDOWS = sys.platform == "win32"
 
 
 @dataclass
-class LaunchedInfo:
+class LaunchRecord:
     started_at: int
     mode: str = "normal"
     processes: dict[str, Any] = field(default_factory=dict)
@@ -36,14 +36,14 @@ class LaunchedInfo:
     model: dict[str, Any] | None = None
 
     @classmethod
-    def new(cls, mode: str) -> LaunchedInfo:
+    def new(cls, mode: str) -> LaunchRecord:
         return cls(started_at=int(time.time() * 1000), mode=mode)
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
-    def from_json(cls, data: dict[str, Any]) -> LaunchedInfo:
+    def from_json(cls, data: dict[str, Any]) -> LaunchRecord:
         known = set(cls.__dataclass_fields__)
         return cls(**{k: v for k, v in data.items() if k in known})
 
@@ -80,31 +80,31 @@ def is_alive(entry: dict[str, Any]) -> bool:
         return False
 
 
-def write_launched(path: Path, info: LaunchedInfo, settings_dict: dict[str, Any]) -> None:
+def write_launched(path: Path, info: LaunchRecord, settings_dict: dict[str, Any]) -> None:
     info.restart_settings = restart_tier_values(settings_dict)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(info.to_json(), indent=2), encoding="utf-8")
     os.replace(tmp, path)
 
 
-def load_launched(path: Path) -> LaunchedInfo | None:
+def load_launched(path: Path) -> LaunchRecord | None:
     try:
-        return LaunchedInfo.from_json(json.loads(path.read_text(encoding="utf-8")))
+        return LaunchRecord.from_json(json.loads(path.read_text(encoding="utf-8")))
     except (OSError, json.JSONDecodeError, TypeError):
         return None
 
 
-def running(info: LaunchedInfo | None) -> dict[str, dict[str, Any]]:
+def running(info: LaunchRecord | None) -> dict[str, dict[str, Any]]:
     """The recorded processes that are still alive."""
     if info is None:
         return {}
     return {name: e for name, e in info.processes.items() if is_alive(e)}
 
 
-def restart_required(settings_dict: dict[str, Any], launched: LaunchedInfo | None) -> dict[str, Any]:
+def restart_required(settings_dict: dict[str, Any], launched: LaunchRecord | None) -> dict[str, Any]:
     if launched is None:
         return restart_tier_values(settings_dict)
     return changed_restart_keys(settings_dict, launched.restart_settings)
 
 
-__all__ = ["IS_WINDOWS", "LaunchedInfo", "fingerprint", "is_alive", "load_launched", "process_entry", "restart_required", "running", "write_launched"]
+__all__ = ["IS_WINDOWS", "LaunchRecord", "fingerprint", "is_alive", "load_launched", "process_entry", "restart_required", "running", "write_launched"]

@@ -135,7 +135,7 @@ def trim(messages: list[dict[str, Any]], limit_chars: int) -> int:
     return done
 
 
-class TrimToolResults(ConversationManager):
+class ContextTrimmer(ConversationManager):
     def __init__(self, window_tokens: int, trigger: float, target: float) -> None:
         super().__init__()
         self.trigger_chars = int(window_tokens * trigger * CHARS_PER_TOKEN)
@@ -160,5 +160,5 @@ class TrimToolResults(ConversationManager):
                 raise e
 
 
-__all__ = ["TrimToolResults", "trim"]
+__all__ = ["ContextTrimmer", "trim"]
 

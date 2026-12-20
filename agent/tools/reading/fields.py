@@ -23,7 +23,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from agent.ingest.store import PENDING, Store, kind_of
+from agent.ingest.store import PENDING, IngestStore, kind_of
 from agent.model.call import ModelCall
 
 #: Inputs `fields` takes from a folder: documents and plain text.
@@ -60,7 +60,7 @@ def numbers_grounded(sentence: str, text: str) -> list[str]:
 # ----------------------------------------------------------------- reading --
 
 
-def read_blocks(store: Store, chat: str, target: Path) -> list[dict[str, Any]]:
+def read_blocks(store: IngestStore, chat: str, target: Path) -> list[dict[str, Any]]:
     """The file's blocks in order, every page read (OCR included), or PipelineError.
     A text file is one block per line."""
     if not target.is_file():

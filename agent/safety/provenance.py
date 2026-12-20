@@ -109,7 +109,7 @@ def _texts(messages: list[dict[str, Any]]) -> list[str]:
     return out
 
 
-class Provenance(HookProvider):
+class ProvenanceCheck(HookProvider):
     def __init__(self, notify: Callable[[dict[str, Any]], None] | None = None,
                  documents: Callable[[], list[str]] | None = None, request: str = "") -> None:
         self._notify = notify
@@ -185,4 +185,4 @@ def _text_of(message: Any) -> str:
     return "".join(str(b.get("text", "")) for b in content or [] if isinstance(b, dict))
 
 
-__all__ = ["Provenance", "numbers", "source_values", "sourced", "unsourced"]
+__all__ = ["ProvenanceCheck", "numbers", "source_values", "sourced", "unsourced"]

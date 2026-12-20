@@ -13,9 +13,9 @@ from typing import Any
 from fastapi import HTTPException
 
 from agent.chats import trace
-from agent.chats.snapshots import SessionManager
+from agent.chats.snapshots import Snapshots
 from agent.chats.store import CANCELLED, COMPLETED, FAILED, INTERRUPTED, ChatStore
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import (
     Settings,
     load_settings,
@@ -24,7 +24,7 @@ from agent.extension.basket import Basket
 from agent.harness.build import build_agent
 from agent.ingest.folders import FolderIndex
 from agent.ingest.store import store_for
-from agent.mcp.pool import McpManager
+from agent.mcp.pool import McpPool
 from agent.model import local as llama
 from agent.model.build import RetryPlan
 from agent.prompt.notes import clock_note, retry_hint
@@ -58,17 +58,17 @@ class Atlas:
         # Restart tier keys keep their values for the life of the process even after settings.json changes
         self.boot = load_settings(self.settings_path)
         self.settings = self.boot
-        self.store = ChatStore(paths.database(self.settings))
+        self.store = ChatStore(dirs.database(self.settings))
         self.runs = RunManager()
         # Mcp connections are per-process, not per-turn
-        self.mcp = McpManager(self.settings)
+        self.mcp = McpPool(self.settings)
         self._props: dict[str, Any] | None = None
         # "Allow for this chat" answers, per chat. In memory: a restart asks again.
         self.chat_grants: dict[str, list] = {}
         #: Files Fill found for upload fields, as cards the extension drags onto a page (in memory).
         self.basket = Basket()
         #: The allowed folders' documents, kept in the ingest store in the background.
-        self.index = FolderIndex(store_for(paths.data_dir(self.settings)),
+        self.index = FolderIndex(store_for(dirs.data_dir(self.settings)),
                                  folders=lambda: [Path(f).expanduser() for f in self.settings.access.folders if f.strip()],
                                  enabled=lambda: self.settings.access.index_folders)
         self.index.start()
@@ -76,11 +76,11 @@ class Atlas:
             logger.info("%d turn(s) left running by a previous process are now interrupted", len(left))
             for row in left:
                 self._show_interrupted(row["id"], row["chat_id"])
-        logger.info("backend ready (root=%s, db=%s)", paths.ROOT, self.store.db_path)
+        logger.info("backend ready (root=%s, db=%s)", dirs.ROOT, self.store.db_path)
 
     def _show_interrupted(self, turn_id: str, chat_id: str) -> None:
         """What a crashed run had done, from its trace: the turn shows it instead of nothing."""
-        path = trace.for_turn(paths.data_dir(self.settings), chat_id, turn_id)
+        path = trace.for_turn(dirs.data_dir(self.settings), chat_id, turn_id)
         if path is None:
             return
         try:
@@ -150,8 +150,8 @@ class Atlas:
             raise HTTPException(404, f"no turn {turn_id}")
         return turn
 
-    def chat_dir(self, chat_id: str) -> Path:
-        path = paths.chat_dir(self.settings, chat_id)
+    def workspace(self, chat_id: str) -> Path:
+        path = dirs.workspace(self.settings, chat_id)
         path.mkdir(parents=True, exist_ok=True)
         return path
 
@@ -170,7 +170,7 @@ class Atlas:
         run = self.runs.active_for_chat(chat_id)
         turns = []
         for turn in self.store.path(chat_id):
-            versions = [v["id"] for v in self.store.siblings_of(turn["id"])]
+            versions = [v["id"] for v in self.store.versions_of(turn["id"])]
             turns.append(_turn_view(turn, versions))
         return {**chat, "turns": turns, "active_run": _run_view(run) if run else None}
 
@@ -186,7 +186,7 @@ class Atlas:
             raise HTTPException(409, str(exc)) from exc
         run.page = page.model_dump() if page else None
         try:
-            run.trace = trace.open_trace(paths.data_dir(self.settings), turn["chat_id"], turn["id"], run.id)
+            run.trace = trace.open_trace(dirs.data_dir(self.settings), turn["chat_id"], turn["id"], run.id)
             run.trace.write("run", chat=turn["chat_id"], turn=turn["id"], run=run.id, thinking=thinking,
                             model=self.settings.model.name, retry=bool(retry), mode=self.settings.access.mode,
                             page=(run.page or {}).get("url"))
@@ -201,7 +201,7 @@ class Atlas:
         if not run.page:
             return []
 
-        workspace = self.chat_dir(run.chat_id)
+        workspace = self.workspace(run.chat_id)
         return page_tools(run.client_call, workspace, lambda p: model_path(str(p)),
                           on_read=lambda: self.taint(run))
 
@@ -258,7 +258,7 @@ class Atlas:
             files = json.loads(turn["files_json"] or "[]")
             # A passage selected in the preview names its file relative to the
             # workspace; the model is given the full path, ready for edit_document.
-            workspace = self.chat_dir(run.chat_id)
+            workspace = self.workspace(run.chat_id)
             refs = [{**r, "path": r.get("path") or str(workspace / str(r.get("file", "")))}
                     for r in json.loads(turn.get("refs_json") or "[]") if isinstance(r, dict)]
             media = [f for f in files if _media_kind(f) and Path(str(f.get("path", ""))).is_file()]
@@ -272,12 +272,12 @@ class Atlas:
             # Only the model sees this; the chat shows the user's own text.
             text = f"{text}\n\n{clock_note()}".strip()
             hint = retry_hint(settings, retry) if retry else ""
-            sm = SessionManager(settings, run.chat_id)
+            sm = Snapshots(settings, run.chat_id)
             # Recorded per turn, so each version shows the model that wrote it.
             run.transcript.stats["model"] = settings.model.name
             # What the workspace held before the run, so the files this turn
             # created or changed can be offered as downloads afterwards.
-            run.workspace_before = _scan(self.chat_dir(run.chat_id))
+            run.workspace_before = _scan(self.workspace(run.chat_id))
             manager = sm.manager()
             # Building restores a snapshot from disk: blocking work that would
             # stall every open SSE stream if it ran on the event loop.
@@ -338,7 +338,7 @@ class Atlas:
         stats = {**run.transcript.final_stats(), "run_id": run.id}
         try:
             stats["files"] = _changed(run.workspace_before,
-                                      _scan(self.chat_dir(run.chat_id)), self.chat_dir(run.chat_id))
+                                      _scan(self.workspace(run.chat_id)), self.workspace(run.chat_id))
         except OSError:
             logger.warning("could not scan the workspace of chat %s", run.chat_id, exc_info=True)
         try:

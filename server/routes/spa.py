@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
 
-from agent.config import dirs as paths
+from agent.config import dirs
 
 
 def _serve_client(app: FastAPI) -> None:
@@ -22,7 +22,7 @@ def _serve_client(app: FastAPI) -> None:
     building it when the backend comes up. With `--dev` (ATLAS_DEV_UI set),
     pages redirect to Vite, so the backend's port never shows a stale build.
     """
-    dist = paths.ROOT / "client" / "dist"
+    dist = dirs.ROOT / "client" / "dist"
     dev_ui = os.environ.get("ATLAS_DEV_UI")
 
     @app.get("/{path:path}", include_in_schema=False)

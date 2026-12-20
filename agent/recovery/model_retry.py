@@ -12,7 +12,7 @@ limit to wait out), a wider set of retryable errors (llama-server restarting,
 a dropped connection, a 5xx), and an *empty* response counts as a failure -- a
 small model sometimes thinks and then emits nothing at all.
 
-`ToolFailureRecovery` -- a *tool call* failed:
+`ToolFailures` -- a *tool call* failed:
 
 1. A tool that **raised** is re-run via `AfterToolCallEvent.retry`, up to
    `tool_crash_retries`. Crashes are usually transient: a subprocess that

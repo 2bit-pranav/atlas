@@ -1,4 +1,4 @@
-"""`SkillManager`: which skills exist, and which the agent gets.
+"""`SkillCatalog`: which skills exist, and which the agent gets.
 
 A skill is a folder with a `SKILL.md`: a name and a description the model sees
 up front, and a body it loads only when it decides the skill applies. That
@@ -25,7 +25,7 @@ from typing import Any
 
 import yaml
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import Settings
 from agent.skills import requirements
 
@@ -48,14 +48,14 @@ class SkillError(Exception):
     """A skill directory is unusable, or an install or delete was refused."""
 
 
-class SkillManager:
+class SkillCatalog:
     """Discovers skill folders and filters them by `skills.disabled`."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
 
     def skills_dir(self) -> Path:
-        return paths.skills_dir(self.settings)
+        return dirs.skills_dir(self.settings)
 
     # ------------------------------------------------------------ discover --
 
@@ -151,4 +151,4 @@ def _listing(folder: Path) -> list[str]:
     return sorted(p.name for p in folder.iterdir() if p.is_file())
 
 
-__all__ = ["MANIFEST", "SkillError", "SkillManager", "read_manifest"]
+__all__ = ["MANIFEST", "SkillError", "SkillCatalog", "read_manifest"]

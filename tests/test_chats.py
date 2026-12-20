@@ -38,7 +38,7 @@ def test_a_retry_is_a_sibling_and_becomes_selected(store) -> None:
     a = _turn(store, chat, "a", None)
     b1 = _turn(store, chat, "b", a)
     b2 = _turn(store, chat, "b-retry", a)
-    assert [t["id"] for t in store.siblings_of(b1)] == [b1, b2]
+    assert [t["id"] for t in store.versions_of(b1)] == [b1, b2]
     assert _texts(store, chat) == ["a", "b-retry"]
     store.select(b1)                                   # the "<" button
     assert _texts(store, chat) == ["a", "b"]

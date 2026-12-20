@@ -22,7 +22,7 @@ from pathlib import Path
 
 
 @dataclass(frozen=True)
-class Protected:
+class AtlasFiles:
     root: Path
     data: Path
     mcp_config: Path

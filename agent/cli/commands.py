@@ -14,7 +14,7 @@ from agent.cli.launcher.services import build_llamacpp_args, describe_args
 from agent.cli.launcher.supervisor import SERVICES, Launcher, Options
 from agent.cli.ports import stop_by_port
 from agent.cli.procs import kill_pid_tree
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import Settings, SettingsError, load_settings
 from agent.model import local as llama
 
@@ -45,7 +45,7 @@ def _ago(ms: int) -> str:
     return f"{minutes // 60}h {minutes % 60}m" if minutes >= 60 else f"{minutes}m"
 
 
-def _print_status(info: rec.LaunchedInfo, alive: dict[str, dict]) -> None:
+def _print_status(info: rec.LaunchRecord, alive: dict[str, dict]) -> None:
     started = time.strftime("%H:%M", time.localtime(info.started_at / 1000))
     print(f" Atlas  running since {started} ({_ago(info.started_at)}) · {info.mode} mode")
     for service in SERVICES:
@@ -134,7 +134,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def cmd_logs(args: argparse.Namespace) -> int:
     settings = _settings(args)
-    folder = paths.data_dir(settings) / "logs"
+    folder = dirs.data_dir(settings) / "logs"
     services = [{"client": "web", "vite": "web"}.get(args.service, args.service)] if args.service else list(SERVICES)
     files = {s: folder / f"{s}.log" for s in services if (folder / f"{s}.log").exists()}
     if not files:
@@ -170,7 +170,7 @@ def cmd_logs(args: argparse.Namespace) -> int:
 def cmd_settings_check(args: argparse.Namespace) -> int:
     settings = _settings(args)
     print(f"{args.settings}: OK")
-    print(f"  models folder     = {paths.models_dir(settings)}")
+    print(f"  models folder     = {dirs.models_dir(settings)}")
     print(f"  model             = {settings.model.name}")
     print(f"  context_size      = {settings.model.context_size}")
     print(f"  ports             = llama {settings.ports.llama}, backend {settings.ports.backend}, "

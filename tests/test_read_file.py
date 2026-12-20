@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from helpers import text_of
 
-from agent.ingest.store import Store
+from agent.ingest.store import IngestStore
 from agent.tools.reading.read_file import read_file_tool
 
 
@@ -33,7 +33,7 @@ class Script:
 def env(tmp_path):
     ws = tmp_path / "ws"
     ws.mkdir()
-    store = Store(tmp_path / "parsed")
+    store = IngestStore(tmp_path / "parsed")
     drafts: set[Path] = set()
 
     def tool(ask: Any = None):
@@ -69,7 +69,7 @@ def _pdf(path: Path, pages: list[str]) -> Path:
     return path
 
 
-def _ready(store: Store, path: Path) -> None:
+def _ready(store: IngestStore, path: Path) -> None:
     sha = store.submit(path, "c1")
     assert sha and store.wait(sha, lambda e: e["status"] == "ready", 60)
 

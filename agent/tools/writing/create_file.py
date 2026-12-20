@@ -25,7 +25,7 @@ from typing import Any
 
 from strands import tool
 
-from agent.ingest.store import Store
+from agent.ingest.store import IngestStore
 from agent.tools.result import error
 from agent.tools.writing.base import DocumentError
 from agent.tools.writing.references import expand
@@ -64,7 +64,7 @@ def _free(target: Path, drafts: set[Path] | None = None) -> Path:
 
 
 def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Callable[[str], Path],
-                   store: Store, chat: str, drafts: set[Path] | None = None,
+                   store: IngestStore, chat: str, drafts: set[Path] | None = None,
                    place_new: Callable[[str], Path] | None = None) -> dict[str, Any]:
     """The writing tools for one chat, by name. `resolve` places a path as every
     file tool does (`placement.locate`)."""

@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent.safety.floor import Protected
+from agent.safety.floor import AtlasFiles
 from agent.windows.paths import expand_workspace, windows_path
 
 #: The workspace variable and its separator, as the model writes it.
@@ -25,7 +25,7 @@ class Scope:
     #: their scripts.
     readable: list[Path] = field(default_factory=list)
     #: Atlas's own files, refused whatever the folders allow (protected.py).
-    protected: Protected | None = None
+    protected: AtlasFiles | None = None
     #: The files the user attached to this chat (`upload_key` of each). They sit in
     #: the workspace, where everything runs unasked: changing or deleting one asks.
     uploads: frozenset[str] = frozenset()

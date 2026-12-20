@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import Settings
 from agent.model.gguf import capabilities
 
@@ -78,12 +78,12 @@ def discover(folder: Path) -> list[LocalModel]:
 
 def current(settings: Settings) -> LocalModel:
     """The model settings name, or ModelError listing what does exist."""
-    models = discover(paths.models_dir(settings))
+    models = discover(dirs.models_dir(settings))
     for model in models:
         if model.name == settings.model.name:
             return model
     known = ", ".join(m.name for m in models) or "none"
-    raise ModelError(f"no model {settings.model.name!r} in {paths.models_dir(settings)} (found: {known})")
+    raise ModelError(f"no model {settings.model.name!r} in {dirs.models_dir(settings)} (found: {known})")
 
 
 def effective(settings: Settings) -> dict[str, Any]:

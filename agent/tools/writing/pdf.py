@@ -159,7 +159,7 @@ def _write_pdf(blocks: list[Block], path: Path, title: str | None) -> dict[str, 
                     for r in b.rows]
             t = Table(data, repeatRows=1, hAlign="LEFT")
             t.setStyle(TableStyle([
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#bbbbbb")),
+                ("PERMISSIONS", (0, 0), (-1, -1), 0.5, colors.HexColor("#bbbbbb")),
                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eeeeee")),
                 ("FONTNAME", (0, 0), (-1, 0), f["bold"]),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),

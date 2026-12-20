@@ -7,7 +7,7 @@ by what it says:
 
 - at start, every `INTERVAL` seconds, and at once when the folders change;
 - the text layer only: a scanned page stays pending until a chat reads that file
-  (`Store.submit(text_only=True)`), so indexing never means OCR-ing every scan;
+  (`IngestStore.submit(text_only=True)`), so indexing never means OCR-ing every scan;
 - files the store already has, unchanged, cost a `stat` (it keys them by size and time);
 - the folders `find_files` skips (dot folders, node_modules, ...), at most
   `MAX_FILES` files and none over `MAX_BYTES`.

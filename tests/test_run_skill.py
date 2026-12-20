@@ -122,7 +122,7 @@ def test_a_skill_script_reading_atlas_data_is_refused(tmp_path, monkeypatch) -> 
     import asyncio
     from types import SimpleNamespace
 
-    from agent.safety.floor import Protected
+    from agent.safety.floor import AtlasFiles
     from agent.safety.policy import ToolPolicy
     from agent.safety.scope import Scope
 
@@ -130,7 +130,7 @@ def test_a_skill_script_reading_atlas_data_is_refused(tmp_path, monkeypatch) -> 
     ws = tmp_path / ".data" / "chats" / "c1"
     ws.mkdir(parents=True)
     (tmp_path / ".data" / "atlas.db").write_text("x")
-    scope = Scope(ws, folders=[], protected=Protected(root=tmp_path / "atlas", data=tmp_path / ".data",
+    scope = Scope(ws, folders=[], protected=AtlasFiles(root=tmp_path / "atlas", data=tmp_path / ".data",
                                                       mcp_config=tmp_path / "atlas" / "mcp.json",
                                                       venv=tmp_path / "atlas" / ".venv",
                                                       skills=tmp_path / "atlas" / "skills", workspace=ws))

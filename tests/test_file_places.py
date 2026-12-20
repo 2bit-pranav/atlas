@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from agent.config.settings import RecoverySettings
-from agent.recovery.tool_failures import ToolFailureRecovery
+from agent.recovery.tool_failures import ToolFailures
 from agent.safety.scope import Scope, locate
 from agent.tools.files import file_tools
 from agent.tools.find import where_are
@@ -68,7 +68,7 @@ def test_a_failed_call_is_told_where_its_file_is(tmp_path) -> None:
     hint = where_are(scope, shown, {"skill": "xlsx", "args": ["sales.xlsx", "out.xlsx"], "script": "x.py"})
     assert (downloads / "demo" / "sales.xlsx").as_posix() in hint and "out.xlsx" not in hint
     assert where_are(scope, shown, {"path": "Downloads/demo/sales.xlsx"}) == ""   # it is where it was named
-    recovery = ToolFailureRecovery(RecoverySettings(), where=lambda a: where_are(scope, shown, a))
+    recovery = ToolFailures(RecoverySettings(), where=lambda a: where_are(scope, shown, a))
     event = SimpleNamespace(tool_use={"toolUseId": "t", "name": "read_xlsx", "input": {"path": "sales.xlsx"}},
                             exception=None, cancel_message=None,
                             result={"status": "error", "content": [{"text": "Error: no file sales.xlsx"}]})
@@ -79,7 +79,7 @@ def test_a_failed_call_is_told_where_its_file_is(tmp_path) -> None:
 
 def test_one_mistake_made_in_parallel_counts_once() -> None:
     """Six edits sent at once with the same mistake used up a budget of 3 (2026-12-17)."""
-    recovery = ToolFailureRecovery(RecoverySettings(tool_failure_limit=3))
+    recovery = ToolFailures(RecoverySettings(tool_failure_limit=3))
     recovery._before_invocation(SimpleNamespace())
 
     def fail(text: str) -> str:

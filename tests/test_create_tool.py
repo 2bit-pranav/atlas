@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from agent.ingest.store import Store
+from agent.ingest.store import IngestStore
 from agent.tools.writing.create_file import document_tools
 
 
@@ -29,7 +29,7 @@ def _xlsx(path: Path) -> Path:
 def env(tmp_path):
     ws = tmp_path / "ws"
     ws.mkdir()
-    store = Store(tmp_path / "parsed")
+    store = IngestStore(tmp_path / "parsed")
     tools = document_tools(ws, lambda p: p.name, lambda p: ws / p, store, "c1")
     return SimpleNamespace(ws=ws, store=store, **tools)
 

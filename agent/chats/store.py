@@ -299,7 +299,7 @@ class ChatStore:
 
     # ------------------------------------------------------------ siblings --
 
-    def siblings_of(self, turn_id: str) -> list[dict[str, Any]]:
+    def versions_of(self, turn_id: str) -> list[dict[str, Any]]:
         """Every version at this turn's position, oldest first."""
         turn = self.get_turn(turn_id)
         if turn is None:
@@ -369,7 +369,7 @@ class ChatStore:
         if turn is None:
             raise TreeError(f"no turn {turn_id}")
         doomed: list[str] = []
-        for version in self.siblings_of(turn_id):
+        for version in self.versions_of(turn_id):
             doomed.extend(self.subtree(version["id"]))
         snaps = self._snapshots_of(doomed)
         marks = ",".join("?" * len(doomed))

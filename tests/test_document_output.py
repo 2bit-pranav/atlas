@@ -119,7 +119,7 @@ def test_a_reference_is_checked_like_a_read(tmp_path) -> None:
 
     from helpers import Asked
 
-    from agent.safety.floor import Protected
+    from agent.safety.floor import AtlasFiles
     from agent.safety.policy import ToolPolicy
     from agent.safety.scope import Scope
 
@@ -128,7 +128,7 @@ def test_a_reference_is_checked_like_a_read(tmp_path) -> None:
     outside.mkdir()
     (data / "pairing-token").write_text("TOK")
     asked = Asked("denied")
-    policy = ToolPolicy(Scope(ws, protected=Protected(root=tmp_path / "atlas", data=data,
+    policy = ToolPolicy(Scope(ws, protected=AtlasFiles(root=tmp_path / "atlas", data=data,
                                                       mcp_config=tmp_path / "mcp.json", workspace=ws)), approver=asked)
 
     def call(content: str) -> object:

@@ -25,7 +25,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import Settings
 from agent.extension.basket import Basket, candidates, card, shown
 from agent.model.call import ModelCall
@@ -44,7 +44,7 @@ SYSTEM = (
 
 
 def profile_path(settings: Settings) -> Path:
-    return paths.data_dir(settings) / "profile.md"
+    return dirs.data_dir(settings) / "profile.md"
 
 
 def read_profile(settings: Settings) -> str:

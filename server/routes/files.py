@@ -15,9 +15,9 @@ from urllib.request import url2pathname
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, Response
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.ingest.store import PENDING, store_for
-from agent.safety.floor import Protected
+from agent.safety.floor import AtlasFiles
 from server.schemas import (
     ImportFile,
 )
@@ -53,7 +53,7 @@ def register(api: Any, state: Any) -> None:
         upload_file = form.get("file")
         if upload_file is None or isinstance(upload_file, str):
             raise HTTPException(422, "no file part")
-        folder = state.chat_dir(chat_id)
+        folder = state.workspace(chat_id)
         folder.mkdir(parents=True, exist_ok=True)
         target = unique_path(folder, safe_name(upload_file.filename or ""))
         name = target.name
@@ -76,7 +76,7 @@ def register(api: Any, state: Any) -> None:
 
         if not await asyncio.to_thread(_save):
             raise HTTPException(413, f"the file is larger than {MAX_UPLOAD_BYTES >> 20} MB")
-        await asyncio.to_thread(store_for(paths.data_dir(state.settings)).submit, target, chat_id)
+        await asyncio.to_thread(store_for(dirs.data_dir(state.settings)).submit, target, chat_id)
         # From the side panel it is a screenshot of a page or a file the browser fetched:
         # outside content, whichever route it took. A file the user picked in the web UI is theirs.
         if request.headers.get("origin", "").startswith(EXTENSION_SCHEMES):
@@ -100,24 +100,24 @@ def register(api: Any, state: Any) -> None:
             # Any PDF on this computer the user has open in a tab, but never Atlas's own
             # data or another chat's files: the same floor every tool has.
             source = Path(url2pathname(urlparse(body.url).netloc + urlparse(body.url).path))
-            floor = Protected(root=paths.ROOT, data=paths.data_dir(state.settings),
-                              mcp_config=paths.mcp_config(state.settings), workspace=state.chat_dir(chat_id))
+            floor = AtlasFiles(root=dirs.ROOT, data=dirs.data_dir(state.settings),
+                              mcp_config=dirs.mcp_config(state.settings), workspace=state.workspace(chat_id))
             if floor.refuses(source, write=False):
                 raise HTTPException(422, "that file is Atlas's own data and is not attached")
         try:
             target, _ = await asyncio.to_thread(save_link, body.url, ".pdf", b"%PDF", "PDF",
-                                                state.chat_dir(chat_id), copy_local=True)
+                                                state.workspace(chat_id), copy_local=True)
         except LinkError as exc:
             raise HTTPException(422, str(exc)) from exc
         if not local:
             state.store.mark_tainted(chat_id)   # downloaded from the web: outside content
-        await asyncio.to_thread(store_for(paths.data_dir(state.settings)).submit, target, chat_id)
+        await asyncio.to_thread(store_for(dirs.data_dir(state.settings)).submit, target, chat_id)
         return {"name": target.name, "path": str(target), "size": target.stat().st_size,
                 "type": "application/pdf"}
 
     def workspace_file(chat_id: str, name: str) -> Path:
         state.require_chat(chat_id)
-        root = paths.chat_dir(state.settings, chat_id).resolve()
+        root = dirs.workspace(state.settings, chat_id).resolve()
         target = (root / name).resolve()
         if root not in target.parents:
             raise HTTPException(400, "path escapes the chat directory")
@@ -133,7 +133,7 @@ def register(api: Any, state: Any) -> None:
         failed; `done`/`total` count a PDF's pages. A name that is not a parsed
         type, or not in this chat's workspace, is left out.
         """
-        store = store_for(paths.data_dir(state.settings))
+        store = store_for(dirs.data_dir(state.settings))
 
         def _one(name: str) -> dict[str, Any] | None:
             try:
@@ -174,7 +174,7 @@ def register(api: Any, state: Any) -> None:
     async def workspace(chat_id: str) -> list[dict[str, Any]]:
         """Every file in the chat's workspace, newest first. Outlives any edit."""
         state.require_chat(chat_id)
-        root = state.chat_dir(chat_id)
+        root = state.workspace(chat_id)
         entries = [{"name": name, "size": size, "path": str(root / name),
                     "modified": mtime // 1_000_000,
                     "type": mimetypes.guess_type(name)[0] or "application/octet-stream"}
@@ -188,7 +188,7 @@ def register(api: Any, state: Any) -> None:
         runs as a page on Atlas's own origin. A folder (the changed copies of several
         files, documents/tool.py) comes as one zip."""
         state.require_chat(chat_id)
-        root = paths.chat_dir(state.settings, chat_id).resolve()
+        root = dirs.workspace(state.settings, chat_id).resolve()
         folder = (root / name).resolve()
         if root in folder.parents and folder.is_dir():
             data = await asyncio.to_thread(zip_folder, folder)

@@ -72,7 +72,7 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-class Store:
+class IngestStore:
     def __init__(self, root: Path) -> None:
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
@@ -409,17 +409,17 @@ def _block(row: sqlite3.Row) -> dict[str, Any]:
     return out
 
 
-_stores: dict[Path, Store] = {}
+_stores: dict[Path, IngestStore] = {}
 _stores_lock = threading.Lock()
 
 
-def store_for(data_dir: Path) -> Store:
+def store_for(data_dir: Path) -> IngestStore:
     """The process's one store for a data folder."""
     root = (data_dir / "parsed").resolve()
     with _stores_lock:
         if root not in _stores:
-            _stores[root] = Store(root)
+            _stores[root] = IngestStore(root)
         return _stores[root]
 
 
-__all__ = ["KINDS", "Store", "kind_of", "store_for"]
+__all__ = ["KINDS", "IngestStore", "kind_of", "store_for"]

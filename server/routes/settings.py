@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import (
     TIERS,
     changed_restart_keys,
@@ -19,7 +19,7 @@ from agent.config.settings import (
     parse_settings,
 )
 from agent.model import local as llama
-from agent.skills.catalog import SkillManager
+from agent.skills.catalog import SkillCatalog
 from agent.tools.registry import enabled_tools
 from agent.tools.web import read_key, write_key
 from server.services.settings_service import _launched_restart_values, save
@@ -35,14 +35,14 @@ def register(api: Any, state: Any) -> Any:
             "tiers": {k: t.value for k, t in TIERS.items()},
             "pending_restart": changed_restart_keys(on_disk, _launched_restart_values(state)),
             "tools": {"atlas_tools": enabled_tools(state.settings)},
-            "skills": SkillManager(state.settings).catalogue(),
+            "skills": SkillCatalog(state.settings).catalogue(),
             "mcp": state.mcp.describe(),
-            "paths": {"root": str(paths.ROOT), "data": str(paths.data_dir(state.settings))},
+            "paths": {"root": str(dirs.ROOT), "data": str(dirs.data_dir(state.settings))},
             "modalities": state.modalities(),
             # What the running model can do, from its files (thinking shows the composer's switch).
             "model": llama.effective(state.boot),
             # Whether a key is set, never the key: this view is open to the extension too.
-            "web": {"exa_key_set": bool(read_key(paths.data_dir(state.settings)))},
+            "web": {"exa_key_set": bool(read_key(dirs.data_dir(state.settings)))},
         }
 
     @api.put("/secrets/exa")
@@ -52,7 +52,7 @@ def register(api: Any, state: Any) -> Any:
         key = body.get("key")
         if not isinstance(key, str) or len(key) > 200 or any(c.isspace() for c in key.strip()):
             raise HTTPException(422, "the key is one line of letters, digits and dashes")
-        write_key(paths.data_dir(state.settings), key)
+        write_key(dirs.data_dir(state.settings), key)
         return {"exa_key_set": bool(key.strip())}
 
     @api.get("/settings")
@@ -69,7 +69,7 @@ def register(api: Any, state: Any) -> Any:
     @api.get("/models")
     async def list_models() -> dict[str, Any]:
         """The models in the models folder, for the Settings picker."""
-        found = await asyncio.to_thread(llama.discover, paths.models_dir(state.settings))
+        found = await asyncio.to_thread(llama.discover, dirs.models_dir(state.settings))
         return {"models": [m.describe() for m in found], "loaded": state.boot.model.name,
                 "selected": state.settings.model.name}
 

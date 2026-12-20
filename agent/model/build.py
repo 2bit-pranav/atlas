@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from agent.config.settings import Settings
-from agent.model.llamacpp import AtlasLlamaCppModel
+from agent.model.llamacpp import LlamaServerModel
 
 
 @dataclass
@@ -25,7 +25,7 @@ def build_model(
     thinking: bool,
     retry: RetryPlan | None = None,
     observer: Callable[[dict[str, Any]], None] | None = None,
-) -> AtlasLlamaCppModel:
+) -> LlamaServerModel:
     """The model for this turn.
 
     Sampling comes from settings every time, so a temperature change applies to
@@ -55,7 +55,7 @@ def build_model(
         if r.new_seed:
             params["seed"] = random.randrange(1, 2**31 - 1)
 
-    return AtlasLlamaCppModel(
+    return LlamaServerModel(
         base_url=f"http://127.0.0.1:{settings.ports.llama}",
         model_id=settings.model.name,
         enable_thinking=thinking,

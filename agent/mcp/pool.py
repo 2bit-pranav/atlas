@@ -44,7 +44,7 @@ from typing import Any
 
 from strands.tools.mcp import MCPClient
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import Settings
 from agent.mcp.secrets import redact, restore
 
@@ -196,7 +196,7 @@ def _start_bounded(client: MCPClient, timeout: float, cancel: threading.Event) -
     raise TimeoutError(f"did not start in {timeout:g} seconds")
 
 
-class McpManager:
+class McpPool:
     """Owns `mcp.json` and one connection per enabled server."""
 
     def __init__(self, settings: Settings) -> None:
@@ -207,7 +207,7 @@ class McpManager:
     # ------------------------------------------------------------- config --
 
     def config_path(self) -> Path:
-        return paths.mcp_config(self.settings)
+        return dirs.mcp_config(self.settings)
 
     def read_config(self) -> dict[str, dict[str, Any]]:
         path = self.config_path()
@@ -300,7 +300,7 @@ class McpManager:
         return server
 
     def _expand_folders(self, args: list[Any]) -> list[Any]:
-        folders = [str(paths.data_dir(self.settings) / "chats")]
+        folders = [str(dirs.data_dir(self.settings) / "chats")]
         for f in self.settings.access.folders:
             p = Path(f).expanduser()
             if f.strip() and p.is_dir():
@@ -467,4 +467,4 @@ class McpManager:
         return self._connect(name, servers[name]).describe()
 
 
-__all__ = ["FOLDERS", "MCP_LABEL", "McpError", "McpManager", "POOL", "mcp_server_of"]
+__all__ = ["FOLDERS", "MCP_LABEL", "McpError", "McpPool", "POOL", "mcp_server_of"]

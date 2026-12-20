@@ -39,7 +39,7 @@ def sessions_dir(settings: Settings) -> Path:
     return p if p.is_absolute() else data_dir(settings) / p
 
 
-def chat_dir(settings: Settings, chat_id: str) -> Path:
+def workspace(settings: Settings, chat_id: str) -> Path:
     """One chat's uploads and the files the agent writes for it."""
     return data_dir(settings) / "chats" / chat_id
 
@@ -57,4 +57,4 @@ def mcp_config(settings: Settings) -> Path:
     return resolve(settings.mcp.config)
 
 
-__all__ = ["ROOT", "chat_dir", "data_dir", "database", "mcp_config", "models_dir", "resolve", "sessions_dir", "skills_dir"]
+__all__ = ["ROOT", "workspace", "data_dir", "database", "mcp_config", "models_dir", "resolve", "sessions_dir", "skills_dir"]

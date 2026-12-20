@@ -61,11 +61,11 @@ def test_finds_an_ingested_document_by_what_it_says(tree, tmp_path) -> None:
     ws, docs = tree
     pdf = docs / "Documents" / "Resume - Pranav.pdf"
 
-    class Store:
+    class IngestStore:
         def find_text(self, query):
             return [(str(pdf.resolve()), "Skills: Python, SQL and React.")]
 
-    assert "Resume - Pranav.pdf" in _find(ws, docs, Store())[0](query="react sql")
+    assert "Resume - Pranav.pdf" in _find(ws, docs, IngestStore())[0](query="react sql")
 
 
 def test_nothing_found_says_where_it_looked_and_not_the_web(tree) -> None:

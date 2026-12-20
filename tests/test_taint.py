@@ -14,7 +14,7 @@ import pytest
 from helpers import mcp_tool, settings_file
 
 from agent.chats.store import ChatStore
-from agent.mcp.pool import FOLDERS, McpManager, _Server
+from agent.mcp.pool import FOLDERS, McpPool, _Server
 from agent.safety.taint import Taint
 from server.state import Atlas
 
@@ -47,7 +47,7 @@ def test_untrusted_mcp_tools_taint() -> None:
 
 
 def test_which_mcp_servers_are_trusted() -> None:
-    manager = McpManager.__new__(McpManager)
+    manager = McpPool.__new__(McpPool)
     manager._lock = __import__("threading").RLock()
     manager._servers = {}
 

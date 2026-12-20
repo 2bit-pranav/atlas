@@ -28,7 +28,7 @@ NUDGE = (
 )
 
 
-class ToolFailureRecovery(HookProvider):
+class ToolFailures(HookProvider):
     """Keeps a run going after a tool fails, within a fixed budget per turn."""
 
     def __init__(self, settings: RecoverySettings, notify: Notify | None = None,
@@ -118,4 +118,4 @@ class ToolFailureRecovery(HookProvider):
         event.resume = NUDGE
 
 
-__all__ = ["NUDGE", "ToolFailureRecovery"]
+__all__ = ["NUDGE", "ToolFailures"]

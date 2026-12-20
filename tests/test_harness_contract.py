@@ -16,7 +16,7 @@ import pytest
 from helpers import settings_file
 from strands.models import Model
 
-from agent.chats.snapshots import SessionManager
+from agent.chats.snapshots import Snapshots
 from agent.config.settings import load_settings
 from agent.harness.build import build_agent
 
@@ -102,7 +102,7 @@ def test_the_cancel_signal_is_a_threading_event_cleared_after_a_turn(settings) -
 
 
 def test_no_latest_snapshot_and_the_prompt_is_set_again_after_a_restore(settings, tmp_path) -> None:
-    session = SessionManager(settings, "c1")
+    session = Snapshots(settings, "c1")
     manager = session.manager()
     agent = _agent(settings, session_manager=manager)
     agent("hi")

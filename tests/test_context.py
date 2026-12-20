@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from agent.harness.trim import TrimToolResults, trim
+from agent.harness.trim import ContextTrimmer, trim
 
 
 def _turn(n: int, size: int) -> list[dict]:
@@ -33,7 +33,7 @@ def test_old_results_go_oldest_first_and_the_answers_and_the_current_turn_stay()
 
 
 def test_nothing_changes_under_the_trigger() -> None:
-    manager = TrimToolResults(32768, 0.75, 0.5)
+    manager = ContextTrimmer(32768, 0.75, 0.5)
     agent = SimpleNamespace(messages=_turn(0, 30_000) + _turn(1, 30_000))
     before = repr(agent.messages)
     manager.apply_management(agent)
@@ -46,18 +46,18 @@ def test_nothing_changes_under_the_trigger() -> None:
 def test_an_overflow_with_nothing_left_to_trim_is_raised() -> None:
     agent = SimpleNamespace(messages=_turn(0, 100))
     with pytest.raises(ValueError):
-        TrimToolResults(32768, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
+        ContextTrimmer(32768, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
 
 
 def test_an_overflow_inside_one_turn_shortens_its_older_reads_and_keeps_the_newest() -> None:
     """16 dense pages read in one turn overflowed a 16k window, and the turn failed (2026-12-17)."""
     messages = _turn(0, 20_000)[:3] + _turn(1, 20_000)[1:3] + _turn(2, 20_000)[1:3]   # one turn, three reads
     agent = SimpleNamespace(messages=messages)
-    TrimToolResults(16_000, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
+    ContextTrimmer(16_000, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
     reads = [b["toolResult"]["content"][0]["text"] for m in messages for b in m["content"] if "toolResult" in b]
     assert reads[0].startswith("[Earlier result") and reads[2] == "x" * 20_000
     before = repr(messages)
-    TrimToolResults(16_000, 0.75, 0.5).apply_management(agent)        # no overflow: this turn's reads stay
+    ContextTrimmer(16_000, 0.75, 0.5).apply_management(agent)        # no overflow: this turn's reads stay
     assert repr(messages) == before
 
 
@@ -102,7 +102,7 @@ def test_the_history_is_checked_before_every_model_call() -> None:
     """Strands asks once, after the run: a long turn reached the window with nothing trimmed."""
     from strands.hooks import BeforeModelCallEvent
 
-    manager, seen = TrimToolResults(32768, 0.75, 0.5), []
+    manager, seen = ContextTrimmer(32768, 0.75, 0.5), []
     manager.register_hooks(SimpleNamespace(add_callback=lambda event, callback: seen.append((event, callback))))
     agent = SimpleNamespace(messages=_turn(0, 60_000) + _turn(1, 60_000) + _turn(2, 100))
     for event, callback in seen:

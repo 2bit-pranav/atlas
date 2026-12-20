@@ -14,7 +14,7 @@ import pytest
 from helpers import Asked, settings_file
 
 from agent.chats import trace
-from agent.model.llamacpp import AtlasLlamaCppModel
+from agent.model.llamacpp import LlamaServerModel
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
 from server.runs import Run
@@ -129,7 +129,7 @@ def test_the_model_reports_its_exact_request_and_whole_response(monkeypatch) -> 
         return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
 
     seen: list[dict] = []
-    model = AtlasLlamaCppModel(base_url="http://llama.test", observer=seen.append)
+    model = LlamaServerModel(base_url="http://llama.test", observer=seen.append)
     model.client = httpx.AsyncClient(base_url="http://llama.test", transport=httpx.MockTransport(handler),
                                      headers=model.client.headers)
 
@@ -150,7 +150,7 @@ def test_the_model_reports_its_exact_request_and_whole_response(monkeypatch) -> 
 
 def test_a_failed_model_call_is_recorded(monkeypatch) -> None:
     seen: list[dict] = []
-    model = AtlasLlamaCppModel(base_url="http://llama.test", observer=seen.append)
+    model = LlamaServerModel(base_url="http://llama.test", observer=seen.append)
     model.client = httpx.AsyncClient(base_url="http://llama.test", transport=httpx.MockTransport(
         lambda r: httpx.Response(500, text="boom")))
 

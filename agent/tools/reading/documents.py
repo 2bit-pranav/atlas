@@ -21,7 +21,7 @@ from typing import Any
 
 from strands import tool
 
-from agent.ingest.store import PENDING, Store, kind_of
+from agent.ingest.store import PENDING, IngestStore, kind_of
 from agent.tools.reading.text import budget, copy_hint
 from agent.tools.result import error
 from agent.tools.writing.references import TABLE_HINT
@@ -83,7 +83,7 @@ def _fit(parts: list[str]) -> tuple[list[str], bool]:
     return out, False
 
 
-def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], workspace: Path,
+def doc_read_tools(store: IngestStore, chat: str, resolve: Callable[[str], Path], workspace: Path,
                    on_taint: Callable[[], None] | None = None) -> list[Any]:
     """The three tools, for one chat."""
 

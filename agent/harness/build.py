@@ -14,8 +14,8 @@ from typing import Any
 
 from strands_harness import build_system_prompt, create_harness
 
-from agent.chats.snapshots import SessionManager
-from agent.config import dirs as paths
+from agent.chats.snapshots import Snapshots
+from agent.config import dirs
 from agent.config.settings import Settings
 from agent.ingest.store import store_for
 from agent.model.build import RetryPlan, build_model
@@ -24,16 +24,16 @@ from agent.model.local import effective as effective_caps
 from agent.prompt.system import _compose_instructions, _tool_sources
 from agent.recovery.done_check import DoneCheck
 from agent.recovery.model_retry import LocalModelRetry
-from agent.recovery.tool_failures import ToolFailureRecovery
+from agent.recovery.tool_failures import ToolFailures
 from agent.safety.egress import EgressGuard
 from agent.safety.fence import InputFence
-from agent.safety.floor import Protected
+from agent.safety.floor import AtlasFiles
 from agent.safety.limits import RunLimits
 from agent.safety.policy import Approver, ToolPolicy
-from agent.safety.provenance import Provenance
+from agent.safety.provenance import ProvenanceCheck
 from agent.safety.scope import Scope, upload_key
 from agent.safety.taint import Taint
-from agent.skills.catalog import SkillManager
+from agent.skills.catalog import SkillCatalog
 from agent.tools.files import file_tools
 from agent.tools.find import finding_tools, where_are
 from agent.tools.maths.tools import maths_tools
@@ -68,12 +68,12 @@ def build_conversation_manager(settings: Settings) -> Any:
     """Earlier tool results shortened near the window ("trim", runtime/context.py), or nothing trimmed ("null")."""
     from strands.agent.conversation_manager import NullConversationManager
 
-    from agent.harness.trim import TrimToolResults
+    from agent.harness.trim import ContextTrimmer
 
     c = settings.context
     if c.conversation_manager == "null":
         return NullConversationManager()
-    return TrimToolResults(c.window or settings.model.context_size, c.prune_trigger_ratio, c.prune_target_ratio)
+    return ContextTrimmer(c.window or settings.model.context_size, c.prune_trigger_ratio, c.prune_target_ratio)
 
 
 def build_agent(
@@ -110,13 +110,13 @@ def build_agent(
         uploads: the files the user attached to this chat: changing or deleting one asks.
         request: the user's message, for the done check (what it asked to be made).
     """
-    workspace_dir = paths.chat_dir(settings, chat_id)
+    workspace_dir = dirs.workspace(settings, chat_id)
     taint = taint or Taint()
-    skill_manager = SkillManager(settings)
+    skill_manager = SkillCatalog(settings)
     set_window(settings.context.window or settings.model.context_size)   # the served window (server/state.py)
 
     if session_manager is None:
-        session_manager = SessionManager(settings, chat_id).manager()
+        session_manager = Snapshots(settings, chat_id).manager()
 
     model = build_model(settings, thinking=thinking, retry=retry, observer=observer)
 
@@ -128,7 +128,7 @@ def build_agent(
     # The tools place a path exactly as the policy checks it: one rule (Scope.place).
     resolve = scope.place
     shown = shown_in(workspace_dir)
-    store = store_for(paths.data_dir(settings))
+    store = store_for(dirs.data_dir(settings))
     # Stop reaches a tool that loops (read_file's fields, run_skill) through the agent's cancel signal.
     built: dict[str, Any] = {}
 
@@ -150,9 +150,9 @@ def build_agent(
                                writers["create_file"],
                                *file_tools(resolve, shown, scope.place_target),
                                # Not offered without a key: a tool that only fails wastes a turn.
-                               *(web_tools(paths.data_dir(settings)) if read_key(paths.data_dir(settings)) else []),
+                               *(web_tools(dirs.data_dir(settings)) if read_key(dirs.data_dir(settings)) else []),
                                *maths_tools(),
-                               *skill_run_tools(paths.skills_dir(settings), lambda: {s["name"] for s in skills},
+                               *skill_run_tools(dirs.skills_dir(settings), lambda: {s["name"] for s in skills},
                                                 # A bare name is the workspace's: placed like a read, the
                                                 # output name met an old download of that name and was
                                                 # merged in as an input (2026-11-21).
@@ -188,11 +188,11 @@ def build_agent(
                ToolPolicy(scope, approver=approver, observer=observer,
                           ask_outside=settings.access.ask_outside, sensitive=sensitive, taint=taint,
                           mode=settings.access.mode, chat_grants=chat_grants),
-               ToolFailureRecovery(settings.recovery, notify=observer,
+               ToolFailures(settings.recovery, notify=observer,
                                    where=lambda args: where_are(scope, shown, args)),
                # End-of-turn callbacks run in reverse: the provenance rail after the done check,
                # so a turn the done check sent back is not sent back twice.
-               Provenance(notify=observer, documents=lambda: [t for _n, t in store.texts(chat_id)], request=request),
+               ProvenanceCheck(notify=observer, documents=lambda: [t for _n, t in store.texts(chat_id)], request=request),
                DoneCheck(workspace_dir, request, notify=observer, place=scope.place_new),
                taint],
     )
@@ -215,10 +215,10 @@ def _scope(settings: Settings, workspace: Path, uploads: Iterable[Path | str] = 
     return Scope(
         workspace=workspace,
         folders=[Path(f).expanduser() for f in settings.access.folders if f.strip()],
-        readable=[paths.skills_dir(settings), Path(sys.executable).resolve().parents[1]],
-        protected=Protected(root=paths.ROOT, data=paths.data_dir(settings),
-                            mcp_config=paths.mcp_config(settings), venv=Path(sys.prefix),
-                            skills=paths.skills_dir(settings), workspace=workspace),
+        readable=[dirs.skills_dir(settings), Path(sys.executable).resolve().parents[1]],
+        protected=AtlasFiles(root=dirs.ROOT, data=dirs.data_dir(settings),
+                            mcp_config=dirs.mcp_config(settings), venv=Path(sys.prefix),
+                            skills=dirs.skills_dir(settings), workspace=workspace),
         uploads=frozenset(upload_key(u) for u in uploads),
     )
 

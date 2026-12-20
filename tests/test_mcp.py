@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from agent.mcp.pool import McpManager, _Server
+from agent.mcp.pool import McpPool, _Server
 from agent.mcp.secrets import REDACTED, redact, restore
 
 CONFIG = {
@@ -59,7 +59,7 @@ def test_a_placeholder_with_nothing_behind_it_is_refused() -> None:
 
 
 def test_describe_and_upsert_round_trip(tmp_path) -> None:
-    manager = McpManager.__new__(McpManager)
+    manager = McpPool.__new__(McpPool)
     manager._lock = __import__("threading").RLock()
     manager._servers = {"gh": _Server("gh", CONFIG)}
     path = tmp_path / "mcp.json"

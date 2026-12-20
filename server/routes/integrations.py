@@ -13,11 +13,11 @@ from typing import Any
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.mcp.pool import McpError
 from agent.mcp.registry import search_registry
 from agent.skills import requirements as skill_requirements
-from agent.skills.catalog import SkillError, SkillManager
+from agent.skills.catalog import SkillCatalog, SkillError
 from agent.skills.installer import (
     MAX_ARCHIVE_BYTES,
     delete_skill,
@@ -50,10 +50,10 @@ def register(app: FastAPI, state: Any) -> None:
     api = APIRouter(prefix="/api")
 
     def skills() -> list[dict[str, Any]]:
-        return SkillManager(state.settings).catalogue()
+        return SkillCatalog(state.settings).catalogue()
 
     def skill_dir():
-        return paths.skills_dir(state.settings)
+        return dirs.skills_dir(state.settings)
 
     def refuse(exc: Exception, code: int = 422) -> HTTPException:
         return HTTPException(code, str(exc))

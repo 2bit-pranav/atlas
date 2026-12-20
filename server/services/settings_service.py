@@ -12,7 +12,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from agent.config import dirs as paths
+from agent.config import dirs
 from agent.config.settings import (
     TIERS,
     Settings,
@@ -41,7 +41,7 @@ def _launched_restart_values(state: Atlas) -> dict[str, Any]:
     launched.json when the CLI wrote one (its `restart_settings` block is flat,
     `{"model.path": ...}`), otherwise this process's own start-up values.
     """
-    launched = Path(os.environ.get("ATLAS_LAUNCHED") or paths.ROOT / "launched.json")
+    launched = Path(os.environ.get("ATLAS_LAUNCHED") or dirs.ROOT / "launched.json")
     if launched.is_file():
         try:
             flat = json.loads(launched.read_text(encoding="utf-8")).get("restart_settings")
