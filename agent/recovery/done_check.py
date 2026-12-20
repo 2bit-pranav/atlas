@@ -29,7 +29,7 @@ from typing import Any
 from strands.hooks import HookProvider, HookRegistry
 from strands.hooks.events import AfterInvocationEvent, AfterToolCallEvent, BeforeInvocationEvent
 
-from agent.recovery.model_retry import Notify
+from agent.recovery.model_retry import Observer
 
 logger = logging.getLogger(__name__)
 
@@ -67,13 +67,13 @@ def document_problem(path: Path) -> str | None:
 
 
 class DoneCheck(HookProvider):
-    def __init__(self, workspace: Path, request: str, notify: Notify | None = None,
+    def __init__(self, workspace: Path, request: str, observer: Observer | None = None,
                  place: Any = None) -> None:
         self.workspace = workspace
         self.request = request or ""
         #: Where a file name lands, as every tool places it (Scope.place): a file saved into an allowed folder.
         self.place = place or (lambda name: workspace / name)
-        self._notify = notify
+        self._observer = observer
         self._before: dict[str, tuple[int, int]] = {}
         self._pages: dict[str, tuple[set[int], int]] = {}
         #: Names of the files this turn's tools made, wherever they were saved.
@@ -122,8 +122,8 @@ class DoneCheck(HookProvider):
             return
         self._resumed = self._resuming = True
         logger.info("turn not done (%s); resuming once", why[:80])
-        if self._notify is not None:
-            self._notify({"type": "resumed", "reason": "not done"})
+        if self._observer is not None:
+            self._observer({"type": "resumed", "reason": "not done"})
         event.resume = f"[Atlas] Not done yet: {why}"
 
     def missing(self, last: str) -> str | None:

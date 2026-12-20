@@ -110,9 +110,9 @@ def _texts(messages: list[dict[str, Any]]) -> list[str]:
 
 
 class ProvenanceCheck(HookProvider):
-    def __init__(self, notify: Callable[[dict[str, Any]], None] | None = None,
+    def __init__(self, observer: Callable[[dict[str, Any]], None] | None = None,
                  documents: Callable[[], list[str]] | None = None, request: str = "") -> None:
-        self._notify = notify
+        self._observer = observer
         #: The user asked for made-up figures: there is nothing to check them against.
         self._invented = bool(INVENTED.search(request))
         #: The text of every document the chat has read, asked for only when a figure has no other source.
@@ -122,11 +122,11 @@ class ProvenanceCheck(HookProvider):
         self._resumed = self._resuming = False
 
     def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
-        registry.add_callback(BeforeInvocationEvent, self._before)
+        registry.add_callback(BeforeInvocationEvent, self._before_invocation)
         registry.add_callback(AfterToolCallEvent, self._after_tool)
-        registry.add_callback(AfterInvocationEvent, self._after)
+        registry.add_callback(AfterInvocationEvent, self._after_invocation)
 
-    def _before(self, event: Any) -> None:
+    def _before_invocation(self, event: Any) -> None:
         if self._resuming:
             self._resuming = False
             return
@@ -146,7 +146,7 @@ class ProvenanceCheck(HookProvider):
         # The file's figures come from its references, filled in by code: only what was typed is the model's.
         self._typed = [(w, t) for w, t in self._typed if w != where] + [(where, REFERENCE.sub(" ", typed))]
 
-    def _after(self, event: Any) -> None:
+    def _after_invocation(self, event: Any) -> None:
         result = event.result
         if self._invented or result is None or getattr(result, "stop_reason", None) != "end_turn":
             return
@@ -169,14 +169,14 @@ class ProvenanceCheck(HookProvider):
         if loose:
             listed = "; ".join(f"{w}: {', '.join(b[:8])}" for w, b in loose.items())
             self._note("flag", listed)
-            if self._notify is not None:
-                self._notify({"type": "notice", "level": "warning",
+            if self._observer is not None:
+                self._observer({"type": "notice", "level": "warning",
                               "text": f"Figures not found in any file, tool result or message: {listed}. "
                                       "Check them before relying on them."})
 
     def _note(self, verdict: str, reason: str) -> None:
-        if self._notify is not None:
-            self._notify({"type": "policy", "step": "output", "rail": "provenance", "verdict": verdict,
+        if self._observer is not None:
+            self._observer({"type": "policy", "step": "output", "rail": "provenance", "verdict": verdict,
                           "reason": reason[:300]})
 
 

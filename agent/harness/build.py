@@ -20,7 +20,7 @@ from agent.config.settings import Settings
 from agent.ingest.store import store_for
 from agent.model.build import RetryPlan, build_model
 from agent.model.call import ModelCall
-from agent.model.local import effective as effective_caps
+from agent.model.local import effective
 from agent.prompt.system import _compose_instructions, _tool_sources
 from agent.recovery.done_check import DoneCheck
 from agent.recovery.model_retry import LocalModelRetry
@@ -137,7 +137,7 @@ def build_agent(
 
     # The reads that loop (read_file's fields) ask the model through ModelCall: the run's limits, Stop
     # and trace hold.
-    limits = RunLimits(settings.limits, notify=observer)
+    limits = RunLimits(settings.limits, observer=observer)
     ask = ModelCall(settings, observer=observer, limits=limits, cancelled=cancelled)
     # Files the writing tools made this turn: the turn may make them again (documents/tool._free).
     drafts = Drafts()
@@ -145,7 +145,7 @@ def build_agent(
     writers = document_tools(workspace_dir, shown, resolve, store, chat_id, drafts, place_new=scope.place_new)
     atlas_tools = [t for t in (*finding_tools(scope, resolve, shown, store),
                                read_file_tool(store, chat_id, resolve, shown, workspace_dir,
-                                              bool(effective_caps(settings)["vision"]), ask, taint.set,
+                                              bool(effective(settings)["vision"]), ask, taint.set,
                                               place_new=scope.place_new, drafts=drafts),
                                writers["create_file"],
                                *file_tools(resolve, shown, scope.place_target),
@@ -178,7 +178,7 @@ def build_agent(
         # reads the stream itself and never wants the printout.
         callback_handler=None,
         # Recovery is hooks, not prompt text: see agent/recovery/.
-        retry_strategy=LocalModelRetry(settings.recovery, notify=observer),
+        retry_strategy=LocalModelRetry(settings.recovery, observer=observer),
         # Before a tool runs: the run's limits, then one ordered policy
         # (policy.py), so a refused repeat never shows a card. After: recovery.
         # The input fence first: after-tool callbacks run in reverse, so it wraps results last.
@@ -188,12 +188,12 @@ def build_agent(
                ToolPolicy(scope, approver=approver, observer=observer,
                           ask_outside=settings.access.ask_outside, sensitive=sensitive, taint=taint,
                           mode=settings.access.mode, chat_grants=chat_grants),
-               ToolFailures(settings.recovery, notify=observer,
+               ToolFailures(settings.recovery, observer=observer,
                                    where=lambda args: where_are(scope, shown, args)),
                # End-of-turn callbacks run in reverse: the provenance rail after the done check,
                # so a turn the done check sent back is not sent back twice.
-               ProvenanceCheck(notify=observer, documents=lambda: [t for _n, t in store.texts(chat_id)], request=request),
-               DoneCheck(workspace_dir, request, notify=observer, place=scope.place_new),
+               ProvenanceCheck(observer=observer, documents=lambda: [t for _n, t in store.texts(chat_id)], request=request),
+               DoneCheck(workspace_dir, request, observer=observer, place=scope.place_new),
                taint],
     )
 

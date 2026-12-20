@@ -9,7 +9,7 @@ from strands.hooks import HookProvider, HookRegistry
 from strands.hooks.events import AfterToolCallEvent
 from strands.tools.mcp.mcp_agent_tool import MCPAgentTool
 
-from agent.tools.web import TOOLS as WEB_TOOLS
+from agent.tools.web import WEB_TOOLS
 
 
 class Taint(HookProvider):

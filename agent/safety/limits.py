@@ -27,10 +27,10 @@ from agent.config.settings import LimitsSettings
 
 
 class RunLimits(HookProvider):
-    def __init__(self, settings: LimitsSettings, notify: Callable[[dict[str, Any]], None] | None = None,
+    def __init__(self, settings: LimitsSettings, observer: Callable[[dict[str, Any]], None] | None = None,
                  clock: Callable[[], float] = time.monotonic) -> None:
         self.settings = settings
-        self._notify = notify or (lambda _event: None)
+        self._observer = observer or (lambda _event: None)
         self._clock = clock
         self._started: float | None = None
         self._model_calls = 0
@@ -38,12 +38,12 @@ class RunLimits(HookProvider):
         self._stopped: str | None = None
 
     def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
-        registry.add_callback(BeforeModelCallEvent, self.before_model_call)
-        registry.add_callback(BeforeToolCallEvent, self.before_tool_call)
+        registry.add_callback(BeforeModelCallEvent, self._before_model)
+        registry.add_callback(BeforeToolCallEvent, self._before_tool)
 
     # ------------------------------------------------------------- hooks --
 
-    def before_model_call(self, event: Any) -> None:
+    def _before_model(self, event: Any) -> None:
         self._start()
         self._model_calls += 1
         reason = self._past_time() or (
@@ -59,7 +59,7 @@ class RunLimits(HookProvider):
             f"{self.settings.max_model_calls} model calls" if self._model_calls > self.settings.max_model_calls else None)
         return self._stop(reason) if reason else None
 
-    def before_tool_call(self, event: Any) -> None:
+    def _before_tool(self, event: Any) -> None:
         self._start()
         if reason := self._past_time():
             event.cancel_tool = self._stop(reason)
@@ -71,7 +71,7 @@ class RunLimits(HookProvider):
             event.cancel_tool = (f"Refused: this exact call has already run {self.settings.repeat_limit} "
                                  "time(s) in this message. Use the result you already have, or try "
                                  "something different; repeating it will not change the answer.")
-            self._notify({"type": "policy", "step": "limits", "tool": use.get("name"), "verdict": "refuse",
+            self._observer({"type": "policy", "step": "limits", "tool": use.get("name"), "verdict": "refuse",
                           "reason": "repeated call", "args": use.get("input")})
 
     # ----------------------------------------------------------- helpers --
@@ -92,7 +92,7 @@ class RunLimits(HookProvider):
                    "Recovery & context > Limits.")
         if self._stopped is None:
             self._stopped = message
-            self._notify({"type": "limit", "text": message})
+            self._observer({"type": "limit", "text": message})
         return message
 
 

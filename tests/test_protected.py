@@ -37,7 +37,7 @@ def layout(tmp_path):
 def _run(scope: Scope, name: str, args: dict, approver=None):
     event = SimpleNamespace(tool_use={"name": name, "toolUseId": "t", "input": args},
                             selected_tool=SimpleNamespace(tool_name=name), cancel_tool=False)
-    asyncio.run(ToolPolicy(scope, approver=approver or Asked())._before(event))
+    asyncio.run(ToolPolicy(scope, approver=approver or Asked())._before_tool(event))
     return event
 
 

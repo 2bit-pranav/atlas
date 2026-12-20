@@ -123,7 +123,7 @@ def test_kinds() -> None:
 def _call(policy: ToolPolicy, name: str, args: dict) -> object:
     event = SimpleNamespace(tool_use={"name": name, "toolUseId": name + str(len(args)), "input": args},
                             selected_tool=SimpleNamespace(tool_name=name), cancel_tool=False)
-    asyncio.run(policy._before(event))
+    asyncio.run(policy._before_tool(event))
     return event.cancel_tool
 
 

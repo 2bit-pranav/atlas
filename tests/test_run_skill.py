@@ -137,7 +137,7 @@ def test_a_skill_script_reading_atlas_data_is_refused(tmp_path, monkeypatch) -> 
     event = SimpleNamespace(tool_use={"name": "run_skill", "toolUseId": "t", "input": {
         "skill": "xlsx", "script": "xlsx_to_csv.py", "args": ["../../atlas.db.xlsx"]}},
         selected_tool=SimpleNamespace(tool_name="run_skill"), cancel_tool=False)
-    asyncio.run(ToolPolicy(scope)._before(event))
+    asyncio.run(ToolPolicy(scope)._before_tool(event))
     assert event.cancel_tool and "Atlas" in event.cancel_tool
 
 

@@ -181,6 +181,3 @@ def _strip_hint(messages: list[dict[str, Any]], start: int, hint: str) -> None:
     for block in messages[start].get("content") or []:
         if isinstance(block, dict) and isinstance(block.get("text"), str):
             block["text"] = block["text"].replace(f"\n\n{hint}", "")
-
-
-__all__ = []

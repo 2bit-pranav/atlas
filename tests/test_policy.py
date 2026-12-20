@@ -23,7 +23,7 @@ def _event(name: str, args: dict, tool=None, registered: bool = True) -> SimpleN
 
 
 def _run(policy: ToolPolicy, event) -> SimpleNamespace:
-    asyncio.run(policy._before(event))
+    asyncio.run(policy._before_tool(event))
     return event
 
 

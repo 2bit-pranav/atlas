@@ -38,6 +38,3 @@ def _serve_client(app: FastAPI) -> None:
         if path and target.is_file() and dist.resolve() in target.parents:
             return FileResponse(target)
         return FileResponse(dist / "index.html")
-
-
-__all__ = []

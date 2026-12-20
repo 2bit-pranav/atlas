@@ -119,9 +119,9 @@ class EgressGuard(HookProvider):
         self.spent = 0
 
     def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
-        registry.add_callback(BeforeToolCallEvent, self._before)
+        registry.add_callback(BeforeToolCallEvent, self._before_tool)
 
-    def _before(self, event: BeforeToolCallEvent) -> None:
+    def _before_tool(self, event: BeforeToolCallEvent) -> None:
         name = str(event.tool_use.get("name", ""))
         sent = [s for s in outbound(name, event.tool_use.get("input") or {}, event.selected_tool, self.taint.untrusted) if s]
         ctx = _Ctx(self)

@@ -180,6 +180,3 @@ def _check_pdf(path: Path) -> None:
     data = path.read_bytes()
     if not data.startswith(b"%PDF") or b"%%EOF" not in data[-1024:]:
         raise DocumentError("the PDF did not come out complete")
-
-
-__all__ = []

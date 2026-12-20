@@ -41,7 +41,7 @@ def _policy(home: Path, mode: str = "ask", answer: str = "allowed", tainted: boo
 def _call(policy: ToolPolicy, name: str, args: dict, tool=None) -> str | bool:
     event = SimpleNamespace(tool_use={"name": name, "toolUseId": "t", "input": args},
                             selected_tool=tool or SimpleNamespace(tool_name=name), cancel_tool=False)
-    asyncio.run(policy._before(event))
+    asyncio.run(policy._before_tool(event))
     return event.cancel_tool
 
 

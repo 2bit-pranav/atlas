@@ -104,6 +104,3 @@ def _check_xlsx(path: Path) -> None:
     from openpyxl import load_workbook
 
     load_workbook(str(path), read_only=True).close()
-
-
-__all__ = []

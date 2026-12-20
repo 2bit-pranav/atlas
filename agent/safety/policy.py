@@ -38,7 +38,7 @@ from agent.safety.effects import Effect, effects, mcp_args
 from agent.safety.permissions import ACTIONS, MODES, verdict, zone
 from agent.safety.scope import Scope, _absolute, locate
 from agent.safety.taint import Taint
-from agent.tools.web import TOOLS as WEB_TOOLS
+from agent.tools.web import WEB_TOOLS
 from agent.windows.paths import model_path
 
 logger = logging.getLogger(__name__)
@@ -94,9 +94,9 @@ class ToolPolicy(HookProvider):
         ]
 
     def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
-        registry.add_callback(BeforeToolCallEvent, self._before)
+        registry.add_callback(BeforeToolCallEvent, self._before_tool)
 
-    async def _before(self, event: BeforeToolCallEvent) -> None:
+    async def _before_tool(self, event: BeforeToolCallEvent) -> None:
         tool = event.tool_use.get("name", "")
         for step in self.steps:
             decision = await step(event)

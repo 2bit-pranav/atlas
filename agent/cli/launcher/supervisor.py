@@ -32,7 +32,7 @@ from typing import IO, Any
 
 import httpx
 
-from agent.cli import launched as rec
+from agent.cli import launched
 from agent.cli.launcher.logs import parse
 from agent.cli.launcher.services import (
     build_backend_args,
@@ -93,7 +93,7 @@ class Launcher:
         self.emit = emit
         self.settings: Settings = load_settings(settings_path)
         self.group = ProcessGroup()
-        self.info = rec.LaunchRecord.new("dev" if options.dev else "normal")
+        self.info = launched.LaunchRecord.new("dev" if options.dev else "normal")
         self.state: dict[str, str] = {}
         self.started_at = time.time()
         self._logs: dict[str, IO[str]] = {}
@@ -212,10 +212,10 @@ class Launcher:
                                   "The model may not fit: lower Context size or GPU layers.", lines[-12:])
             return self._fail("llama", f"llama-server did not become ready in {self.options.health_timeout:.0f} s",
                               "Last lines below.", lines[-12:])
-        self.info.processes["llama"] = rec.process_entry(proc.pid)
+        self.info.processes["llama"] = launched.process_entry(proc.pid)
         chosen = llama.current(s)
-        self.info.model = {"name": chosen.name, "gguf": rec.fingerprint(chosen.gguf),
-                           "mmproj": rec.fingerprint(chosen.mmproj)}
+        self.info.model = {"name": chosen.name, "gguf": launched.fingerprint(chosen.gguf),
+                           "mmproj": launched.fingerprint(chosen.mmproj)}
         self._set("llama", "ready")
         self.emit(Event("ready", "llama", seconds=time.monotonic() - started, details=self._model_details(url)))
         return True
@@ -261,7 +261,7 @@ class Launcher:
             return self._fail("backend", "the backend stopped while starting" if proc.poll() is not None
                               else f"the backend did not answer in {BACKEND_TIMEOUT:.0f} s",
                               "Last lines of its output below.", lines)
-        self.info.processes["backend"] = rec.process_entry(proc.pid)
+        self.info.processes["backend"] = launched.process_entry(proc.pid)
         self.info.urls["backend"] = url
         self._set("backend", "ready")
         self.emit(Event("ready", "backend", seconds=time.monotonic() - started, details={"url": url}))
@@ -340,7 +340,7 @@ class Launcher:
             lines = self._last("web")
             self.group.stop("web")
             return False if self._stopping.is_set() else self._fail("web", "Vite did not start", "Last lines below.", lines)
-        self.info.processes["web"] = rec.process_entry(proc.pid)
+        self.info.processes["web"] = launched.process_entry(proc.pid)
         self.info.urls["web"] = url
         self._set("web", "ready")
         self.emit(Event("ready", "web", seconds=time.monotonic() - started, details={"url": url}))
@@ -395,7 +395,7 @@ class Launcher:
     def _record(self) -> None:
         running = self.group.running()
         self.info.processes = {s: e for s, e in self.info.processes.items() if s in running}
-        rec.write_launched(self.launched_path, self.info, self.settings.model_dump(mode="json"))
+        launched.write_launched(self.launched_path, self.info, self.settings.model_dump(mode="json"))
 
     def _write_status(self, state: str, **fields: Any) -> None:
         self.status_file.write_text(json.dumps({"state": state, "at": int(time.time() * 1000),

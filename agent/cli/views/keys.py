@@ -58,6 +58,3 @@ class _Keys:
         self._stop.set()
         if self._restore:
             self._restore()
-
-
-__all__ = []

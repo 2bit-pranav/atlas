@@ -66,7 +66,7 @@ def test_policy_decisions_and_answers_are_written_down(tmp_path) -> None:
     def call(name: str, args: dict) -> None:
         event = SimpleNamespace(tool_use={"name": name, "toolUseId": "t", "input": args},
                                 selected_tool=SimpleNamespace(tool_name=name), cancel_tool=False)
-        asyncio.run(policy._before(event))
+        asyncio.run(policy._before_tool(event))
 
     call("delete_file", {"path": str(tmp_path / "elsewhere" / "x.txt")})
     steps = [(n["step"], n["verdict"]) for n in noted]

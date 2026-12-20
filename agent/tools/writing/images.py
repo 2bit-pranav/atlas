@@ -44,6 +44,3 @@ def _resolve_images(blocks: list[Block], base: Path | None,
             missing.append(src)
             b.kind = "missing"
     return missing
-
-
-__all__ = []

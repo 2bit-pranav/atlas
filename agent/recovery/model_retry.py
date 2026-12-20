@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 
 #: Called with a small dict describing what was retried; the run turns it into
 #: an event so the UI can drop the discarded partial answer.
-Notify = Callable[[dict[str, Any]], None]
+Observer = Callable[[dict[str, Any]], None]
 
 
 class EmptyResponse(Exception):
@@ -55,10 +55,10 @@ class EmptyResponse(Exception):
 class LocalModelRetry(ModelRetryStrategy):
     """`ModelRetryStrategy` tuned for a model on localhost."""
 
-    def __init__(self, settings: RecoverySettings, notify: Notify | None = None) -> None:
+    def __init__(self, settings: RecoverySettings, observer: Observer | None = None) -> None:
         super().__init__(max_attempts=settings.model_attempts)
         self._delay = settings.model_retry_delay
-        self._notify = notify
+        self._observer = observer
 
     def is_retryable(self, exception: Exception) -> bool:
         if isinstance(exception, (ModelThrottledException, EmptyResponse, httpx.TransportError)):
@@ -89,8 +89,8 @@ class LocalModelRetry(ModelRetryStrategy):
     def _report(self, reason: str) -> None:
         logger.info("model call retried (%s), attempt %d of %d",
                     reason, self._current_attempt + 1, self._max_attempts)
-        if self._notify is not None:
-            self._notify({"type": "model_retry", "reason": reason,
+        if self._observer is not None:
+            self._observer({"type": "model_retry", "reason": reason,
                           "attempt": self._current_attempt + 1, "of": self._max_attempts})
 
 
@@ -104,4 +104,4 @@ def _is_empty(message: dict[str, Any] | None) -> bool:
     return True
 
 
-__all__ = ["EmptyResponse", "LocalModelRetry", "Notify"]
+__all__ = ["EmptyResponse", "LocalModelRetry", "Observer"]

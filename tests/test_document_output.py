@@ -135,7 +135,7 @@ def test_a_reference_is_checked_like_a_read(tmp_path) -> None:
         event = SimpleNamespace(tool_use={"name": "create_file", "toolUseId": "t",
                                           "input": {"path": "out.docx", "content": content}},
                                 selected_tool=SimpleNamespace(tool_name="create_file"), cancel_tool=False)
-        asyncio.run(policy._before(event))
+        asyncio.run(policy._before_tool(event))
         return event.cancel_tool
 
     assert "Atlas's own data" in str(call("{{../../pairing-token.csv sql: SELECT 1}}"))

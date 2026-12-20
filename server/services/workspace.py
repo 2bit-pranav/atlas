@@ -30,9 +30,6 @@ def _changed(before: dict[str, tuple[int, int]], after: dict[str, tuple[int, int
     return out
 
 
-__all__ = []
-
-
 #: Windows device names: a file called `CON` or `nul.txt` cannot be created.
 _RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
 

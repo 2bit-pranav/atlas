@@ -32,7 +32,7 @@ from strands import tool
 from agent.tools.result import error
 
 API = "https://api.exa.ai"
-TOOLS = ("web_search", "read_url")
+WEB_TOOLS = ("web_search", "read_url")
 MAX_QUERY = 300
 MAX_CHARS = 6000          # the read tools' budget, about 1,500 tokens
 PER_SITE, KEEP, ASK_FOR = 2, 5, 8
@@ -281,4 +281,4 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
     return [web_search, read_url]
 
 
-__all__ = ["TOOLS", "kind_of", "query_refusal", "read_key", "url_refusal", "web_tools", "write_key"]
+__all__ = ["WEB_TOOLS", "kind_of", "query_refusal", "read_key", "url_refusal", "web_tools", "write_key"]

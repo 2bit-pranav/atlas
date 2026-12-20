@@ -77,6 +77,3 @@ def _check_docx(path: Path) -> None:
     from docx import Document
 
     Document(str(path))
-
-
-__all__ = []

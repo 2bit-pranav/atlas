@@ -117,6 +117,3 @@ def _compose_instructions(settings: Settings, chat_id: str, tool_sources: str = 
     if tool_sources:
         parts.append(tool_sources)
     return "\n\n".join(parts)
-
-
-__all__ = []

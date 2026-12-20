@@ -29,6 +29,3 @@ def _turn_view(turn: dict[str, Any], versions: list[str]) -> dict[str, Any]:
 def _run_view(run: Run) -> dict[str, Any]:
     return {"id": run.id, "chat_id": run.chat_id, "turn_id": run.turn_id, "status": run.status,
             "tokens_per_second": run.transcript.stats.get("tokens_per_second")}
-
-
-__all__ = []

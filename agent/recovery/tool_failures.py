@@ -16,7 +16,7 @@ from strands.hooks.events import (
 )
 
 from agent.config.settings import RecoverySettings
-from agent.recovery.model_retry import Notify
+from agent.recovery.model_retry import Observer
 
 logger = logging.getLogger(__name__)
 
@@ -31,10 +31,10 @@ NUDGE = (
 class ToolFailures(HookProvider):
     """Keeps a run going after a tool fails, within a fixed budget per turn."""
 
-    def __init__(self, settings: RecoverySettings, notify: Notify | None = None,
+    def __init__(self, settings: RecoverySettings, observer: Observer | None = None,
                  where: Callable[[dict[str, Any]], str] | None = None) -> None:
         self.settings = settings
-        self._notify = notify
+        self._observer = observer
         #: A failed call's arguments -> where the files it named really are (finding.where_are).
         self._where = where
         self._crashes: Counter[str] = Counter()
@@ -112,9 +112,9 @@ class ToolFailures(HookProvider):
         self._nudged = True
         self._resuming = True
         logger.info("model stopped after a failed tool call; resuming once")
-        if self._notify is not None:
+        if self._observer is not None:
             # The answer it gave up with is now out of date; the UI folds it away.
-            self._notify({"type": "resumed", "reason": "tool failure"})
+            self._observer({"type": "resumed", "reason": "tool failure"})
         event.resume = NUDGE
 
 
