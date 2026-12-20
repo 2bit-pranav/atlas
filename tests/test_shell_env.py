@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 
 from agent.platform import windows_shell
 from agent.platform.windows_shell import WindowsLocalEnvironment, inherited_env
@@ -34,7 +35,9 @@ def test_a_command_that_runs_cannot_print_the_llama_key(tmp_path, monkeypatch) -
             err += f"{getattr(chunk, 'stderr', '') or ''} (exit {getattr(chunk, 'exit_code', '?')})"
         return out, err
 
-    printed, errors = asyncio.run(run('echo "key=[$ATLAS_LLAMA_KEY] kept=[$ORDINARY_SETTING] skills=[$ATLAS_SKILLS]"; env'))
+    printed, errors = asyncio.run(run('echo "key=[$ATLAS_LLAMA_KEY] kept=[$ORDINARY_SETTING] skills=[$ATLAS_SKILLS]"; env; python -c "import sys; print(sys.executable)"'))
     assert "llama-secret" not in printed
     assert "key=[]" in printed and "kept=[kept]" in printed and "skills=[]" not in printed, (
         f"shell={shell.shell_dir} stderr={errors[-1500:]}")
+    # The venv's python comes first on PATH: MSYS converts the Windows PATH it is given.
+    assert sys.executable.lower() in printed.lower()

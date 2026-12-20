@@ -573,6 +573,11 @@ list) and the results table goes to `GITHUB_STEP_SUMMARY`. Triggers are pushes t
 `dev`/`main` and PRs into them (any-branch push plus PR ran everything twice),
 with stale runs cancelled; actions moved off Node 20 (checkout, setup-python,
 setup-node v7; setup-uv pinned to v10.4.2, cached, after a 504 fetching uv).
+The cause, found with the new output: `test_shell_env` printed nothing on the
+runner. Plain `sh -c` worked there; the command with Strands' `export K=V ... &&`
+prefix (162 variables, 9,996 characters on the runner) exited 0 having run
+nothing, stdout and stderr empty. The shell now gets the environment as the
+process's own (`_venv_first`), not inside the command; MSYS converts PATH itself.
 
 **The suite names each task's action, so it overstates real use (2026-11-26).**
 "Compare these", "summarise this": the model is pointed at the job and only has

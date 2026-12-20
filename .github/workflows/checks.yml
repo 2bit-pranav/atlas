@@ -53,10 +53,6 @@ jobs:
             -r skills/pdf/requirements.txt -r skills/docx/requirements.txt -r skills/xlsx/requirements.txt
           uv pip install --python .venv/Scripts/python.exe -e . --no-deps
 
-      - name: diag (temporary)
-        continue-on-error: true
-        run: .venv/Scripts/python.exe .github/ci_diag.py
-
       - name: ruff, pyright, pytest
         run: .venv/Scripts/python.exe tests/check.py py
 

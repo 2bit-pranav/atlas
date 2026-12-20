@@ -41,7 +41,6 @@ from strands.sandbox.errors import SandboxTimeoutError
 from strands.sandbox.not_a_sandbox_local_environment import (
     NotASandboxLocalEnvironment,
 )
-from strands.sandbox.posix_shell import build_shell_env_prefix
 
 from agent.platform.winpaths import _find_posix_shell, model_path, windows_path
 from agent.safety.placement import locate
@@ -49,14 +48,6 @@ from agent.safety.placement import locate
 #: The only language `execute_code` runs. It runs with `sys.executable`, the
 #: backend's own interpreter, which has the venv's packages.
 DEFAULT_CODE_LANGUAGE = "python"
-
-
-#: A legal POSIX shell variable name. Anything else cannot be `export`ed, and
-#: Strands validates the environment it is asked to pass (`validate_env_keys`),
-#: so an inherited Windows name like `PROGRAMFILES(X86)` raises rather than
-#: warns. Two such names exist on a typical machine; this is why the POSIX path
-#: never forwards the raw environment.
-_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 class WindowsLocalEnvironment(NotASandboxLocalEnvironment):
@@ -150,10 +141,14 @@ class WindowsLocalEnvironment(NotASandboxLocalEnvironment):
         `sh.exe` anyway. A 67-page OCR read went on for minutes after Stop.
         Here the command's whole process tree is ended on Stop or timeout.
         """
-        full = f"cd {shlex.quote(cwd or os.getcwd())} && {build_shell_env_prefix(_posix_env(env))}{command}"
+        # The environment goes to the process, not into the command as Strands'
+        # `export K=V ... &&` prefix: on a CI runner that prefix (162 variables,
+        # 10k characters) made `sh` exit 0 having run nothing (2026-12-20). MSYS
+        # turns the Windows PATH into its own form when the shell starts.
+        full = f"cd {shlex.quote(cwd or os.getcwd())} && {command}"
         process = await asyncio.create_subprocess_exec(
             "sh", "-c", full, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            env=inherited_env())
+            env=_venv_first(env))
         yield await self._finish(process, timeout)
 
     async def _finish(self, process: asyncio.subprocess.Process, timeout: float | None) -> ExecutionResult:
@@ -341,30 +336,6 @@ def _venv_first(env: dict[str, str] | None) -> dict[str, str]:
     merged.setdefault("PYTHONUTF8", "1")
     merged.setdefault("PYTHONIOENCODING", "utf-8")
     return merged
-
-
-def _posix_env(env: dict[str, str] | None) -> dict[str, str]:
-    """The environment a POSIX shell can actually accept.
-
-    Drops the inherited Windows variables whose *names* are illegal POSIX
-    identifiers -- `PROGRAMFILES(X86)` and `COMMONPROGRAMFILES(X86)` on a
-    typical machine. Strands validates what it is asked to export and raises on
-    them, so passing `os.environ` through unfiltered turns every shell call into
-    a `ValueError`.
-
-    A legal name with a Windows-shaped value is kept; the shell passes it
-    through untouched.
-
-    **PATH is re-joined with `:` rather than `;`.** Measured: with a
-    semicolon-separated PATH bash found its own tools but silently not
-    `python`. MSYS translates the value back to Windows form for native
-    children, so the venv's `python.exe` still runs with its packages.
-    """
-    merged = _venv_first(env)
-    legal = {k: v for k, v in merged.items() if _ENV_NAME.fullmatch(k)}
-    if "PATH" in legal:
-        legal["PATH"] = ":".join(p for p in legal["PATH"].split(os.pathsep) if p)
-    return legal
 
 
 def _cmd_env(env: dict[str, str] | None) -> dict[str, str]:
