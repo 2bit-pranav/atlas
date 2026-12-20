@@ -597,6 +597,12 @@ the frozen extension still calls the old ones and needs updating with its scope.
 asks for a file to be created, which any write tool could do. 47 tasks remain;
 older benchmark numbers for these four stay in BENCHMARKS.md as history.
 
+**Streamline, measured (2026-12-20).** Python, TypeScript and CSS outside
+`extension/` and `benchmarks/`: 33,056 lines in 272 files at `pre-streamline`,
+30,881 in 263 after (-2,175, -7%); tests 7,488 -> 7,040, all behaviour tests
+kept. The plan's estimate was ~3,500: the extension's share is frozen, and the
+comment pass was done only where files were touched anyway.
+
 ## Tests
 
 **Tests live in the repository and run in CI on Windows.** `tests/check.py` runs
