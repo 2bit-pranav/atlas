@@ -56,7 +56,7 @@ class Run:
     calls: dict[str, asyncio.Future] = field(default_factory=dict)
     #: The page the extension attached to this turn ({"url", "title"}), if any.
     page: dict[str, Any] | None = None
-    #: Whether outside content is in the chat (agent/safety/taint.py); `Atlas.launch` sets the real one.
+    #: Whether outside content is in the chat (agent/safety/taint.py); `Backend.launch` sets the real one.
     taint: Taint = field(default_factory=Taint)
     #: The chat workspace when the run began: `path -> (size, mtime_ns)`.
     workspace_before: dict[str, tuple[int, int]] = field(default_factory=dict)

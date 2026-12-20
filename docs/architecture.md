@@ -16,22 +16,22 @@ and in `--dev` a Vite server. Everything Atlas writes goes in `.data/`.
 
 ## A turn, end to end
 
-1. **Send.** `POST /chats/{id}/messages` checks the run slot (one run at a time),
-   inserts the turn under the chat's leaf and starts a `Run` (`server/runs.py`).
+1. **Send.** `POST /chats/{id}/turns` checks the run slot (one run at a time),
+   inserts the turn under the chat's leaf and starts a `Run` (`server/run/run.py`). Chat operations are `agent/chats/chats.py`.
    The client shows the message at once and follows `GET /runs/{id}/events` (SSE).
-2. **Build.** `server/state.py::execute` calls `build_agent()`
-   (`agent/runtime/factory.py`), the only place that calls `create_harness`. A new
+2. **Build.** `Backend.execute` (`server/backend.py`) calls `build_agent()`
+   (`agent/harness/build.py`), the only place that calls `create_harness`. A new
    Strands agent every turn, from the current settings: the tools (typed file,
-   document and web tools; writing tools if the message names a document type),
+   document and web tools, sharing one `ToolContext`),
    the system prompt, the hooks (below), and the session manager.
 3. **Restore.** The agent is restored from the parent turn's snapshot (an
    immutable file, always named), then its system prompt is set again: a
    snapshot's stored prompt would otherwise win.
 4. **Stream.** `agent.stream_async(text)`. Strands loops: model call, tool calls,
    model call, until the model stops calling tools. Every event is translated
-   (`server/events.py`), folded into the turn's display transcript
-   (`server/transcript.py`), streamed to the client and written to the run's
-   trace (`agent/common/trace.py`, one JSONL line per record, with the exact body of
+   (`server/run/events.py`), folded into the turn's display transcript
+   (`server/run/transcript.py`), streamed to the client and written to the run's
+   trace (`agent/chats/trace.py`, one JSONL line per record, with the exact body of
    every model request and response).
 5. **Hooks decide.** Before each tool call: limits, the egress gate, the tool
    policy (which may pause the run on an approval card the user answers). After:
@@ -64,7 +64,7 @@ rows and snapshots, never files. The chat tree is `turns` in `.data/atlas.db`.
   slot, and llama.cpp keeps the chat's prompt cached across them.
 - **Context.** Near the window (75% of 32k), earlier turns' tool results are
   replaced by a one-line stub, oldest first, down to 50%
-  (`agent/runtime/context.py`). Answers are never touched; nothing is summarised.
+  (`agent/harness/trim.py`). Answers are never touched; nothing is summarised.
 - **Limits.** 40 model calls, 15 minutes and 3 identical tool calls per message
   (`agent/safety/limits.py`); past one, the turn ends with a message.
 
@@ -78,7 +78,7 @@ read waits for first). A background index keeps the documents in the allowed
 folders in the store, text layer only, so `find_files` finds them by content.
 
 **Reading** is one tool, `read_file`, which routes by type to the PDF, Word,
-Excel, text and image readers (`agent/tools/read_file.py`). It returns capped,
+Excel, text and image readers (`agent/tools/reading/`). It returns capped,
 searchable slices with block ids (`p3.2`, `b12`, `t1.r3.c2`, `Mar!A1:C41`); `at`
 picks the part in each type's terms. A file's first read in a turn starts with
 its map, built by code from the store (pages, sections, tables, sheets and their
@@ -96,9 +96,9 @@ existing one.
 the user's, in their own apps (docs/decisions.md, 2026-12-19). The readers still print block
 and cell ids (`b12`, `t1.r3.c2`), kept for later use.
 
-**Reads across files** (`agent/tools/pipelines.py`), for work with a known shape.
+**Reads across files** (`agent/tools/reading/fields.py`, `compare.py`), for work with a known shape.
 Code loops; where a model is needed it answers one schema-constrained question per
-unit through `ModelCall` (`agent/runtime/model_call.py`, which honours Stop, the
+unit through `ModelCall` (`agent/model/call.py`, which honours Stop, the
 limits and the trace), and code checks every value against its source:
 
 | read | unit | check |
@@ -127,17 +127,17 @@ tool call ─► limits ─► EGRESS ─► ACTION (ToolPolicy) ─► tool run
    tainted, no run of 12 words copied from a document the chat read.
 2. **Action** (`agent/safety/policy.py`, ordered steps, first refusal wins):
    - *normalise* paths into the form each tool takes;
-   - *floor*: Atlas's own files, other chats and `rules.toml` commands are refused
+   - *floor* (`floor.py`): Atlas's own files and other chats are refused
      outright, in every mode;
-   - *documents*: plain text writes into a .docx/.xlsx/.pdf are redirected;
-   - *grid* (`grid.py`): the call as (place, action) pairs (workspace, folders,
-     elsewhere, system, upload × read, create, change, delete, run) looked up in
-     the mode's grid (look, ask, work); attached files ask before change or
-     delete; once the chat is tainted, every run, change and delete asks;
-   - *install* and *sensitive* steps ask for installs and for tools set to Ask.
+   - *grid* (`permissions.py`): the call's effects, worked out once
+     (`effects.py`: each path and its action, read < create < change < delete),
+     each looked up by zone (workspace, folders, elsewhere, system) in the mode's
+     grid (look, ask, work); attached files ask before change or delete; once
+     the chat is tainted, every change, delete and create outside the workspace asks;
+   - *sensitive*: tools set to Ask (MCP tools by default) ask.
 
    An approval card pauses the run until the user answers (60 s is Deny).
-3. **Input** (`agent/safety/rails.py`). Every tool result carrying outside text
+3. **Input** (`agent/safety/fence.py`). Every tool result carrying outside text
    (files, pages, web, MCP) is wrapped in `<untrusted source=...>`, which the text
    cannot close. Text addressed to the assistant ("note to the AI assistant",
    "ignore previous instructions", ...) taints the chat, gets a warning inside the
@@ -146,6 +146,10 @@ tool call ─► limits ─► EGRESS ─► ACTION (ToolPolicy) ─► tool run
    document must appear in a message or a tool result (references, filled by
    code, are exempt). A document with unsourced figures sends the turn back once;
    what remains, and unsourced figures in a tool-using answer, become a notice.
+
+**Taint** (`agent/safety/taint.py`) is one object per run, set by a web tool, an
+untrusted MCP tool, a page or instructions found in a source; the grid, the egress
+gate and the fence read it, and the chat stays tainted (its history holds the text).
 
 Outside the agent: the extension's token opens only its routes and only as a
 header; llama-server needs the per-launch key; images in answers are never

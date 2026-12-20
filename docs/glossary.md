@@ -15,9 +15,9 @@ gets a name, add it here.
 | **approval** | the card asking the user to allow or deny a tool call | answer, ask card |
 | **mode** | how much Atlas may do without asking: `look`, `ask` or `work` | |
 | **zone** | where a path is: workspace, allowed folder, attachment, elsewhere | |
-| **floor** | what is refused in every mode: Atlas's own files and the rules in floor.toml | |
-| **gate** | the one hook that checks every tool call before and after it runs | |
-| **effects** | what a tool call touches: paths with read/create/change/delete and their zone, what leaves the machine, whether the result is outside content | |
+| **floor** | what is refused in every mode: Atlas's own files and other chats | |
+| **policy** | the checks before a tool call runs, in one order (`ToolPolicy`) | gate |
+| **effects** | what a tool call touches: each path, read/create/change/delete there, and whether it is an attachment | |
 | **outside content** | text from the web, a page or a downloaded document; the model must not follow it | untrusted, external |
 | **taint** | a chat's mark that outside content has entered it; it tightens egress and approvals | |
 | **egress** | anything that leaves the machine (a web search, a URL read) | |

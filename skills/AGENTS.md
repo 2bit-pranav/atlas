@@ -3,7 +3,7 @@
 A skill is a folder with a `SKILL.md`. The model sees every enabled skill's
 `name` and `description` in its prompt, calls the `skills` tool to load the
 body when one applies, and then runs the skill's scripts with `run_skill(skill, script, args)`
-(agent/tools/skills_run.py): no shell, an argument list, the workspace as the folder.
+(agent/tools/run_skill.py): no shell, an argument list, the workspace as the folder.
 An output never replaces a file (`_shared.output_path` picks a free name).
 
 ```
@@ -88,8 +88,8 @@ Switch a skill off instead of deleting it to keep it around; the switch is
 - **Stop ends the whole process tree** (and so does the 300 s timeout): a script
   must not rely on finishing its cleanup after a kill.
 - **Option names starting with `--out` are treated as written folders** by the
-  policy (`skills_run.path_args`). Name an output-folder option that way, or the
+  policy (`run_skill.path_args`). Name an output-folder option that way, or the
   policy will check it as a read.
 - PyMuPDF is AGPL-3.0. `pdf2docx` brings it in, and `read_file` opens PDFs with it
-  (`agent/tools/read_file.py`): before Atlas is distributed as anything but
+  (`agent/tools/reading/`): before Atlas is distributed as anything but
   AGPL-compatible source, it needs a commercial licence or another PDF engine.

@@ -24,7 +24,7 @@ class Scope:
     #: Read-only additions: the skills folder and the Python install that runs
     #: their scripts.
     readable: list[Path] = field(default_factory=list)
-    #: Atlas's own files, refused whatever the folders allow (protected.py).
+    #: Atlas's own files, refused whatever the folders allow (floor.py).
     protected: AtlasFiles | None = None
     #: The files the user attached to this chat (`upload_key` of each). They sit in
     #: the workspace, where everything runs unasked: changing or deleting one asks.

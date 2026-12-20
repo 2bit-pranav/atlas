@@ -31,17 +31,14 @@ def _runtime_facts(settings: Settings, chat_id: str) -> str:
     Keep every line true: a confidently wrong instruction is worse than none,
     because the model tries to reconcile it with what it sees and loses a turn.
 
-    * `python` resolves to the project's own interpreter, because the Windows
-      environment puts the venv's `Scripts` directory first on PATH. So the
-      commands written in every `SKILL.md` work exactly as printed.
-    * Installs go through `python -m pip` so they land in Atlas's own venv,
-      and the user approves each one (`policy.py`).
+    * Where files go (`$ATLAS_WORKSPACE`, the allowed folders) and that skill
+      scripts run through `run_skill`.
     * Today's date. Without it "last season" was read as two seasons ago. Only
       the date is here: it changes once a day, so llama.cpp's prompt cache
       survives. The time of day goes with each message (`clock_note`).
 
     Generated here rather than written into settings.json so it cannot drift
-    from the interpreter that is actually running.
+    from the folders actually allowed.
     """
 
     today = datetime.now().astimezone()

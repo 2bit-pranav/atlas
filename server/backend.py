@@ -1,4 +1,4 @@
-"""The backend's state (`Atlas`): settings, the chat store, runs, MCP; and the run
+"""The backend (`Backend`): settings, the chat store, runs, MCP; and the run
 body: building the agent, streaming it, recording the turn."""
 
 

@@ -19,27 +19,28 @@ are the app's own pages.
 src/
   main.tsx                   entry: the router, the tooltip provider, prefs loaded first
   app/                       App.tsx (routes, sidebar, keyboard shortcuts), ChatRoute.tsx,
-                             DeleteChatDialog.tsx, Sidebar.tsx
+                             DeleteChatDialog.tsx, Sidebar.tsx, ModeCard.tsx
   api/client.ts              one function per backend route; configureApi for the extension
   api/types.ts               the API contract
   state/store.ts             the single source of truth (see below)
   state/prefs.ts             display preferences, per browser (theme, Enter sends, ...)
   state/slots.ts             slots the extension fills (AnswerExtras)
-  features/task/             the web app's task view: TaskHome (the new task page), WorkPanel (progress,
-                             files, sources beside the answer), steps.ts (tool calls as plain steps),
-                             layout.ts (TaskLayout context)
-  features/chat/             ChatScreen, TurnRow, UserMessage, AssistantMessage, ApprovalCard (approvalText.ts),
-                             Reasoning, StatsBar, MessageActions, Markdown, ToolBlock, ContextGauge,
-                             Notice (a guardrail's note: instructions in a source, unsourced figures);
-                             transcript.ts (fold run events into parts; mirrors server/transcript.py)
-  features/composer/         Composer, FileChip, MentionMenu; audio.ts (record the microphone,
+  state/transcript.ts        fold run events into parts; mirrors server/run/transcript.py
+  features/home/             the web app's new chat page (Home) and the WorkPanel (progress, files,
+                             sources beside the answer)
+  features/chat/             ChatScreen, TurnRow, Question, Answer, ApprovalCard (approvalQuestion.ts),
+                             Reasoning, RunStats, StatusPill, MessageActions, Markdown, ToolCalls,
+                             OutputFiles, ContextGauge, GuardNote (instructions in a source, unsourced
+                             figures); steps.ts (tool calls as plain steps), groupParts.ts,
+                             layout.ts (AppLayout and PanelLayout contexts)
+  features/composer/         Composer, AttachmentChip, MentionMenu; recorder.ts (record the microphone,
                              re-encode as 16 kHz mono WAV)
   features/settings/         SettingsPage, FieldRow, layout; sections/: one file per page, each a
                              Section of groups and fields with their help (browser preferences
                              and actions like Export use the pref and custom controls);
                              schema.ts (page order), controls.ts (the field types)
   features/skills/, mcp/   the Skills and MCP pages
-  components/ui/             one component per file: Button, Switch, Notice, Empty, PageShell, Kbd, tip
+  components/ui/             one component per file: Button, Switch, Notice, Empty, PageShell, Kbd, Tip, FileBadge
   lib/                       cn.ts, format.ts, download.ts, time.ts, shortcuts.ts (the shortcut table)
 ```
 
@@ -69,7 +70,7 @@ Taken from llama.cpp's source, not screenshots:
 - **Palette:** `index.css`. shadcn "neutral" in oklch, with llama.cpp's darker
   light-mode border and darker dark background. Tokens are "L C H" triples so
   Tailwind opacity modifiers work (`bg-muted/60`).
-- **Layout** (the extension's chat layout; the web app's task view below differs):
+- **Layout** (the extension's panel layout; the web app's view below differs):
   - 48rem chat column;
   - "Hello there" greeting with the composer centred while empty.
 - **Composer:** `INPUT_CLASSES`, pill radius, + menu, context gauge (20px ring,
@@ -82,7 +83,7 @@ Taken from llama.cpp's source, not screenshots:
   - "Reasoning..." shimmer while streaming, collapsed until clicked (also while it streams);
   - tool calls as compact lines (status, name, what it acted on), a run of them folded
     under one summary line ("3 tool calls · read_file, create_file · 1 failed"); a click opens
-    the arguments and output (`ToolBlock.tsx`);
+    the arguments and output (`ToolCalls.tsx`);
   - stats badges ("N tokens", time, "X.XX t/s").
 - **Inline edit:** the composer replaces the message in place. Escape cancels.
 - **Settings search** filters every field across all sections.
@@ -118,47 +119,47 @@ content script answers `atlas:here`). "Your details" is on Settings > General.
 sections, the model overrides and the raw pairing token (Server & storage); it is off by default.
 
 The tab's icon (`app/favicon.ts`) is the A mark with a dot: blue and pulsing
-while a task works, amber when it needs the user, green when one finished while
+while a run works, amber when it needs the user, green when one finished while
 the tab was in the background (until the tab is seen).
 
 Control: Settings > Access holds the allowed folders, whether to ask outside
 them, and the approval timeout. The MCP page sets each tool On / Ask / Off.
 Approval cards ask in plain words ("OK to save invoices.xlsx in Reports?");
 a file operation keeps its exact path under Details, while a command, an
-install or anything after outside content always shows what runs. A skill
+A tool call or anything after outside content always shows what runs. A skill
 card shows only its name, description, switch, token cost and script count.
 
-## The task view (web app only)
+## The app view (web app only)
 
-The web app shows a chat as a task (`ChatScreen layout="task"`); the
-extension's side panel keeps the chat layout, so nothing there changed.
+The web app shows a chat with a work panel (`ChatScreen layout="app"`); the
+extension's side panel uses `layout="panel"`.
 
 - **Home:** "What should Atlas do?", the composer, starters that prefill it
-  (`atlas.prefillComposer`), "Recently made" (`GET /api/outputs`, files runs
+  (`atlas.prefillComposer`), "Recently made" (`GET /api/files/recent`, files runs
   made, never the inputs they downloaded) and the folders Atlas may use.
-- **A task:** the conversation on the left; on wide screens (`lg`) a work
+- **A chat:** the conversation on the left; on wide screens (`lg`) a work
   panel on the right with what needs the user, the steps, the files made and
   read, the web sources, and with Details on (a per-browser pref) the tool
   calls, every file read and the run's stats. On narrow screens the panel is
   hidden and tool lines, approvals and files stay inline, as before.
-- **The panel covers the whole task:** every turn is a line with its question,
+- **The panel covers the whole chat:** every turn is a line with its question,
   the newest open, each expanding to its steps; Files holds the cards of what any
   turn made or changed (a file changed again shows once, newest; only a file
   downloaded in order to be read is left out); Sources collects every turn's.
 - **One Reasoning per stretch of work:** between two answer texts, the
   reasoning of every model call is one block and the tool calls one group
-  (`features/chat/items.ts`), client-side only. The chat layout keeps each in place.
+  (`features/chat/groupParts.ts`), client-side only. The panel layout keeps each in place.
 - **Steps** come from `steps.ts`: each tool has a template filled from its
   arguments and result ("Read 3 invoices", "Saved invoices.xlsx", "Did not
   delete X · You said no"), consecutive calls of one tool are one step, and
   Atlas's plumbing (loading a skill) shows only with Details. No model call.
-- **The task list** in the sidebar has a dot per task: working, needs you,
+- **The chat list** in the sidebar has a dot per chat: working, needs you,
   done, failed, stopped (`last_status` on `GET /chats`).
-- **The look** is the approved mockup's: a flat 248px task rail (brand, New task, pages,
-  tasks with a dot and a short time, and a footer card with the model and the access mode
+- **The look** is the approved mockup's: a flat 248px rail (brand, New chat, pages,
+  chats with a dot and a short time, and a footer card with the model and the access mode
   (`app/ModeCard.tsx`: global, read when each message starts; switching to Work asks
   first); collapses to 48px), a top
-  bar with the task's name, the request as plain text under its status pill ("Done · 0:41"),
+  bar with the chat's name, the request as plain text under its status pill ("Done · 0:41"),
   the answer under a rule headed "Atlas", a squarer composer (+ and "Think first" on the
   left; the context ring, mic and Send or Start on the right), and a sidebar-tinted work
   panel whose Files and Sources fold past three items. Status colours are tokens (`run`, `ask`,
@@ -205,7 +206,7 @@ automatically.
 
 ## Non-Obvious Invariants & Footguns
 
-- **`transcript.ts` mirrors `server/transcript.py`.** Both fold the same events into
+- **`state/transcript.ts` mirrors `server/run/transcript.py`.** Both fold the same events into
   the same parts (`text`, `reasoning`, `tool`, `approval`, `superseded`, `notice`).
   A new event or part kind changes both, or a reload shows something different
   from the live stream.

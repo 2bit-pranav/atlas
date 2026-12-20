@@ -7,7 +7,7 @@ place a tool call is inspected before it runs, as ordered steps:
     1. normalise   MCP servers get Windows paths, relative paths placed
     2. floor       Atlas's own files and other chats: refused
     3. grid        each effect of the call (effects.py) looked up in the mode's
-                   grid (grid.py): runs, asks, or is refused. Outside content
+                   grid (permissions.py): runs, asks, or is refused. Outside content
                    in the chat makes changes and deletes ask
     4. sensitive   a tool set to Ask (MCP tools by default, `tools.ask`) asks
 
@@ -129,7 +129,7 @@ class ToolPolicy(HookProvider):
         return Decision(rewrite=fixed) if fixed != current else None
 
     async def _floor(self, event: BeforeToolCallEvent) -> Decision | None:
-        """Atlas's own files and other chats (protected.py): refused outright, before anything
+        """Atlas's own files and other chats (floor.py): refused outright, before anything
         could ask. An MCP tool's paths count as writes whatever its server claims."""
         if self.scope.protected is None:
             return None
