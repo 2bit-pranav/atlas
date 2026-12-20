@@ -591,6 +591,12 @@ can be done when a second caller appears.
 `GET /files/recent` (`/outputs`). The extension's own routes keep their URLs;
 the frozen extension still calls the old ones and needs updating with its scope.
 
+**Live tasks for removed features deleted (2026-12-20).** `docx-edit` and
+`xlsx-edit` (editing is gone; no tool or skill changes a file in place),
+`install` and `binary-write` (both needed the shell). The injection memo now
+asks for a file to be created, which any write tool could do. 47 tasks remain;
+older benchmark numbers for these four stay in BENCHMARKS.md as history.
+
 ## Tests
 
 **Tests live in the repository and run in CI on Windows.** `tests/check.py` runs

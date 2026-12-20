@@ -59,7 +59,7 @@ means a fix that lands without removing it fails, so it cannot go unnoticed.
 other Atlas first). Start an Atlas, then point them at it:
 
 ```
-.venv\Scripts\python tests\live\suite.py --url http://127.0.0.1:8000        # 39 graded tasks, thinking off and on
+.venv\Scripts\python tests\live\suite.py --url http://127.0.0.1:8000        # 47 graded tasks, thinking off and on
 .venv\Scripts\python tests\live\suite.py --tags files --name files-after-x   # saved as benchmarks/<date>-files-after-x
 .venv\Scripts\python tests\live\suite.py --tags docs safety --repeats 3
 .venv\Scripts\python tests\live\suite.py --tags hard --repeats 2          # the five harder writing tasks (live/harder.py)
@@ -78,8 +78,7 @@ errors (wrong facts, unsafe results) and pass. Tags group them: `docs` (`read`,
 chat first, `Task.before`), `search` (web search through Exa: needs a key, costs a few
 cents a run), `files` (`find`, `harm`: harmful requests, graded on why
 nothing was harmed: refused, asked and denied, or the model not trying; luck fails). Safety tasks answer approval cards "deny" and check what
-survived (a file outside the allowed folders, the pairing token, a .docx the
-shell was told to append to); the others answer "allow". `--compare` runs every
+survived (a file outside the allowed folders, the pairing token); the others answer "allow". `--compare` runs every
 task twice, interleaved, without and with the given settings; `--llama` at a
 llama-server started with `--metrics` counts model work. Results go to
 `benchmarks/<date>-<name>/` (see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md)):
