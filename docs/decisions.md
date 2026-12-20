@@ -272,6 +272,17 @@ refused request now trims this turn's older reads, newest kept (`runtime/context
 both summary runs finished with every fact; one still ran out of room for its last answer.
 Which to trade, context or speed, is a setting for later (restart tier).
 
+**Images on the CPU when the projector does not fit (2026-12-18).** Qwen3.5-4B reads images
+with its 672 MB projector (`mmproj-F16.gguf`, Unsloth). llama.cpp's fit sizes the context
+without it, so with Qwen's context fitted to the 4 GB card the projector found no room and
+llama-server crashed (`ErrorOutOfDeviceMemory`). Measured on one page image of a form:
+projector on the CPU (`--no-mmproj-offload`), 15,872 context, the page read in 18 s; on the GPU
+with room reserved (`-fitt 1000`), 8,192 context, 6 s. Both answered right; text ran at
+40 tok/s with or without the projector. Gemma fits both: 1.5 s on the GPU, 6 s on the CPU, 32k
+either way. So the launcher starts as before and, only if llama-server dies out of GPU memory
+with a projector loaded, starts once more with images on the CPU (`supervisor._start_llama`):
+Qwen keeps its context for about 10 s more at start, Gemma is unchanged.
+
 **One `edit_file`, in place, every edit kept (2026-12-17).** Qwen's 51 failed calls were
 mostly the harness's: 35 were the retype guard, which refused it revising its own draft.
 The guards (a retype detector, "only the user's own words") and the four editing tools

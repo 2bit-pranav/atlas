@@ -39,6 +39,7 @@ from agent.cli.launcher.services import (
     build_llamacpp_args,
     build_vite_args,
     npm,
+    out_of_gpu_memory,
 )
 from agent.cli.ports import http_ok, port_owner, stop_by_port
 from agent.cli.procs import ProcessGroup, SpawnFailed
@@ -176,7 +177,7 @@ class Launcher:
 
     # ------------------------------------------------------------ services --
 
-    def _start_llama(self, rotate: bool) -> bool:
+    def _start_llama(self, rotate: bool, projector_on_gpu: bool = True) -> bool:
         s = self.settings
         started = time.monotonic()
         self._set("llama", "starting")
@@ -185,7 +186,7 @@ class Launcher:
         if not (shutil.which(binary) or Path(binary).is_file()):
             return self._fail("llama", f"`{binary}` is not on PATH", "Set llamacpp.binary in settings.json.")
         try:
-            args = build_llamacpp_args(s, api_key=self.llama_key)
+            args = build_llamacpp_args(s, api_key=self.llama_key, projector_on_gpu=projector_on_gpu)
         except llama.ModelError as exc:
             return self._fail("llama", str(exc), "Pick a model in Settings > Model, or set model.name.")
         if not self._port_free("llama", s.ports.llama, "llama"):
@@ -197,15 +198,20 @@ class Launcher:
             return self._fail("llama", str(exc), "Set llamacpp.binary in settings.json.")
         url = f"http://127.0.0.1:{s.ports.llama}"
         if not self._wait("llama", proc, f"{url}/health", self.options.health_timeout):
-            lines = self._last("llama")
+            lines = self._last("llama", 40)
             self.group.stop("llama")
             if self._stopping.is_set():
                 return False
+            # The image projector did not fit beside the fitted context: read images on the CPU instead.
+            if (proc.poll() is not None and projector_on_gpu and "--mmproj" in args
+                    and out_of_gpu_memory(lines)):
+                self.emit(Event("starting", "llama", text=f"{s.model.name} · images on the CPU, the GPU is full"))
+                return self._start_llama(rotate=False, projector_on_gpu=False)
             if proc.poll() is not None:
                 return self._fail("llama", f"llama-server stopped while loading (exit {proc.returncode})",
-                                  "The model may not fit: lower Context size or GPU layers.", lines)
+                                  "The model may not fit: lower Context size or GPU layers.", lines[-12:])
             return self._fail("llama", f"llama-server did not become ready in {self.options.health_timeout:.0f} s",
-                              "Last lines below.", lines)
+                              "Last lines below.", lines[-12:])
         self.info.processes["llama"] = rec.process_entry(proc.pid)
         chosen = llama.current(s)
         self.info.model = {"name": chosen.name, "gguf": rec.fingerprint(chosen.gguf),

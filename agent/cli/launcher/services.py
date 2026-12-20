@@ -17,6 +17,13 @@ from agent.model.gguf import GGUFError, header
 FIT_MARGIN_MIB = 128
 #: The smallest context the fit may choose; below it, layers spill instead.
 FIT_MIN_CONTEXT = 8192
+#: How llama.cpp says the GPU is full (Vulkan, CUDA).
+_OUT_OF_GPU = ("ErrorOutOfDeviceMemory", "out of memory", "failed to allocate")
+
+
+def out_of_gpu_memory(lines: list[str]) -> bool:
+    """Whether llama-server's last lines say it ran out of GPU memory."""
+    return any(mark.lower() in line.lower() for line in lines for mark in _OUT_OF_GPU)
 
 
 def context_args(gguf: Path, context_size: int) -> list[str]:
@@ -39,8 +46,13 @@ def context_args(gguf: Path, context_size: int) -> list[str]:
             "-fitt", str(FIT_MARGIN_MIB), "-fitc", str(min(FIT_MIN_CONTEXT, context_size))]
 
 
-def build_llamacpp_args(settings: Settings, api_key: str | None = None) -> list[str]:
-    """llama-server with the model chosen in Settings. Raises llama.ModelError."""
+def build_llamacpp_args(settings: Settings, api_key: str | None = None, projector_on_gpu: bool = True) -> list[str]:
+    """llama-server with the model chosen in Settings. Raises llama.ModelError.
+
+    `projector_on_gpu=False` reads images on the CPU. llama.cpp's fit sizes the context without the
+    image projector, so a model whose context was fitted to the GPU has no room left for it: Qwen3.5-4B
+    crashed loading its 672 MB projector. On the CPU its context stays at 15.9k and text runs as fast
+    (40 tok/s either way); a page image takes 18 s instead of 6 (2026-12-18)."""
     model = settings.model
     args: list[str] = [settings.llamacpp.binary]
     if settings.llamacpp.subcommand:  # `llama serve` rather than `llama-server`
@@ -50,6 +62,8 @@ def build_llamacpp_args(settings: Settings, api_key: str | None = None) -> list[
     args += ["-m", str(chosen.gguf), "--alias", chosen.name]
     if chosen.mmproj is not None:
         args += ["--mmproj", str(chosen.mmproj)]
+        if not projector_on_gpu:
+            args.append("--no-mmproj-offload")
 
     gpu_layers = model.gpu_layers
     args += [
