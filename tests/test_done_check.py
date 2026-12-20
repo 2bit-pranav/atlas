@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from agent.recovery.done_check import DoneCheck
-from agent.tools.documents.create import create
+from agent.tools.writing.write import create
 
 
 def _turn(ws: Path, request: str, **kw) -> DoneCheck:

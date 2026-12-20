@@ -25,10 +25,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from agent.config import paths
+from agent.config import dirs as paths
 from agent.config.settings import Settings
 from agent.extension.basket import Basket, candidates, card, shown
-from agent.runtime.model_call import ModelCall
+from agent.model.call import ModelCall
 
 #: Cards per upload field: the model's picks, then the search's best other matches.
 OFFERED_PER_FIELD = 3

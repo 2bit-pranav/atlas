@@ -7,9 +7,9 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent.platform.winpaths import expand_workspace, windows_path
+from agent.safety.floor import Protected
 from agent.safety.placement import locate
-from agent.safety.protected import Protected
+from agent.windows.paths import expand_workspace, windows_path
 
 #: The workspace variable and its separator, as the model writes it.
 _WORKSPACE_PREFIX = re.compile(r"^(?:\$ATLAS_WORKSPACE|\$\{ATLAS_WORKSPACE\}|%ATLAS_WORKSPACE%)[/\\]+")

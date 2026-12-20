@@ -1,4 +1,4 @@
-"""find_files / list_folder (agent/tools/finding.py) and copy_file / move_file (files.py),
+"""find_files / list_folder (agent/tools/find.py) and copy_file / move_file (files.py),
 and how the grid and the floor see them."""
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import pytest
 
 from agent.safety.scope import Scope
 from agent.tools.files import file_tools
-from agent.tools.finding import finding_tools
+from agent.tools.find import finding_tools
 
 
 @pytest.fixture
@@ -109,7 +109,7 @@ def test_copy_and_move_never_replace_a_file(tmp_path) -> None:
 
 def test_workspace_files_are_shown_by_name_and_the_variable_places_them(tmp_path) -> None:
     """The workspace's path holds a chat id the model copied wrong (2026-11-05)."""
-    from agent.platform.winpaths import shown_in
+    from agent.windows.paths import shown_in
 
     ws = tmp_path / "chats" / "e2adf397c87948ee8d241c8d62546a"
     (ws / "sub").mkdir(parents=True)

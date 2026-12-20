@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from agent.chats.store import ChatStore
 from agent.prompt.page import INLINE_CHARS, page_hash, page_note
-from agent.store.chats import ChatStore
 from agent.tools.page import UNTRUSTED
 from server.state import Atlas
 

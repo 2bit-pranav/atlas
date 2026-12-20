@@ -1,4 +1,4 @@
-"""Credentials never reach the UI in a skill's install output (agent/common/redact.py)."""
+"""Credentials never reach the UI in a skill's install output (agent/config/secrets.py)."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import subprocess
 
 import pytest
 
-from agent.common.redact import redact_text
-from agent.integrations.skills import requirements
+from agent.config.secrets import redact_text
+from agent.skills import requirements
 
 SECRET = "ghp_S3cretT0ken"
 

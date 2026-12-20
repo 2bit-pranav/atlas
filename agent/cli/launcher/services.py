@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from agent.config.settings import Settings
-from agent.model import server as llama
+from agent.model import local as llama
 from agent.model.gguf import GGUFError, header
 
 #: VRAM llama.cpp leaves free when it shrinks the context to fit the GPU. Its default, 1024 MiB,

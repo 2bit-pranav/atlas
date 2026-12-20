@@ -563,7 +563,7 @@ def g_long_chat(run: Run) -> Grade:
                    "nitrate from the review (4.2)": _has(run, "4.2")})
 
 
-# A long chat: earlier turns' tool results are shortened near the window (agent/runtime/context.py).
+# A long chat: earlier turns' tool results are shortened near the window (agent/harness/trim.py).
 TASKS += [Task("long-chat", ("context", "long"), "What budget figure did you give me at the start, and what was "
                "the nitrate level in the review?", g_long_chat, uploads=("review.pdf", "sales_q1.xlsx"),
                before=("Read all 16 pages of review.pdf and tell me the Budget section's spending figure.",

@@ -52,9 +52,9 @@ _CREATED = re.compile(r"\b[Cc]reated:?\s+(\S+?\.\w{2,5})\b")
 
 def document_problem(path: Path) -> str | None:
     """Why `path` does not open as the document its name says, or None."""
-    from agent.tools.documents.docx import _check_docx
-    from agent.tools.documents.pdf import _check_pdf
-    from agent.tools.documents.xlsx import _check_xlsx
+    from agent.tools.writing.docx import _check_docx
+    from agent.tools.writing.pdf import _check_pdf
+    from agent.tools.writing.xlsx import _check_xlsx
 
     check = {".docx": _check_docx, ".xlsx": _check_xlsx, ".pdf": _check_pdf}.get(path.suffix.lower())
     if check is None or not path.is_file():

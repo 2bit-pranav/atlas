@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from agent.config.settings import Settings
-from agent.platform.winpaths import model_path
+from agent.windows.paths import model_path
 
 
 def _folders_line(settings: Settings) -> str:
@@ -76,7 +76,7 @@ def _tool_sources(builtin: list[str], skills: list[str], extra: list[Any]) -> st
     fetch tool it kept calling a built-in tool with the same purpose, and asked for "MCP
     tools" it went looking for a skill.
     """
-    from agent.integrations.mcp.pool import mcp_server_of
+    from agent.mcp.pool import mcp_server_of
 
     servers: dict[str, list[str]] = {}
     for tool in extra:

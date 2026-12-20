@@ -12,7 +12,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from agent.config import paths
+from agent.config import dirs as paths
 from agent.config.settings import (
     TIERS,
     Settings,

@@ -10,9 +10,9 @@ from typing import Any
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, Response
 
+from agent.chats.store import COMPLETED
 from agent.extension import basket, form_fill, moments
 from agent.extension.table_export import write_table
-from agent.store.chats import COMPLETED
 from server.schemas import (
     FillBody,
     MomentsBody,

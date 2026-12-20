@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
 
-from agent.config import paths
+from agent.config import dirs as paths
 
 
 def _serve_client(app: FastAPI) -> None:

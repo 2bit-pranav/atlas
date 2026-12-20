@@ -22,7 +22,7 @@ import re
 from typing import Any
 
 from agent.config.settings import Settings
-from agent.runtime.model_call import ModelCall
+from agent.model.call import ModelCall
 
 STAMP = r"(\d{1,2}(?::\d{2}){1,2})"
 _CHAPTER = re.compile(rf"^\s*{STAMP}\s*[-–—:|]?\s*(.+?)\s*$")

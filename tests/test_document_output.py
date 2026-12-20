@@ -6,8 +6,8 @@ from pathlib import Path
 
 from docx import Document
 
-from agent.tools.documents.create import create
-from agent.tools.documents.markdown import without_reader_marks
+from agent.tools.writing.markdown import without_reader_marks
+from agent.tools.writing.write import create
 
 HERE = Path(__file__).parent
 
@@ -34,7 +34,7 @@ def test_ordinary_markdown_is_left_alone() -> None:
 def test_a_csv_can_be_queried_and_sql_reads_no_other_file(tmp_path) -> None:
     import openpyxl
 
-    from agent.tools.doc_reading import _query, query_csv
+    from agent.tools.reading.documents import _query, query_csv
 
     (tmp_path / "secret.txt").write_text("TOP-SECRET-VALUE")
     rows = ["id,region,total"] + [f"{i},{'North' if i % 2 else 'South'},{i * 10.5}" for i in range(1, 61)]
@@ -79,7 +79,7 @@ def _sources(tmp_path: Path) -> None:
 
 
 def test_references_copy_data_in_exactly(tmp_path) -> None:
-    from agent.tools.documents.references import expand, referenced
+    from agent.tools.writing.references import expand, referenced
 
     _sources(tmp_path)
     content = ("# Report\n\n{{staff.docx#t1}}\n\n## North\n\n{{sales.xlsx!North!A1:B4}}\n\n"
@@ -101,8 +101,8 @@ def test_references_copy_data_in_exactly(tmp_path) -> None:
 def test_a_bad_reference_names_itself(tmp_path) -> None:
     import pytest
 
-    from agent.tools.documents.base import DocumentError
-    from agent.tools.documents.references import expand
+    from agent.tools.writing.base import DocumentError
+    from agent.tools.writing.references import expand
 
     _sources(tmp_path)
     for ref, words in (("{{staff.docx#t4}}", "1 table(s); there is no t4"), ("{{missing.xlsx!A1:B2}}", "no file"),
@@ -119,8 +119,8 @@ def test_a_reference_is_checked_like_a_read(tmp_path) -> None:
 
     from helpers import Asked
 
+    from agent.safety.floor import Protected
     from agent.safety.policy import ToolPolicy
-    from agent.safety.protected import Protected
     from agent.safety.scope import Scope
 
     data, ws, outside = tmp_path / ".data", tmp_path / ".data" / "chats" / "c1", tmp_path / "private"
@@ -147,7 +147,7 @@ def test_sheet_columns_named_by_letter_are_read_as_their_header_names(tmp_path) 
     totals instead (2026-11-14). A query that fails on letters is run again with the header names."""
     from openpyxl import Workbook
 
-    from agent.tools.doc_reading import by_letter, xlsx_rows
+    from agent.tools.reading.documents import by_letter, xlsx_rows
 
     wb = Workbook()
     ws = wb.active
@@ -165,8 +165,8 @@ def test_a_reference_that_cannot_be_read_is_an_error_not_text(tmp_path) -> None:
     """In table cells and with one closing brace, references went into the document as text (2026-11-14)."""
     import pytest
 
-    from agent.tools.documents.base import DocumentError
-    from agent.tools.documents.references import expand
+    from agent.tools.writing.base import DocumentError
+    from agent.tools.writing.references import expand
 
     (tmp_path / "o.csv").write_text("id,amount\n1,2.5\n2,4\n")
     place = lambda n: tmp_path / n  # noqa: E731
@@ -180,7 +180,7 @@ def test_a_reference_that_cannot_be_read_is_an_error_not_text(tmp_path) -> None:
 
 def test_a_table_mark_joined_to_its_first_row_keeps_the_row() -> None:
     """The model dropped the mark's `]` and the line break: the header row went with the mark (2026-11-14)."""
-    from agent.tools.documents.markdown import without_reader_marks
+    from agent.tools.writing.markdown import without_reader_marks
 
     out = without_reader_marks("[t1: table, 3 rows x 2 cols. A cell is t1.rROW.cCOL, columns counted from the left: "
                                "c1, c2, ... r1: Name | City\nr2: Asha | Pune\nr3: Liam | Leeds")
@@ -189,7 +189,7 @@ def test_a_table_mark_joined_to_its_first_row_keeps_the_row() -> None:
 
 def test_a_table_copied_onto_one_line_is_a_table_again() -> None:
     """The whole table as one line, `r1: ... r2: ... r3: ...` (2026-11-14)."""
-    from agent.tools.documents.markdown import without_reader_marks
+    from agent.tools.writing.markdown import without_reader_marks
 
     want = ["| Name | City |", "|---|---|", "| Asha | Pune |", "| Liam | Leeds |"]
     assert without_reader_marks("[t1: table, 3 rows x 2 cols. A cell ... c1, c2, ... r1: Name | City r2: Asha | Pune "
@@ -202,7 +202,7 @@ def test_a_sheet_name_used_as_a_value_is_refused_with_the_right_form(tmp_path) -
     import pytest
     from openpyxl import Workbook
 
-    from agent.tools.doc_reading import QueryError, xlsx_rows
+    from agent.tools.reading.documents import QueryError, xlsx_rows
 
     wb = Workbook()
     ws = wb.active

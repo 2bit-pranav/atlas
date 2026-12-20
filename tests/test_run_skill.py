@@ -1,4 +1,4 @@
-"""run_skill (agent/tools/skills_run.py): a skill's script as a typed call, no shell."""
+"""run_skill (agent/tools/run_skill.py): a skill's script as a typed call, no shell."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from agent.tools.skills_run import path_args, run, skill_effects, skill_run_tools
+from agent.tools.run_skill import path_args, run, skill_effects, skill_run_tools
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 
@@ -61,7 +61,7 @@ def test_only_an_enabled_skills_own_scripts_run(run_skill) -> None:
 
 
 def test_a_near_script_name_runs_the_one_it_means(run_skill) -> None:
-    from agent.tools.skills_run import near
+    from agent.tools.run_skill import near
 
     scripts = ["merge_pdf.py", "pdf_to_docx.py", "split_pdf.py"]
     assert near("merge_pdfs.py", scripts) == "merge_pdf.py" and near("split.py", scripts) == "split_pdf.py"
@@ -122,8 +122,8 @@ def test_a_skill_script_reading_atlas_data_is_refused(tmp_path, monkeypatch) -> 
     import asyncio
     from types import SimpleNamespace
 
+    from agent.safety.floor import Protected
     from agent.safety.policy import ToolPolicy
-    from agent.safety.protected import Protected
     from agent.safety.scope import Scope
 
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
@@ -145,7 +145,7 @@ def test_a_script_gets_no_secrets_and_the_venv_python_first(monkeypatch, tmp_pat
     import os
     import sys
 
-    from agent.tools.skills_run import script_env
+    from agent.tools.run_skill import script_env
 
     monkeypatch.setenv("ATLAS_LLAMA_KEY", "k")
     monkeypatch.setenv("MY_API_TOKEN", "t")

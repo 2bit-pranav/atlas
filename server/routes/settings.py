@@ -11,16 +11,16 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from agent.config import paths
+from agent.config import dirs as paths
 from agent.config.settings import (
     TIERS,
     changed_restart_keys,
     flatten,
     parse_settings,
 )
-from agent.integrations.skills.catalog import SkillManager
-from agent.model import server as llama
-from agent.tools.manager import enabled_tools
+from agent.model import local as llama
+from agent.skills.catalog import SkillManager
+from agent.tools.registry import enabled_tools
 from agent.tools.web import read_key, write_key
 from server.services.settings_service import _launched_restart_values, save
 

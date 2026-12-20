@@ -13,9 +13,9 @@ from types import SimpleNamespace
 import pytest
 from helpers import mcp_tool, settings_file
 
-from agent.integrations.mcp.pool import FOLDERS, McpManager, _Server
+from agent.chats.store import ChatStore
+from agent.mcp.pool import FOLDERS, McpManager, _Server
 from agent.safety.policy import TaintTracker
-from agent.store.chats import ChatStore
 from server.state import Atlas
 
 

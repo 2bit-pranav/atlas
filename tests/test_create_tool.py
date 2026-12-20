@@ -1,4 +1,4 @@
-"""create_file (agent/tools/documents/tool.py): it never replaces a file, but may make the turn's own draft again."""
+"""create_file (agent/tools/writing/create_file.py): it never replaces a file, but may make the turn's own draft again."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from agent.ingest.store import Store
-from agent.tools.documents.tool import document_tools
+from agent.tools.writing.create_file import document_tools
 
 
 def _xlsx(path: Path) -> Path:
@@ -48,7 +48,7 @@ def test_create_document_never_replaces_a_file(env) -> None:
 def test_a_draft_made_this_turn_may_be_made_again_but_never_a_file_from_before(tmp_path) -> None:
     """Sent back by the done check, the model's full summary went to summary-2.docx beside its own
     one-bullet summary.docx (2026-11-14): the turn's own draft is replaced; an older file never is."""
-    from agent.tools.documents.tool import _free
+    from agent.tools.writing.create_file import _free
 
     old, draft = tmp_path / "old.docx", tmp_path / "summary.docx"
     old.write_text("x")
@@ -62,7 +62,7 @@ def test_a_draft_made_this_turn_may_be_made_again_but_never_a_file_from_before(t
 def test_a_draft_asked_for_again_by_the_name_first_asked_is_made_again(tmp_path) -> None:
     """Told to make six documents again under the same name, the model gave the six originals'
     names and got six more files: 17 for 6 (2026-11-15)."""
-    from agent.tools.documents.tool import Drafts, _free
+    from agent.tools.writing.create_file import Drafts, _free
 
     original = tmp_path / "report.pdf"
     original.write_bytes(b"the user's own")

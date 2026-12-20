@@ -1,4 +1,4 @@
-"""read_file (agent/tools/read_file.py): one reader for every type, the file's map, fields and against.
+"""read_file (agent/tools/reading/read_file.py): one reader for every type, the file's map, fields and against.
 
 The model is a script where one is asked (fields). What is tested is what code
 guarantees: every type reaches its reader with `at` in that reader's terms; the map
@@ -16,7 +16,7 @@ import pytest
 from helpers import text_of
 
 from agent.ingest.store import Store
-from agent.tools.read_file import read_file_tool
+from agent.tools.reading.read_file import read_file_tool
 
 
 class Script:
@@ -152,7 +152,7 @@ def test_fields_keeps_only_values_in_each_file_and_saves_a_table_to_reference(en
     rows = (ws / "inv_fields.csv").read_text().splitlines()
     assert rows[0] == "file,invoice number,vendor,amount due" and rows[2] == "inv2.txt,INV-7302,,900.50"
 
-    from agent.tools.documents.tool import document_tools
+    from agent.tools.writing.create_file import document_tools
 
     create = document_tools(ws, lambda p: p.name, lambda p: ws / p, store, "c1", drafts)["create_file"]
     create(path="total.md", content='{{inv_fields.csv sql: SELECT ROUND(SUM("amount due"), 2) AS total FROM inv_fields}}')
@@ -186,7 +186,7 @@ def test_against_lists_every_change_and_the_properties_that_differ(env) -> None:
 
 
 def test_a_trimmed_read_keeps_its_map_and_the_call_that_made_it() -> None:
-    from agent.runtime.context import trim
+    from agent.harness.trim import trim
 
     def turn(n: int, text: str) -> list[dict]:
         return [{"role": "user", "content": [{"text": f"question {n}"}]},

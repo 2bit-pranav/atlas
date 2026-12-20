@@ -1,4 +1,4 @@
-"""A trace per run (agent/common/trace.py): every event, model call and policy decision, on disk as it happens."""
+"""A trace per run (agent/chats/trace.py): every event, model call and policy decision, on disk as it happens."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import httpx
 import pytest
 from helpers import Asked, settings_file
 
-from agent.common import trace
+from agent.chats import trace
 from agent.model.llamacpp import AtlasLlamaCppModel
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope

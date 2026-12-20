@@ -1,12 +1,12 @@
-"""Ask my folders (agent/ingest/indexer.py): the allowed folders' documents kept in the ingest store."""
+"""Ask my folders (agent/ingest/folders.py): the allowed folders' documents kept in the ingest store."""
 
 from __future__ import annotations
 
 import secrets
 from pathlib import Path
 
-from agent.ingest import indexer
-from agent.ingest.indexer import OWNER, FolderIndex
+from agent.ingest import folders as indexer
+from agent.ingest.folders import OWNER, FolderIndex
 from agent.ingest.store import Store
 
 

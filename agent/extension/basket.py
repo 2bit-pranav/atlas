@@ -21,11 +21,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agent.config import paths
+from agent.config import dirs as paths
 from agent.config.settings import Settings
-from agent.safety.protected import Protected
+from agent.safety.floor import Protected
 from agent.safety.scope import Scope
-from agent.tools.finding import rank
+from agent.tools.find import rank
 
 #: How long a card can be dragged after Fill found it.
 TTL_SECONDS = 2 * 60 * 60

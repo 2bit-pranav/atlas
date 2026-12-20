@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from agent.integrations.skills import installer
-from agent.integrations.skills import requirements as skill_requirements
-from agent.integrations.skills.catalog import SkillError
-from agent.integrations.skills.installer import install_zip, preview_or_install
+from agent.skills import installer
+from agent.skills import requirements as skill_requirements
+from agent.skills.catalog import SkillError
+from agent.skills.installer import install_zip, preview_or_install
 
 SKILL = b"---\nname: demo\ndescription: a demo skill\n---\nDo the demo.\n"
 

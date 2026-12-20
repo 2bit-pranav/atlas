@@ -33,7 +33,7 @@ from agent.cli.commands import (
 )
 from agent.cli.launcher.supervisor import SERVICES
 from agent.cli.tracing import cmd_replay, cmd_trace
-from agent.config import paths
+from agent.config import dirs as paths
 
 
 def build_parser() -> argparse.ArgumentParser:

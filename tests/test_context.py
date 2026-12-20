@@ -1,4 +1,4 @@
-"""Earlier tool results shortened near the window (agent/runtime/context.py)."""
+"""Earlier tool results shortened near the window (agent/harness/trim.py)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from agent.runtime.context import TrimToolResults, trim
+from agent.harness.trim import TrimToolResults, trim
 
 
 def _turn(n: int, size: int) -> list[dict]:

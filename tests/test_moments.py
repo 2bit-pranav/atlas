@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from helpers import settings_file
 
 from agent.extension import moments
-from agent.runtime import model_call
+from agent.model import call as model_call
 from server.app import create_app
 
 CHAPTERED = """# But what is a neural network?

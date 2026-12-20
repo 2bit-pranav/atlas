@@ -16,9 +16,9 @@ import pytest
 from helpers import settings_file
 from strands.models import Model
 
+from agent.chats.snapshots import SessionManager
 from agent.config.settings import load_settings
-from agent.runtime.factory import build_agent
-from agent.store.snapshots import SessionManager
+from agent.harness.build import build_agent
 
 
 class ScriptedModel(Model):

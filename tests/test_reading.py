@@ -1,4 +1,4 @@
-"""The text and image readers behind read_file (agent/tools/reading.py), which replace the harness `read`."""
+"""The text and image readers behind read_file (agent/tools/reading/text.py), which replace the harness `read`."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 
 from helpers import text_of
 
-from agent.tools.reading import budget, read_tools
+from agent.tools.reading.text import budget, read_tools
 
 
 def _tools(ws: Path, vision: bool = True):
@@ -95,7 +95,7 @@ def test_an_attached_image_is_named_and_a_wrong_name_gets_the_right_one(tmp_path
 
 def test_a_read_is_sized_for_the_context_window() -> None:
     """A fixed ~1,500 tokens, sized for Gemma, made a 16-page summary 8+ reads on any model (2026-12-17)."""
-    from agent.tools.reading import MAX_CHARS, set_window
+    from agent.tools.reading.text import MAX_CHARS, set_window
     set_window(32768)
     assert budget() > 10_000
     set_window(15872)

@@ -14,9 +14,9 @@ from agent.cli.launcher.services import build_llamacpp_args, describe_args
 from agent.cli.launcher.supervisor import SERVICES, Launcher, Options
 from agent.cli.ports import stop_by_port
 from agent.cli.procs import kill_pid_tree
-from agent.config import paths
+from agent.config import dirs as paths
 from agent.config.settings import Settings, SettingsError, load_settings
-from agent.model import server as llama
+from agent.model import local as llama
 
 
 def _find_root() -> Path:

@@ -13,12 +13,12 @@ from typing import Any
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
-from agent.config import paths
-from agent.integrations.mcp.pool import McpError
-from agent.integrations.mcp.registry import search_registry
-from agent.integrations.skills import requirements as skill_requirements
-from agent.integrations.skills.catalog import SkillError, SkillManager
-from agent.integrations.skills.installer import (
+from agent.config import dirs as paths
+from agent.mcp.pool import McpError
+from agent.mcp.registry import search_registry
+from agent.skills import requirements as skill_requirements
+from agent.skills.catalog import SkillError, SkillManager
+from agent.skills.installer import (
     MAX_ARCHIVE_BYTES,
     delete_skill,
     install_zip,

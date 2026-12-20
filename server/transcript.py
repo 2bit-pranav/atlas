@@ -60,7 +60,7 @@ class Transcript:
                 if part["kind"] == "text":
                     part["kind"] = "superseded"
         elif kind == "notice":
-            # Something a guardrail wants the user to see (agent/safety/rails.py, provenance.py).
+            # Something a guardrail wants the user to see (agent/safety/fence.py, provenance.py).
             self.parts.append({"kind": "notice", "level": event.get("level", "info"), "text": event.get("text", "")})
         elif kind == "thinking_delta":
             self._append("reasoning", event.get("text", ""))

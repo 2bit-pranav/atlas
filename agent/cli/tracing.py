@@ -1,4 +1,4 @@
-"""`atlas trace` and `atlas replay`: what a run did, from its trace (agent/common/trace.py)."""
+"""`atlas trace` and `atlas replay`: what a run did, from its trace (agent/chats/trace.py)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from agent.common import trace
+from agent.chats import trace
 
 
 def _brief(value: Any, limit: int = 120) -> str:

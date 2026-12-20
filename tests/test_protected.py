@@ -1,4 +1,4 @@
-"""Atlas's own files are on the floor (agent/safety/protected.py).
+"""Atlas's own files are on the floor (agent/safety/floor.py).
 
 The agent can never change Atlas itself (its code, settings.json, mcp.json,
 the venv, the skills), never read the data folder (the chat database,
@@ -15,8 +15,8 @@ from types import SimpleNamespace
 import pytest
 from helpers import Asked
 
+from agent.safety.floor import Protected
 from agent.safety.policy import ToolPolicy
-from agent.safety.protected import Protected
 from agent.safety.scope import Scope
 
 

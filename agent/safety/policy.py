@@ -34,13 +34,13 @@ from strands.hooks import HookProvider, HookRegistry
 from strands.hooks.events import AfterToolCallEvent, BeforeToolCallEvent
 from strands.tools.mcp.mcp_agent_tool import MCPAgentTool
 
-from agent.platform.winpaths import model_path
 from agent.safety.approvals import Approver
 from agent.safety.effects import Effect, effects, mcp_args
-from agent.safety.grid import ACTIONS, MODES, verdict, zone
+from agent.safety.permissions import ACTIONS, MODES, verdict, zone
 from agent.safety.placement import locate
 from agent.safety.scope import Scope, _absolute
 from agent.tools.web import TOOLS as WEB_TOOLS
+from agent.windows.paths import model_path
 
 logger = logging.getLogger(__name__)
 

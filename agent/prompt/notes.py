@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from agent.config.settings import Settings
-from agent.model.sampling import RetryPlan
+from agent.model.build import RetryPlan
 
 
 def retry_hint(settings: Settings, retry: RetryPlan) -> str:

@@ -5,11 +5,11 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from agent.config.settings import RecoverySettings
-from agent.recovery.tool_recovery import ToolFailureRecovery
+from agent.recovery.tool_failures import ToolFailureRecovery
 from agent.safety.placement import locate
 from agent.safety.scope import Scope
 from agent.tools.files import file_tools
-from agent.tools.finding import where_are
+from agent.tools.find import where_are
 
 
 def _scope(tmp_path):
@@ -47,7 +47,7 @@ def test_a_skill_output_named_like_an_old_download_is_not_merged_in(tmp_path) ->
     old merge became the first 4 of 8 pages (2026-11-21)."""
     import pypdfium2 as pdfium
 
-    from agent.tools.skills_run import skill_run_tools
+    from agent.tools.run_skill import skill_run_tools
     from tests.test_run_skill import SKILLS
 
     scope, ws, downloads = _scope(tmp_path)

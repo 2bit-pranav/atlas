@@ -43,9 +43,9 @@ from agent.cli.launcher.services import (
 )
 from agent.cli.ports import http_ok, port_owner, stop_by_port
 from agent.cli.procs import ProcessGroup, SpawnFailed
-from agent.config import paths
+from agent.config import dirs as paths
 from agent.config.settings import Settings, SettingsError, load_settings
-from agent.model import server as llama
+from agent.model import local as llama
 
 SERVICES = ("llama", "backend", "web")
 

@@ -28,7 +28,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
 
-from agent.config import paths
+from agent.config import dirs as paths
 from server.routes.chats import register as register_chats
 from server.routes.extension import register as register_extension
 from server.routes.files import register as register_files

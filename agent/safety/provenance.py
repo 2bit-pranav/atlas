@@ -32,7 +32,7 @@ from typing import Any
 from strands.hooks import HookProvider, HookRegistry
 from strands.hooks.events import AfterInvocationEvent, AfterToolCallEvent, BeforeInvocationEvent
 
-from agent.tools.documents.references import REFERENCE
+from agent.tools.writing.references import REFERENCE
 
 #: A number as written: 1,340  48,900.50  4.2  -3  12%. Digits glued to letters (inv-7301, Q3, A1) are not.
 _NUMBER = re.compile(r"(?<![\w.\-/:])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w/:])|(?<![\w.\-/:,])-?\d+(?:\.\d+)?(?![\w/:]|,\d{3})")

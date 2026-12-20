@@ -8,9 +8,9 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from agent.model.sampling import RetryPlan
-from agent.store.chats import COMPLETED, RUNNING, TreeError
-from agent.store.snapshots import SessionManager
+from agent.chats.snapshots import SessionManager
+from agent.chats.store import COMPLETED, RUNNING, TreeError
+from agent.model.build import RetryPlan
 from server.schemas import (
     EditTurn,
     RetryTurn,

@@ -1,4 +1,4 @@
-"""The ingest store (agent/ingest/) and the document read tools (agent/tools/doc_reading.py)."""
+"""The ingest store (agent/ingest/) and the document read tools (agent/tools/reading/documents.py)."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ import pytest
 from helpers import text_of
 
 from agent.ingest.store import Store
-from agent.tools.doc_reading import doc_read_tools, parse_pages
-from agent.tools.documents.create import create
-from agent.tools.reading import budget
+from agent.tools.reading.documents import doc_read_tools, parse_pages
+from agent.tools.reading.text import budget
+from agent.tools.writing.write import create
 
 
 def _pdf(path: Path, pages: list[str], image: bool = False) -> Path:

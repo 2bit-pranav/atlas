@@ -36,7 +36,7 @@ from strands.types.content import Messages
 from strands.types.streaming import StreamEvent
 from strands.types.tools import ToolChoice, ToolSpec
 
-from agent.model.server import auth_headers
+from agent.model.local import auth_headers
 
 logger = logging.getLogger(__name__)
 

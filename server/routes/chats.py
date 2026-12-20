@@ -8,10 +8,10 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from agent.common import trace
-from agent.config import paths
+from agent.chats import trace
+from agent.chats.snapshots import SessionManager
+from agent.config import dirs as paths
 from agent.ingest.store import store_for
-from agent.store.snapshots import SessionManager
 from server.schemas import (
     CreateChat,
     RenameChat,

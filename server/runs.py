@@ -1,7 +1,7 @@
 """Runs: one active at a time, outliving the frontend (server/AGENTS.md).
 
 A run is an `asyncio` task plus an in-memory event buffer, dropped a few
-minutes after the run ends. Its trace (`agent/common/trace.py`) is the copy on
+minutes after the run ends. Its trace (`agent/chats/trace.py`) is the copy on
 disk: every event, every model request and response, every policy decision,
 written as it happens. A turn a crash left `interrupted` is shown from it.
 
@@ -59,7 +59,7 @@ class Run:
     tainted: bool = False
     #: The chat workspace when the run began: `path -> (size, mtime_ns)`.
     workspace_before: dict[str, tuple[int, int]] = field(default_factory=dict)
-    #: Everything that happens, on disk as it happens (agent/common/trace.py).
+    #: Everything that happens, on disk as it happens (agent/chats/trace.py).
     trace: Any = None
 
     @property
@@ -97,7 +97,7 @@ class Run:
                 self.trace.write(kind, **body)
             return
         if kind == "call_timings":
-            # A workflow call (agent/runtime/model_call.py): its own numbers only. Its small
+            # A workflow call (agent/model/call.py): its own numbers only. Its small
             # prompt is not the chat's context, so the context meter is left as it is.
             self.transcript.call_timings(event)
             return

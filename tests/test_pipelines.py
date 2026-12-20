@@ -1,4 +1,4 @@
-"""The pipelines (agent/tools/pipelines.py): code loops and checks, the model answers one question at a time.
+"""The pipelines (agent/tools/reading/fields.py): code loops and checks, the model answers one question at a time.
 
 The model is a script here. What is tested is what code guarantees whatever the
 model says: a value not in its file is never kept, every change is found.
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "live"))
 import harder  # noqa: E402
 
 from agent.ingest import parse  # noqa: E402
-from agent.tools.pipelines import changes, extract, numbers_grounded  # noqa: E402
+from agent.tools.reading.fields import changes, extract, numbers_grounded  # noqa: E402
 
 
 class Script:

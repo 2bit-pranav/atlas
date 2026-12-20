@@ -21,7 +21,7 @@ import json
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
-from agent.safety.rails import unfenced
+from agent.safety.fence import unfenced
 
 # What `translate` emits (the full event list is in server/AGENTS.md):
 #
@@ -175,7 +175,7 @@ def _reasoning_text(block: Any) -> str:
 def _result_text(result: dict[str, Any]) -> str:
     content = result.get("content")
     if isinstance(content, list):
-        # Without the input fence (agent/safety/rails.py): it is for the model, not the person.
+        # Without the input fence (agent/safety/fence.py): it is for the model, not the person.
         return "\n".join(
             unfenced(str(b.get("text", ""))) for b in content if isinstance(b, dict)
         )

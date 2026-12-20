@@ -12,25 +12,25 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from agent.common import trace
-from agent.config import paths
+from agent.chats import trace
+from agent.chats.snapshots import SessionManager
+from agent.chats.store import CANCELLED, COMPLETED, FAILED, INTERRUPTED, ChatStore
+from agent.config import dirs as paths
 from agent.config.settings import (
     Settings,
     load_settings,
 )
 from agent.extension.basket import Basket
-from agent.ingest.indexer import FolderIndex
+from agent.harness.build import build_agent
+from agent.ingest.folders import FolderIndex
 from agent.ingest.store import store_for
-from agent.integrations.mcp.pool import McpManager
-from agent.model import server as llama
-from agent.model.sampling import RetryPlan
-from agent.platform.winpaths import model_path
+from agent.mcp.pool import McpManager
+from agent.model import local as llama
+from agent.model.build import RetryPlan
 from agent.prompt.notes import clock_note, retry_hint
 from agent.prompt.page import inline_limit, page_hash, page_note
-from agent.runtime.factory import build_agent
-from agent.store.chats import CANCELLED, COMPLETED, FAILED, INTERRUPTED, ChatStore
-from agent.store.snapshots import SessionManager
 from agent.tools.page import page_file_name, page_tools
+from agent.windows.paths import model_path
 from server.events import _aiter, translate
 from server.runs import Run, RunConflict, RunManager
 from server.schemas import Page

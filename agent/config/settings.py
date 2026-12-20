@@ -84,8 +84,8 @@ class LlamaCppSettings(StrictModel):
 class AtlasToolSettings(StrictModel):
     """Atlas's own tools (not the harness's, not skills, not MCP), one switch each."""
 
-    read_file: bool = True  # agent/tools/read_file.py: every type, routed by extension; replaces the harness `read`
-    find_files: bool = True  # agent/tools/finding.py
+    read_file: bool = True  # agent/tools/reading/read_file.py: every type, routed by extension; replaces the harness `read`
+    find_files: bool = True  # agent/tools/find.py
     list_folder: bool = True
     delete_file: bool = True  # agent/tools/files.py: to the Recycle Bin, after the grid
     copy_file: bool = True
@@ -93,7 +93,7 @@ class AtlasToolSettings(StrictModel):
     web_search: bool = True  # agent/tools/web.py; offered only once an Exa key is set
     read_url: bool = True
     create_file: bool = True  # agent/tools/documents/: any new file, from Markdown
-    run_skill: bool = True  # agent/tools/skills_run.py
+    run_skill: bool = True  # agent/tools/run_skill.py
     calculate: bool = True  # agent/tools/maths/
     dates: bool = True
 
@@ -182,9 +182,9 @@ class AccessSettings(StrictModel):
     folders: list[str] = Field(default_factory=list) # absolute paths from user's home
     ask_outside: bool = True
     #: Keep the documents in `folders` in the ingest store, text layer only, so find_files
-    #: finds them by what they say (agent/ingest/indexer.py).
+    #: finds them by what they say (agent/ingest/folders.py).
     index_folders: bool = True
-    #: The permission grid's mode (agent/safety/grid.py): look reads only; ask asks before
+    #: The permission grid's mode (agent/safety/permissions.py): look reads only; ask asks before
     #: changes and deletes in the folders; work changes them without asking.
     mode: Literal["look", "ask", "work"] = "ask"
 
@@ -202,7 +202,7 @@ class SnapshotSettings(StrictModel):
 
 
 class ContextSettings(StrictModel):
-    """Context trimming (agent/runtime/context.py).
+    """Context trimming (agent/harness/trim.py).
 
     The harness's own `context_manager` is disabled because its `agentic` mode
     adds a `retrieve_context` tool and offloads tool results to a stash, the

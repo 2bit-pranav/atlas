@@ -10,9 +10,9 @@ import httpx
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
-from agent.common import trace
-from agent.config import paths
-from agent.model import server as llama
+from agent.chats import trace
+from agent.config import dirs as paths
+from agent.model import local as llama
 from server.schemas import (
     Answer,
     CallResult,

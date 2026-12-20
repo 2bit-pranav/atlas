@@ -25,7 +25,7 @@ from urllib.parse import urlparse
 from strands.hooks import BeforeToolCallEvent, HookProvider, HookRegistry
 from strands.tools.mcp.mcp_agent_tool import MCPAgentTool
 
-from agent.safety.rails import PASS, Verdict, run_rails
+from agent.safety.fence import PASS, Verdict, run_rails
 
 #: Characters that may leave per turn once the chat holds outside content.
 BUDGET = 600

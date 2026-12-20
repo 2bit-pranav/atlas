@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-from agent.integrations.mcp.pool import McpManager, _Server
-from agent.integrations.mcp.secrets import REDACTED, redact, restore
+from agent.mcp.pool import McpManager, _Server
+from agent.mcp.secrets import REDACTED, redact, restore
 
 CONFIG = {
     "command": "npx",

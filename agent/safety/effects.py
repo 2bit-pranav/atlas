@@ -11,10 +11,10 @@ from typing import Any
 
 from strands.tools.mcp.mcp_agent_tool import MCPAgentTool
 
-from agent.platform.winpaths import drive_path, windows_path
 from agent.safety.placement import locate
 from agent.safety.scope import Scope
-from agent.tools.documents.references import referenced
+from agent.tools.writing.references import referenced
+from agent.windows.paths import drive_path, windows_path
 
 #: What each of Atlas's file tools does to its `path`.
 TOOL_ACTIONS = {
@@ -66,11 +66,11 @@ def _touched(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[t
     if name == "read_file":
         out += [("read", scope.place(f)) for f in _strings(args.get("against"))]   # the version it compares with
         if args.get("fields") and isinstance(raw, str) and raw:
-            from agent.tools.read_file import fields_output
+            from agent.tools.reading.read_file import fields_output
 
             out.append(("create", scope.place_new(fields_output(raw))))   # the table it saves
     if name == "run_skill" and isinstance(args.get("args"), list):
-        from agent.tools.skills_run import skill_effects
+        from agent.tools.run_skill import skill_effects
 
         out += skill_effects(args["args"], scope.place_new)
     if name == "create_file":

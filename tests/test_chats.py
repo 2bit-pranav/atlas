@@ -1,11 +1,11 @@
-"""The chat tree (agent/store/chats.py): send, retry, edit, version switching
+"""The chat tree (agent/chats/store.py): send, retry, edit, version switching
 and crash recovery."""
 
 from __future__ import annotations
 
 import pytest
 
-from agent.store.chats import ChatStore, TreeError
+from agent.chats.store import ChatStore, TreeError
 
 
 @pytest.fixture

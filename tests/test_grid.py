@@ -1,4 +1,4 @@
-"""The permission grid (agent/safety/grid.py) through the policy: where a call
+"""The permission grid (agent/safety/permissions.py) through the policy: where a call
 works, what it does, and whether it runs, asks or is refused, in each mode."""
 
 from __future__ import annotations
@@ -10,8 +10,8 @@ from types import SimpleNamespace
 import pytest
 from helpers import Asked, mcp_tool
 
+from agent.safety.floor import Protected
 from agent.safety.policy import ToolPolicy
-from agent.safety.protected import Protected
 from agent.safety.scope import Scope
 from agent.tools.files import recycle
 
@@ -252,7 +252,7 @@ def test_a_new_file_named_bare_lands_in_the_workspace_even_beside_a_namesake(hom
 def test_a_full_path_glued_to_the_workspace_variable_is_checked_as_that_path(home) -> None:
     """`$ATLAS_WORKSPACE/c/Users/.../Downloads/x.pdf` was placed in the workspace: a delete ran unasked
     and failed only because no such file was there (2026-11-26). It is the real path, and asks."""
-    from agent.platform.winpaths import model_path
+    from agent.windows.paths import model_path
 
     policy, asked = _policy(home, answer="denied")
     target = home / "Docs" / "notes.txt"

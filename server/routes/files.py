@@ -15,9 +15,9 @@ from urllib.request import url2pathname
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, Response
 
-from agent.config import paths
+from agent.config import dirs as paths
 from agent.ingest.store import PENDING, store_for
-from agent.safety.protected import Protected
+from agent.safety.floor import Protected
 from server.schemas import (
     ImportFile,
 )

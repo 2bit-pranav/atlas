@@ -11,10 +11,10 @@ from typing import Any
 from agent.config.settings import (
     Settings,
 )
-from agent.integrations.skills.catalog import SkillManager
-from agent.platform.winpaths import model_path
-from agent.tools.manager import enabled_tools
-from agent.tools.reading import DOCUMENTS
+from agent.skills.catalog import SkillManager
+from agent.tools.reading.text import DOCUMENTS
+from agent.tools.registry import enabled_tools
+from agent.windows.paths import model_path
 from server.services.workspace import _scan
 
 _IMAGE = {"png": "png", "jpg": "jpeg", "jpeg": "jpeg", "gif": "gif", "webp": "webp"}

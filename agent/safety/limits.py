@@ -52,7 +52,7 @@ class RunLimits(HookProvider):
             event.cancel = self._stop(reason)
 
     def charge(self) -> str | None:
-        """A model call asked by code (agent/runtime/model_call.py): counted like the agent's. Why it may not start, or None."""
+        """A model call asked by code (agent/model/call.py): counted like the agent's. Why it may not start, or None."""
         self._start()
         self._model_calls += 1
         reason = self._past_time() or (

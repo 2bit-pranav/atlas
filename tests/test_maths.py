@@ -7,7 +7,7 @@ import datetime as dt
 import pytest
 
 from agent.tools.maths.dates import DATE_FUNCTIONS
-from agent.tools.maths.evaluator import NUMBER_FUNCTIONS, _result
+from agent.tools.maths.expression import NUMBER_FUNCTIONS, _result
 
 
 def calc(expression: str) -> str:

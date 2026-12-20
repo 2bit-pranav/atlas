@@ -17,8 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "live"))
 import harder  # noqa: E402
 import suite  # noqa: E402
 
-from agent.tools.documents.create import create  # noqa: E402
-from agent.tools.documents.references import expand  # noqa: E402
+from agent.tools.writing.references import expand  # noqa: E402
+from agent.tools.writing.write import create  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -45,7 +45,7 @@ def _make(run, name: str, markdown: str) -> None:
 
 
 def test_the_inputs_hold_what_the_graders_expect(inputs) -> None:
-    from agent.tools.doc_reading import csv_rows, xlsx_rows
+    from agent.tools.reading.documents import csv_rows, xlsx_rows
 
     header, rows, _ = xlsx_rows(inputs / "sales_q1.xlsx", 'SELECT ROUND(SUM(revenue), 2) FROM "Jan" WHERE region = \'North\'')
     assert rows[0][0] == harder.DATA["totals"]["Jan/North"]
