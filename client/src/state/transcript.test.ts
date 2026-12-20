@@ -2,10 +2,10 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { Part, RunEvent } from "@/api/types"
-import { emptyLive, fold } from "@/features/chat/transcript"
+import { emptyLive, fold } from "@/state/transcript"
 
 const cases: { name: string; events: RunEvent[]; parts: Part[] }[] = JSON.parse(
-  readFileSync(new URL("../../../../tests/fixtures/transcript.json", import.meta.url), "utf-8"),
+  readFileSync(new URL("../../../tests/fixtures/transcript.json", import.meta.url), "utf-8"),
 )
 
 describe("fold", () => {

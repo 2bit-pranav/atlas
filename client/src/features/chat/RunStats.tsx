@@ -2,7 +2,7 @@ import { useState } from "react"
 import { BookOpenText, Clock, Gauge, Sparkles, WholeWord, Wrench } from "lucide-react"
 import type { TurnStats } from "@/api/types"
 import { cn } from "@/lib/cn"
-import { Tip } from "@/components/ui/tip"
+import { Tip } from "@/components/ui/Tip"
 
 /** Generation and reading stats, after llama.cpp's `ChatMessageStatistics`. */
 export function Stats({ stats }: { stats: TurnStats }) {

@@ -1,5 +1,5 @@
 import type { Part } from "@/api/types"
-import type { ToolPart } from "@/features/chat/ToolBlock"
+import type { ToolPart } from "@/features/chat/ToolCalls"
 
 /** Parts as they are drawn: a run of consecutive tool calls is one item. With
  * `merge` (the task view), a stretch of work between two texts is one

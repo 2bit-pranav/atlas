@@ -25,7 +25,7 @@
 import { useSyncExternalStore } from "react"
 
 import * as api from "@/api/client"
-import { emptyLive, fold, type LiveTurn } from "@/features/chat/transcript"
+import { emptyLive, fold, type LiveTurn } from "@/state/transcript"
 import { ApiError } from "@/api/types"
 import type {
   ChatFile,

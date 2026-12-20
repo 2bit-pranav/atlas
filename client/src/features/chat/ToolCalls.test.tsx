@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 
 import { Reasoning } from "@/features/chat/Reasoning"
-import { ToolGroup, type ToolPart } from "@/features/chat/ToolBlock"
+import { ToolGroup, type ToolPart } from "@/features/chat/ToolCalls"
 
 const call = (name: string, status: ToolPart["status"], path: string): ToolPart =>
   ({ kind: "tool", id: `${name}-${path}`, name, status, args: { path }, text: "the output" }) as ToolPart

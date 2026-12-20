@@ -18,7 +18,7 @@ import { shortAgo, useNow } from "@/lib/time"
 import { downloadJson, exportName } from "@/lib/download"
 import type { ChatSummary } from "@/api/types"
 import { cn } from "@/lib/cn"
-import { Tip } from "@/components/ui/tip"
+import { Tip } from "@/components/ui/Tip"
 import { ModeCard } from "@/app/ModeCard"
 
 interface Props {

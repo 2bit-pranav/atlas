@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Part } from "@/api/types"
-import { items } from "@/features/chat/items"
+import { items } from "@/features/chat/groupParts"
 
 const tool = (id: string): Part => ({ kind: "tool", id, name: "read_text", args: {}, status: "success", text: "" })
 const parts: Part[] = [

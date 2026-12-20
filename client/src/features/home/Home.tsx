@@ -11,7 +11,7 @@ import * as api from "@/api/client"
 import type { RecentOutput } from "@/api/types"
 import { atlas, useAtlas } from "@/state/store"
 import { Composer } from "@/features/composer/Composer"
-import { FileBadge } from "@/features/task/FileBadge"
+import { FileBadge } from "@/components/ui/FileBadge"
 import { timeAgo, useNow } from "@/lib/time"
 
 /** Prefilled the way a person starts typing, to finish in their own words. */

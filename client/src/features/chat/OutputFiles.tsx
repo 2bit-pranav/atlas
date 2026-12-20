@@ -1,7 +1,7 @@
 import { Download } from "lucide-react"
 import type { ChangedFile } from "@/api/types"
 import { FileLink } from "@/features/chat/FileLink"
-import { Tip } from "@/components/ui/tip"
+import { Tip } from "@/components/ui/Tip"
 import { formatBytes } from "@/lib/format"
 
 type Chip = { key: string; label: string; badge: string; detail: string; broken?: string; link: string; saveAs?: string }

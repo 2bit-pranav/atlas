@@ -16,9 +16,9 @@ import { usePrefs } from "@/state/prefs"
 import { TurnRow } from "@/features/chat/TurnRow"
 import { Composer } from "@/features/composer/Composer"
 import { cn } from "@/lib/cn"
-import { TaskHome } from "@/features/task/TaskHome"
-import { WorkPanel, type PanelTurn } from "@/features/task/WorkPanel"
-import { PanelLayout, TaskLayout } from "@/features/task/layout"
+import { TaskHome } from "@/features/home/Home"
+import { WorkPanel, type PanelTurn } from "@/features/home/WorkPanel"
+import { PanelLayout, TaskLayout } from "@/features/chat/layout"
 
 /** `layout="task"`: the web app's task view, a home page and a work panel beside the answer.
  * The extension's narrow side panel keeps the chat layout. */

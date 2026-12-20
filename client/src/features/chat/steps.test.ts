@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Part } from "@/api/types"
-import { downloaded, sources, toSteps, workSummary } from "@/features/task/steps"
+import { downloaded, sources, toSteps, workSummary } from "@/features/chat/steps"
 
 const tool = (name: string, args: Record<string, unknown>, text = "", status: "success" | "error" | "running" = "success"): Part =>
   ({ kind: "tool", id: `${name}-${JSON.stringify(args)}`, name, args, status, text })

@@ -1,7 +1,7 @@
 import { memo, useState } from "react"
 import type { Part, Turn, TurnStats } from "@/api/types"
-import { UserMessage } from "@/features/chat/UserMessage"
-import { AssistantMessage } from "@/features/chat/AssistantMessage"
+import { UserMessage } from "@/features/chat/Question"
+import { AssistantMessage } from "@/features/chat/Answer"
 
 // ------------------------------------------------------------------ turn --
 

@@ -4,7 +4,7 @@ import { atlas } from "@/state/store"
 import { usePrefs } from "@/state/prefs"
 import type { Part } from "@/api/types"
 import { cn } from "@/lib/cn"
-import { question } from "@/features/chat/approvalText"
+import { question } from "@/features/chat/approvalQuestion"
 
 type ApprovalPart = Extract<Part, { kind: "approval" }>
 

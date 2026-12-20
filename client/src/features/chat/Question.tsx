@@ -8,8 +8,8 @@ import { Composer } from "@/features/composer/Composer"
 import { formatBytes } from "@/lib/format"
 import { fullTime, timeAgo, useNow } from "@/lib/time"
 import { Action, CopyButton } from "@/features/chat/MessageActions"
-import { PanelLayout, TaskLayout } from "@/features/task/layout"
-import { TaskStatus } from "@/features/task/TaskStatus"
+import { PanelLayout, TaskLayout } from "@/features/chat/layout"
+import { TaskStatus } from "@/features/chat/StatusPill"
 
 // ------------------------------------------------------------------ user --
 

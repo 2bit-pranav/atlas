@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Check, Copy } from "lucide-react"
-import { Tip } from "@/components/ui/tip"
+import { Tip } from "@/components/ui/Tip"
 
 export function Action({ label, onClick, disabled, children }: {
   label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode

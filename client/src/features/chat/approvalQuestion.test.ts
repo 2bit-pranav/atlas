@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Part } from "@/api/types"
-import { question } from "@/features/chat/approvalText"
+import { question } from "@/features/chat/approvalQuestion"
 
 const ask = (command: string, request: "access" | "tool" | "install" | "page" = "access"): Extract<Part, { kind: "approval" }> =>
   ({ kind: "approval", id: "1", request, command, status: "pending", expires_at: 0 })
