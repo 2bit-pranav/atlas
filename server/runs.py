@@ -19,6 +19,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
 
+from agent.safety.taint import Taint
 from server.transcript import Transcript, stats_from_timings
 
 logger = logging.getLogger(__name__)
@@ -55,8 +56,8 @@ class Run:
     calls: dict[str, asyncio.Future] = field(default_factory=dict)
     #: The page the extension attached to this turn ({"url", "title"}), if any.
     page: dict[str, Any] | None = None
-    #: Page content has entered the turn: the tool policy asks before risky tools.
-    tainted: bool = False
+    #: Whether outside content is in the chat (agent/safety/taint.py); `Atlas.launch` sets the real one.
+    taint: Taint = field(default_factory=Taint)
     #: The chat workspace when the run began: `path -> (size, mtime_ns)`.
     workspace_before: dict[str, tuple[int, int]] = field(default_factory=dict)
     #: Everything that happens, on disk as it happens (agent/chats/trace.py).

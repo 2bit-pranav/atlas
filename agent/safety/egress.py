@@ -26,6 +26,7 @@ from strands.hooks import BeforeToolCallEvent, HookProvider, HookRegistry
 from strands.tools.mcp.mcp_agent_tool import MCPAgentTool
 
 from agent.safety.fence import PASS, Verdict, run_rails
+from agent.safety.taint import Taint
 
 #: Characters that may leave per turn once the chat holds outside content.
 BUDGET = 600
@@ -82,7 +83,7 @@ class Budget:
 
     def check(self, text: str, ctx: _Ctx) -> Verdict:
         g = ctx.guard
-        if not g.tainted() or g.spent + len(text) <= BUDGET:
+        if not g.taint or g.spent + len(text) <= BUDGET:
             return PASS
         return Verdict("refuse", f"this turn has sent {g.spent} characters out since outside content entered the "
                                  f"chat; at most {BUDGET} may leave. Ask the user before sending more.")
@@ -110,12 +111,10 @@ RAILS = [Shape(), Budget(), Overlap()]
 
 
 class EgressGuard(HookProvider):
-    def __init__(self, *, store: Any, chat: str, request: str, tainted: Callable[[], bool],
-                 untrusted: Callable[[str], bool] | None = None,
+    def __init__(self, *, store: Any, chat: str, request: str, taint: Taint,
                  observer: Callable[[dict[str, Any]], None] | None = None) -> None:
         self.store, self.chat, self.request = store, chat, request or ""
-        self.tainted = tainted
-        self.untrusted = untrusted or (lambda _name: False)
+        self.taint = taint
         self.observer = observer
         self.spent = 0
 
@@ -124,14 +123,14 @@ class EgressGuard(HookProvider):
 
     def _before(self, event: BeforeToolCallEvent) -> None:
         name = str(event.tool_use.get("name", ""))
-        sent = [s for s in outbound(name, event.tool_use.get("input") or {}, event.selected_tool, self.untrusted) if s]
+        sent = [s for s in outbound(name, event.tool_use.get("input") or {}, event.selected_tool, self.taint.untrusted) if s]
         ctx = _Ctx(self)
         for text in sent:
             v = run_rails(RAILS, "egress", text, ctx, self.observer)
             if v.action == "refuse":
                 event.cancel_tool = f"Refused: nothing was sent. {v.reason}"
                 return
-        if self.tainted():
+        if self.taint:
             self.spent += sum(len(s) for s in sent)
 
 

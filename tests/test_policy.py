@@ -11,6 +11,7 @@ from helpers import Asked, mcp_tool
 
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
+from agent.safety.taint import Taint
 
 
 def _event(name: str, args: dict, tool=None, registered: bool = True) -> SimpleNamespace:
@@ -113,7 +114,7 @@ def test_relative_mcp_path_is_placed_in_an_allowed_folder(tmp_path) -> None:
 
 def test_after_reading_a_page_outside_writes_ask(tmp_path) -> None:
     asked = Asked("denied")
-    policy = _policy(tmp_path, approver=asked, tainted=lambda: True)
+    policy = _policy(tmp_path, approver=asked, taint=Taint(True))
     write = _run(policy, _event("create_file", {"path": (tmp_path / "docs" / "x.txt").as_posix(), "content": "x"}))
     assert asked.calls[-1][0] == "page" and "outside content" in write.cancel_tool
     # The chat's own workspace stays writable.

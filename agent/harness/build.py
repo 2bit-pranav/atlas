@@ -29,9 +29,10 @@ from agent.safety.egress import EgressGuard
 from agent.safety.fence import InputFence
 from agent.safety.floor import Protected
 from agent.safety.limits import RunLimits
-from agent.safety.policy import Approver, TaintTracker, ToolPolicy
+from agent.safety.policy import Approver, ToolPolicy
 from agent.safety.provenance import Provenance
 from agent.safety.scope import Scope, upload_key
+from agent.safety.taint import Taint
 from agent.skills.catalog import SkillManager
 from agent.tools.files import file_tools
 from agent.tools.find import finding_tools, where_are
@@ -88,9 +89,7 @@ def build_agent(
     approver: Approver | None = None,
     sensitive: Callable[[str], bool] | None = None,
     chat_grants: list | None = None,
-    tainted: Callable[[], bool] | None = None,
-    untrusted: Callable[[str], bool] | None = None,
-    on_taint: Callable[[], None] | None = None,
+    taint: Taint | None = None,
     uploads: Iterable[Path | str] = (),
     request: str = "",
 ) -> Any:
@@ -107,13 +106,12 @@ def build_agent(
             explanation.
         sensitive: whether a tool, by its agent-facing name, must ask first.
         chat_grants: the chat's "Allow for this chat" answers, kept across turns.
-        tainted: whether outside content (a web page, a fetch) has entered the chat.
-        untrusted: whether an MCP tool, by its agent-facing name, returns outside content.
-        on_taint: called when a tool brings outside content in (`TaintTracker`).
+        taint: whether outside content is in the chat (safety/taint.py); a fresh one if not given.
         uploads: the files the user attached to this chat: changing or deleting one asks.
         request: the user's message, for the done check (what it asked to be made).
     """
     workspace_dir = paths.chat_dir(settings, chat_id)
+    taint = taint or Taint()
     skill_manager = SkillManager(settings)
     set_window(settings.context.window or settings.model.context_size)   # the served window (server/state.py)
 
@@ -147,7 +145,7 @@ def build_agent(
     writers = document_tools(workspace_dir, shown, resolve, store, chat_id, drafts, place_new=scope.place_new)
     atlas_tools = [t for t in (*finding_tools(scope, resolve, shown, store),
                                read_file_tool(store, chat_id, resolve, shown, workspace_dir,
-                                              bool(effective_caps(settings)["vision"]), ask, on_taint,
+                                              bool(effective_caps(settings)["vision"]), ask, taint.set,
                                               place_new=scope.place_new, drafts=drafts),
                                writers["create_file"],
                                *file_tools(resolve, shown, scope.place_target),
@@ -184,12 +182,11 @@ def build_agent(
         # Before a tool runs: the run's limits, then one ordered policy
         # (policy.py), so a refused repeat never shows a card. After: recovery.
         # The input fence first: after-tool callbacks run in reverse, so it wraps results last.
-        hooks=[InputFence(on_taint, observer), limits,
+        hooks=[InputFence(taint, observer), limits,
                # Everything that leaves the machine, before the policy could show a card for it.
-               EgressGuard(store=store, chat=chat_id, request=request, tainted=tainted or (lambda: False),
-                           untrusted=untrusted, observer=observer),
+               EgressGuard(store=store, chat=chat_id, request=request, taint=taint, observer=observer),
                ToolPolicy(scope, approver=approver, observer=observer,
-                          ask_outside=settings.access.ask_outside, sensitive=sensitive, tainted=tainted,
+                          ask_outside=settings.access.ask_outside, sensitive=sensitive, taint=taint,
                           mode=settings.access.mode, chat_grants=chat_grants),
                ToolFailureRecovery(settings.recovery, notify=observer,
                                    where=lambda args: where_are(scope, shown, args)),
@@ -197,7 +194,7 @@ def build_agent(
                # so a turn the done check sent back is not sent back twice.
                Provenance(notify=observer, documents=lambda: [t for _n, t in store.texts(chat_id)], request=request),
                DoneCheck(workspace_dir, request, notify=observer, place=scope.place_new),
-               *([TaintTracker(untrusted or (lambda _name: False), on_taint)] if on_taint else [])],
+               taint],
     )
 
     built["agent"] = agent

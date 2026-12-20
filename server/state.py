@@ -29,6 +29,7 @@ from agent.model import local as llama
 from agent.model.build import RetryPlan
 from agent.prompt.notes import clock_note, retry_hint
 from agent.prompt.page import inline_limit, page_hash, page_note
+from agent.safety.taint import Taint
 from agent.tools.page import page_file_name, page_tools
 from agent.windows.paths import model_path
 from server.events import _aiter, translate
@@ -191,8 +192,7 @@ class Atlas:
                             page=(run.page or {}).get("url"))
         except OSError:
             logger.warning("could not open the trace for run %s", run.id, exc_info=True)
-        # Outside content read in an earlier turn is still in the history.
-        run.tainted = self.store.is_tainted(turn["chat_id"])
+        run.taint = self.taint_for(run)
         run.task = asyncio.create_task(self.execute(run, turn, thinking=thinking, retry=retry))
         return run
 
@@ -235,13 +235,16 @@ class Atlas:
         seen.discard("")
         return seen
 
-    def taint(self, run: Run) -> None:
-        """Outside content entered this run: ask before risky tools, now and in
-        every later turn of the chat (the content stays in its history)."""
-        if not run.tainted:
+    def taint_for(self, run: Run) -> Taint:
+        """The run's taint: set already if an earlier turn read outside content (it is in the history)."""
+        def on_set() -> None:
             run.emit({"type": "tainted"})   # the UI says so from now on
-        run.tainted = True
-        self.store.mark_tainted(run.chat_id)
+            self.store.mark_tainted(run.chat_id)
+
+        return Taint(self.store.is_tainted(run.chat_id), on_set, self.mcp.is_untrusted)
+
+    def taint(self, run: Run) -> None:
+        run.taint.set()
 
     async def execute(
         self, run: Run, turn: dict[str, Any], *, thinking: bool, retry: RetryPlan | None,
@@ -286,9 +289,7 @@ class Atlas:
                     kind, detail, settings.approvals.timeout),
                 sensitive=lambda name: name in settings.tools.ask or self.mcp.is_sensitive(name),
                 chat_grants=self.chat_grants.setdefault(run.chat_id, []),
-                tainted=lambda: run.tainted,
-                untrusted=self.mcp.is_untrusted,
-                on_taint=lambda: self.taint(run),
+                taint=run.taint,
                 uploads=[f["path"] for row in self.store.path(run.chat_id)
                          for f in json.loads(row["files_json"] or "[]") if isinstance(f, dict) and f.get("path")],
                 request=turn["user_text"],

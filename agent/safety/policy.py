@@ -31,12 +31,13 @@ from pathlib import Path
 from typing import Any
 
 from strands.hooks import HookProvider, HookRegistry
-from strands.hooks.events import AfterToolCallEvent, BeforeToolCallEvent
+from strands.hooks.events import BeforeToolCallEvent
 from strands.tools.mcp.mcp_agent_tool import MCPAgentTool
 
 from agent.safety.effects import Effect, effects, mcp_args
 from agent.safety.permissions import ACTIONS, MODES, verdict, zone
 from agent.safety.scope import Scope, _absolute, locate
+from agent.safety.taint import Taint
 from agent.tools.web import TOOLS as WEB_TOOLS
 from agent.windows.paths import model_path
 
@@ -67,7 +68,7 @@ class ToolPolicy(HookProvider):
         approver: Approver | None = None,
         ask_outside: bool = True,
         sensitive: Callable[[str], bool] | None = None,
-        tainted: Callable[[], bool] | None = None,
+        taint: Taint | None = None,
         mode: str = "ask",
         chat_grants: list[tuple[Path | str, int]] | None = None,
         observer: Callable[[dict[str, Any]], None] | None = None,
@@ -76,7 +77,7 @@ class ToolPolicy(HookProvider):
         #: Where each decision goes (the run's trace): {"type": "policy", ...}.
         self.observer = observer
         self.mode = mode if mode in MODES else "ask"
-        self.tainted = tainted or (lambda: False)
+        self.taint = taint or Taint()
         self.approver = _noted(approver, self._note) if approver is not None else None
         self.ask_outside = ask_outside
         self.sensitive = sensitive or (lambda name: False)
@@ -113,7 +114,7 @@ class ToolPolicy(HookProvider):
     def _note(self, **data: Any) -> None:
         if self.observer is not None:
             try:
-                self.observer({"type": "policy", "mode": self.mode, "tainted": self.tainted(), **data})
+                self.observer({"type": "policy", "mode": self.mode, "tainted": bool(self.taint), **data})
             except Exception:  # noqa: BLE001 - a trace must never change a decision
                 logger.debug("policy observer failed", exc_info=True)
 
@@ -147,7 +148,7 @@ class ToolPolicy(HookProvider):
         turn. A refusal ends the check before anything is asked.
         """
         name, args = event.tool_use.get("name", ""), event.tool_use.get("input") or {}
-        tainted = self.tainted()
+        tainted = bool(self.taint)
         asks: list[tuple[Effect, str]] = []
         for effect in effects(name, args, event.selected_tool, self.scope):
             where = zone(effect, self.scope)
@@ -218,7 +219,7 @@ class ToolPolicy(HookProvider):
         content, so the rule would make every search after the first ask. What a page
         could make a query carry out is limited in the tool instead (web.query_refusal)."""
         web = isinstance(key, str) and key.removeprefix("tool:") in WEB_TOOLS
-        granted = self._granted + (self.chat_grants if web or not self.tainted() else [])
+        granted = self._granted + (self.chat_grants if web or not bool(self.taint) else [])
         if isinstance(key, str):
             return any(k == key for k, _ in granted)
         target = target or key
@@ -264,7 +265,7 @@ class ToolPolicy(HookProvider):
             return Decision(refuse="This tool needs the user's approval and no one can be asked here.")
         args = event.tool_use.get("input") or {}
         decision = await self.approver("tool", {
-            "tool": name, "command": f"{name} {_brief(args)}", "chat": name in WEB_TOOLS or not self.tainted()})
+            "tool": name, "command": f"{name} {_brief(args)}", "chat": name in WEB_TOOLS or not bool(self.taint)})
         if decision == "allowed_chat":
             self.chat_grants.append((key, 0))
         if decision in ("allowed", "allowed_chat"):
@@ -296,28 +297,6 @@ def _grant_scope(target: Path) -> Path:
     return target if folder in broad else folder
 
 
-class TaintTracker(HookProvider):
-    """Marks the chat tainted once outside content has come back from a tool.
-
-    The grid then asks before changes, deletes and creates outside
-    the workspace, for the rest of the chat (the content stays in the history).
-    Sources: the web tools, MCP tools whose server is not trusted (`McpManager.is_untrusted`)
-    and a PDF `read_file` downloads; the extension's page tools mark it themselves.
-    """
-
-    def __init__(self, untrusted: Callable[[str], bool], on_taint: Callable[[], None]) -> None:
-        self.untrusted = untrusted
-        self.on_taint = on_taint
-
-    def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
-        registry.add_callback(AfterToolCallEvent, self._after_tool)
-
-    def _after_tool(self, event: AfterToolCallEvent) -> None:
-        name = str(event.tool_use.get("name", ""))
-        if name in WEB_TOOLS or (isinstance(event.selected_tool, MCPAgentTool) and self.untrusted(name)):
-            self.on_taint()
-
-
 def _brief(args: dict[str, Any], limit: int = 200) -> str:
     import json
 
@@ -325,4 +304,4 @@ def _brief(args: dict[str, Any], limit: int = 200) -> str:
     return text if len(text) <= limit else text[:limit] + "..."
 
 
-__all__ = ["Approver", "Decision", "TaintTracker", "ToolPolicy"]
+__all__ = ["Approver", "Decision", "ToolPolicy"]

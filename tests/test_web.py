@@ -11,8 +11,9 @@ import httpx
 import pytest
 from helpers import Asked, text_of
 
-from agent.safety.policy import TaintTracker, ToolPolicy
+from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
+from agent.safety.taint import Taint
 from agent.tools.web import kind_of, query_refusal, read_key, url_refusal, web_tools, write_key
 
 
@@ -131,20 +132,20 @@ def test_web_tools_ask_and_allow_for_the_chat_survives_their_own_results(tmp_pat
     after the first would ask, which the user ruled out (2026-11-05)."""
     (tmp_path / "ws").mkdir()
     grants: list = []
-    tainted = [False]
+    taint = Taint()
     asked = Asked("allowed_chat")
     for _turn in range(2):
         policy = ToolPolicy(Scope(tmp_path / "ws"), approver=asked, chat_grants=grants,
-                            sensitive=lambda n: n in ("web_search", "read_url"), tainted=lambda: tainted[0])
+                            sensitive=lambda n: n in ("web_search", "read_url"), taint=taint)
         assert _call(policy, "web_search", {"query": "x"}) is False
-        tainted[0] = True                                  # its own result tainted the chat
+        taint.set()                                        # its own result tainted the chat
         assert _call(policy, "web_search", {"query": "y"}) is False
     assert len(asked.calls) == 1 and asked.calls[0][1]["chat"]
 
 
 def test_web_results_taint_the_chat() -> None:
     marked: list[bool] = []
-    tracker = TaintTracker(lambda _n: False, lambda: marked.append(True))
+    tracker = Taint(on_set=lambda: marked.append(True))
     tracker._after_tool(SimpleNamespace(tool_use={"name": "web_search"}, selected_tool=SimpleNamespace()))
     tracker._after_tool(SimpleNamespace(tool_use={"name": "read_text"}, selected_tool=SimpleNamespace()))
     assert marked == [True]

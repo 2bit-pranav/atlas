@@ -19,6 +19,8 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
+from agent.safety.taint import Taint
+
 Stage = Literal["input", "action", "egress", "output"]
 Action = Literal["pass", "ask", "refuse", "flag"]
 _RANK = {"pass": 0, "flag": 1, "ask": 2, "refuse": 3}
@@ -123,9 +125,9 @@ class InputFence:
     Registered first among the hooks: Strands runs after-tool callbacks in reverse,
     so the done check and the recovery hooks still see the result as the tool gave it."""
 
-    def __init__(self, on_taint: Callable[[], None] | None = None,
+    def __init__(self, taint: Taint | None = None,
                  observer: Callable[[dict[str, Any]], None] | None = None) -> None:
-        self.on_taint = on_taint
+        self.taint = taint
         self.observer = observer
         self._noticed: set[str] = set()
 
@@ -150,8 +152,8 @@ class InputFence:
                    for b in result.get("content") or []]
         event.result = {**result, "content": content}
         if found:
-            if self.on_taint is not None:
-                self.on_taint()
+            if self.taint is not None:
+                self.taint.set()
             if self.observer is not None:
                 self.observer({"type": "policy", "step": "input", "rail": "instructions", "verdict": "flag",
                                "tool": name, "reason": found[:300]})

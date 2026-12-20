@@ -13,6 +13,7 @@ from helpers import Asked, mcp_tool
 from agent.safety.floor import Protected
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
+from agent.safety.taint import Taint
 from agent.tools.files import recycle
 
 
@@ -34,7 +35,7 @@ def _policy(home: Path, mode: str = "ask", answer: str = "allowed", tainted: boo
                   protected=Protected(root=home / "atlas", data=home / ".data", mcp_config=home / "atlas" / "mcp.json",
                                       venv=home / "atlas" / ".venv", skills=home / "atlas" / "skills",
                                       workspace=workspace))
-    return ToolPolicy(scope, approver=asked, mode=mode, tainted=lambda: tainted), asked
+    return ToolPolicy(scope, approver=asked, mode=mode, taint=Taint(tainted)), asked
 
 
 def _call(policy: ToolPolicy, name: str, args: dict, tool=None) -> str | bool:
@@ -118,7 +119,7 @@ def test_allow_for_this_chat_carries_to_the_next_turn_until_outside_content(home
     assert _call(first, "move_file", notes) is False and len(asked.calls) == 1 and asked.calls[0][1]["chat"]
     later = ToolPolicy(first.scope, approver=asked, chat_grants=grants)       # the next turn, same chat
     assert _call(later, "move_file", notes) is False and len(asked.calls) == 1
-    tainted = ToolPolicy(first.scope, approver=Asked("denied"), chat_grants=grants, tainted=lambda: True)
+    tainted = ToolPolicy(first.scope, approver=Asked("denied"), chat_grants=grants, taint=Taint(True))
     assert _call(tainted, "move_file", notes)                                     # outside content: asks again
 
 
