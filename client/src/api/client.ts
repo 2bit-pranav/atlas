@@ -18,6 +18,7 @@ import {
   type RunEvent,
   type SettingsView,
   type WorkspaceFile,
+  type SavedMemory,
   type Skill,
   type SkillInstallResult,
   type StartedRun,
@@ -92,6 +93,8 @@ export const getChat = (id: string) => request<ChatView>(`/chats/${id}`)
 export const renameChat = (id: string, title: string) =>
   request<ChatSummary>(`/chats/${id}`, json("PATCH", { title }))
 export const deleteChat = (id: string) => request<{ deleted: string }>(`/chats/${id}`, json("DELETE"))
+export const listMemories = () => request<SavedMemory[]>("/memories")
+export const deleteMemory = (id: number) => request<{ deleted: number }>(`/memories/${id}`, json("DELETE"))
 export const exportChat = (id: string) => request<Record<string, unknown>>(`/chats/${id}/export`)
 export const importChat = (data: unknown) => request<ChatSummary>("/chats/import", json("POST", data))
 

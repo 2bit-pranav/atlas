@@ -51,6 +51,8 @@ agent/
                 store.py         ChatStore: the chat tree and display transcripts (SQLite)
                 snapshots.py     Snapshots: Strands' session snapshots per chat
                 trace.py         a run's trace on disk, written as it happens
+                memory.py        Memory: what the user asked to remember, seen where its turn stands;
+                                 the `remember` tool; shown with each message, never stored in history
   ingest/       store.py         IngestStore: SQLite + FTS5 blocks, one worker, per-chat ownership
                 parse.py         pdf/docx/xlsx into addressable blocks; ocr.py: RapidOCR
                 folders.py       FolderIndex: the allowed folders kept in the store, text layer only
@@ -100,9 +102,11 @@ through `run_skill`, never a shell. Each tool gets the turn's `ToolContext`, not
 ## Non-Obvious Invariants & Footguns
 
 **The model and the harness**
-- **Memory needs all four switches off** (`harness/build.py`, `MEMORY_OFF`): `memory`,
+- **The harness's memory needs all four switches off** (`harness/build.py`, `MEMORY_OFF`): `memory`,
   `context_manager`, `background_tasks`, `builtin_plugins=[]`. Any one left on
   brings a tool or a cross-branch leak back. `test_harness_contract.py` checks it.
+  Atlas's own memory (`chats/memory.py`) is a plugin beside them: a memory is seen only
+  where the turn that saved it still stands, and a tainted chat saves none.
 - **Never write `snapshot_latest`** (`save_latest_on="trigger"`): Strands restores
   it automatically, so a first message would start with another conversation.
 - **Set the system prompt again after every restore**, with the harness's own

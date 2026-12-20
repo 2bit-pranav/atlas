@@ -119,6 +119,8 @@ function label(name: string, calls: ToolPart[]): string {
       const script = arg(first, "script").replace(/\.py$/, "").replace(/_/g, " ")
       return failed ? `The ${script || "skill"} tool did not run` : `Ran the ${script || "skill"} tool`
     }
+    case "remember":
+      return failed ? "Did not save to memory" : first.text.startsWith("Memory updated") ? "Updated a memory" : "Saved to memory"
     case "skills": return `Loaded the ${arg(first, "skill_name") || "a"} skill`
     case "page_read":
       return "Read the page again"

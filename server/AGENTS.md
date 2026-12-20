@@ -106,6 +106,7 @@ one); `run/events.py` translates only the raw one. Translating both is what put
 | `POST /extension/fill` | `{fields, title}` -> `{values, missing}`: one schema-constrained model call; nothing is filled here |
 | `GET /extension/pdf?url=` | a PDF's bytes for the extension's viewer: a `file://` one, or a web one it could not fetch; PDFs only, 100 MB at most |
 | `POST /extension/table` | `{rows, title, url, format, folder}`: a page's table saved as xlsx/csv, no model |
+| `GET /memories`, `DELETE /memories/{id}` | what chats saved with `remember`, newest first, with the chat's title; delete one (web UI only) |
 | `GET /models` | the models in the models folder, which one is running, which is selected |
 | `POST /restart`, `GET /restart` | ask `atlas start` to restart llama-server and the backend; how the last restart went |
 | `GET /settings`, `PUT /settings` | flat dotted keys; any key can be written (RESTART keys are saved, applied at the next start) |

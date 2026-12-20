@@ -39,6 +39,7 @@ failures are listed on the run's summary page), and so should you before a commi
 | `test_trim.py` | earlier tool results stubbed near the window, answers kept |
 | `test_done_check.py` | when a turn is done is decided by code |
 | `test_harness_contract.py` | what Atlas assumes about Strands, on a scripted model |
+| `test_memory.py` | memory follows the tree: retried branches, other chats' selected paths, updates, edits, taint; never in the history |
 | `test_chats.py` | the chat tree: send, retry, edit, version switching, crash recovery |
 | `test_runs.py` | runs: approvals, cancel, replay; however a run ends, its slot is freed |
 | `test_trace.py`, `test_transcript.py` | a trace per run on disk; the stored fold against the client's shared cases |

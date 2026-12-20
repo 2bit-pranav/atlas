@@ -22,6 +22,7 @@ gets a name, add it here.
 | **taint** | a chat's mark that outside content has entered it; it tightens egress and approvals | |
 | **egress** | anything that leaves the machine (a web search, a URL read) | |
 | **provenance** | the rule that every figure in a written file appears in what was read | |
+| **memory** | something the user asked Atlas to remember, saved by a turn and seen where that turn stands | |
 | **snapshot** | the saved Strands agent state after a turn, used to resume or branch | session |
 | **recovery** | what Atlas does by itself when a model call or tool fails | resilience (`retry` is the user's button) |
 | **document** | a PDF, Word or Excel file | (`file` is anything) |

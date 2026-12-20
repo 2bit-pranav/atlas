@@ -86,7 +86,7 @@ def unfenced(text: str) -> str:
 
 #: Tools whose results are Atlas's own words (a sum, "Created x.docx"), not outside text.
 #: Every other tool's result is fenced, MCP tools and new tools included.
-OWN_WORDS = {"calculate", "dates", "create_file", "copy_file", "move_file", "delete_file", "skills"}
+OWN_WORDS = {"calculate", "dates", "create_file", "copy_file", "move_file", "delete_file", "skills", "remember"}
 #: The argument that says where a result came from, for its label.
 _SOURCE_ARGS = ("path", "url", "query", "file", "old", "skill")
 

@@ -15,6 +15,7 @@ from fastapi import HTTPException
 
 from agent.chats import trace
 from agent.chats.chats import Chats
+from agent.chats.memory import Memory
 from agent.chats.snapshots import Snapshots
 from agent.chats.store import CANCELLED, COMPLETED, FAILED, INTERRUPTED, ChatStore
 from agent.config import dirs
@@ -360,6 +361,7 @@ class Backend:
                 uploads=[f["path"] for row in self.store.path(run.chat_id)
                          for f in row["files"] if isinstance(f, dict) and f.get("path")],
                 request=turn["user_text"],
+                memory=Memory(self.store, run.chat_id, run.turn_id, run.taint),
             )
             run.agent = agent
             if run.cancel.is_set():

@@ -84,6 +84,17 @@ CREATE TABLE IF NOT EXISTS turns (
     created_at     INTEGER NOT NULL
 );
 
+-- What the user asked to be remembered, tied to the turn that saved it: it goes
+-- when that turn is deleted, and agent/chats/memory.py decides where it is seen.
+CREATE TABLE IF NOT EXISTS memories (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id    TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    turn_id    TEXT NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
+    text       TEXT NOT NULL,
+    replaces   INTEGER,
+    created_at INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_turns_chat ON turns(chat_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_turns_parent ON turns(parent_turn_id);
 """
@@ -396,6 +407,27 @@ class ChatStore:
         return turn, snaps
 
     # ------------------------------------------------------ export/import --
+
+    # ---------------------------------------------------------- memories --
+
+    def add_memory(self, chat_id: str, turn_id: str, text: str, replaces: int | None = None) -> int:
+        with self._lock:
+            cur = self._conn.execute(
+                "INSERT INTO memories(chat_id, turn_id, text, replaces, created_at) VALUES(?,?,?,?,?)",
+                (chat_id, turn_id, text, replaces, _now()))
+            self._conn.commit()
+            return int(cur.lastrowid or 0)
+
+    def memories(self) -> list[dict[str, Any]]:
+        """Every memory with its turn's status, newest first."""
+        return self._rows("SELECT m.*, t.status FROM memories m JOIN turns t ON t.id=m.turn_id "
+                          "ORDER BY m.created_at DESC, m.id DESC")
+
+    def delete_memory(self, memory_id: int) -> bool:
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM memories WHERE id=?", (memory_id,))
+            self._conn.commit()
+            return cur.rowcount > 0
 
     def export_rows(self, chat_id: str) -> dict[str, Any]:
         chat = self.get_chat(chat_id)

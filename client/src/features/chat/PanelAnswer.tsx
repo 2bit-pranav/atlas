@@ -22,6 +22,7 @@ import { OutputFiles } from "@/features/chat/OutputFiles"
 import { Action, CopyButton } from "@/features/chat/MessageActions"
 import { toSteps, workSummary } from "@/features/chat/steps"
 import { cn } from "@/lib/cn"
+import { MemoryNote, savedMemory } from "@/features/chat/MemoryNote"
 import { GuardNote } from "@/features/chat/GuardNote"
 
 export function PanelAnswer({ turn, chatId, parts, stats, running, isLast }: {
@@ -84,6 +85,7 @@ export function PanelAnswer({ turn, chatId, parts, stats, running, isLast }: {
 
       {approvals.map((p) => <ApprovalCard key={p.id} part={p} live={running} />)}
       {notices.map((p, i) => <GuardNote key={i} text={p.text} />)}
+      {parts.map(savedMemory).map((p) => p && <MemoryNote key={p.id} part={p} />)}
 
       <div className={cn(texts.length > 0 && "mt-1.5")}>
         {texts.map((p, i) => p.kind === "superseded" ? null : <Markdown key={i} text={(p as { text: string }).text} />)}

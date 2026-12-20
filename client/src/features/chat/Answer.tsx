@@ -13,6 +13,7 @@ import { groupParts } from "@/features/chat/groupParts"
 import { AnswerExtras } from "@/state/slots"
 import { Reasoning } from "@/features/chat/Reasoning"
 import { ApprovalCard } from "@/features/chat/ApprovalCard"
+import { MemoryNote } from "@/features/chat/MemoryNote"
 import { GuardNote } from "@/features/chat/GuardNote"
 import { RunStats } from "@/features/chat/RunStats"
 import { Action, CopyButton } from "@/features/chat/MessageActions"
@@ -61,6 +62,8 @@ export function Answer({ turn, chatId, parts, stats, running, isLast }: {
         if ("reasoning" in item)
           return <Reasoning key={item.index} text={item.reasoning} streaming={running && item.last === lastIndex}
                             interrupted={!running && turn.status !== "completed"} defaultOpen={prefs.expandReasoning} />
+        if ("memory" in item)
+          return <MemoryNote key={item.memory.id || item.index} part={item.memory} />
         if ("tools" in item)
           return <div key={item.tools[0].id || item.index} className={inPanel}><ToolGroup parts={item.tools} defaultOpen={prefs.expandTools} /></div>
         const { part, index: i } = item

@@ -306,3 +306,14 @@ export interface SkillInstallResult {
   choices: { name: string; folder: string; description: string }[]
   skills: Skill[]
 }
+
+/** Something the user asked Atlas to remember, and the chat that saved it (GET /memories). */
+export interface SavedMemory {
+  id: number
+  text: string
+  chat_id: string
+  chat_title: string
+  /** The memory this one updated, if any. */
+  replaces: number | null
+  created_at: number
+}

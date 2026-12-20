@@ -101,6 +101,7 @@ class AtlasToolSettings(StrictModel):
     run_skill: bool = True  # agent/tools/run_skill.py
     calculate: bool = True  # agent/tools/maths/
     dates: bool = True
+    remember: bool = True  # agent/chats/memory.py: saves what the user asks to be remembered
 
 
 class ToolsSettings(StrictModel):

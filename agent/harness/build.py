@@ -14,6 +14,7 @@ from typing import Any
 
 from strands_harness import build_system_prompt, create_harness
 
+from agent.chats.memory import Memory
 from agent.chats.snapshots import Snapshots
 from agent.config import dirs
 from agent.config.settings import Settings
@@ -92,6 +93,7 @@ def build_agent(
     taint: Taint | None = None,
     uploads: Iterable[Path | str] = (),
     request: str = "",
+    memory: Memory | None = None,
 ) -> Any:
     """Build one Strands `Agent` for one turn.
 
@@ -109,6 +111,7 @@ def build_agent(
         taint: whether outside content is in the chat (safety/taint.py); a fresh one if not given.
         uploads: the files the user attached to this chat: changing or deleting one asks.
         request: the user's message, for the done check (what it asked to be made).
+        memory: the turn's view of memory (chats/memory.py): its `remember` tool and the memories shown.
     """
     workspace_dir = dirs.workspace(settings, chat_id)
     taint = taint or Taint()
@@ -146,7 +149,8 @@ def build_agent(
                                # Not offered without a key: a tool that only fails wastes a turn.
                                *(web_tools(dirs.data_dir(settings)) if read_key(dirs.data_dir(settings)) else []),
                                *maths_tools(),
-                               *skill_run_tools(ctx, dirs.skills_dir(settings), lambda: {s["name"] for s in skills}))
+                               *skill_run_tools(ctx, dirs.skills_dir(settings), lambda: {s["name"] for s in skills}),
+                               *([memory.tool()] if memory else []))
                    if t.tool_name in enabled]
     instructions = _compose_instructions(settings, chat_id, _tool_sources(
         [t.tool_name for t in atlas_tools], [s["name"] for s in skills], list(tools or [])))
@@ -158,6 +162,8 @@ def build_agent(
         skills=[s["path"] for s in skills] or False,
         tools=[*atlas_tools, *(tools or [])],
         builtin_tools={"*": False},
+        # Atlas's own memory, branch-aware; the harness's flat one stays off (MEMORY_OFF).
+        plugins=[memory.plugin()] if memory and "remember" in enabled else [],
         # The four off-switches, together. Any one of them alone is not enough.
         **MEMORY_OFF,
         conversation_manager=build_conversation_manager(settings),

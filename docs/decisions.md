@@ -68,11 +68,23 @@ and `dates` (the model added five amounts in its head and was off by 60).
 removed (2026-11-14): a 2B model is worse with thinking off, and the guess saved
 seconds at that cost. The composer toggle is the only control.
 
-**Memory is off, with all four switches.** The harness's memory is a flat
+**The harness's memory is off, with all four switches.** It is a flat
 folder keyed by nothing, injected every turn: a fact from one branch of a chat
 leaked into another. `memory`, `context_manager`, `background_tasks` and
 `builtin_plugins` must all be off (`background_tasks` alone still put a tool in
 every request). Test isolation on bytes on disk, never on answers.
+
+**Atlas's own memory follows the chat tree (2026-12-20).** A memory is a row tied
+to the turn whose `remember` call saved it (`agent/chats/memory.py`). In its chat it
+is seen only below that turn, so a retried or edited branch keeps what it learned to
+itself; other chats see memories from completed turns on their chat's selected path.
+Edits and deletes take memories with their turns (a cascade); an update hides the
+old memory only where both are seen. Saved only when the user asks (`remember`, no
+extraction call: one model slot, and a 4B model would save noise), never from a
+tainted chat (memory crosses into every chat), never exported (a file could plant
+them). Shown through Strands' MemoryManager, folded into the message for that call
+only: never in the history or a snapshot. The UI shows "Memory saved" / "Memory
+updated" in the answer; Settings > Memory lists and deletes them.
 
 **Old tool results become stubs, nothing is summarised.** Near the window,
 earlier turns' tool results are replaced by a one-line stub, oldest first; the
