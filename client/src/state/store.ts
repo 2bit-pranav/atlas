@@ -388,7 +388,7 @@ class Store {
     if (!text.trim() && !shown.length && !this.beforeSend) return false
     this.set({ pending: {
       id: "pending", parent_id: null, user_text: text, files: shown, refs: [], status: "running",
-      created_at: Date.now() / 1000, render: [], stats: null, error: null, version: 1, versions: [],
+      created_at: Date.now(), render: [], stats: null, error: null, version: 1, versions: [],
     } })
     try {
       await this.beforeSend?.()

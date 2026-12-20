@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { FileText, Plug, Sparkles, Wrench } from "lucide-react"
 
 import * as api from "@/api/client"
-import { useAtlas } from "@/state/store"
+import { atlas, useAtlas } from "@/state/store"
 import type { ChatFile, WorkspaceFile } from "@/api/types"
 import { cn } from "@/lib/cn"
 
@@ -35,8 +35,10 @@ export function useMentionables(chatId: string | null, active: boolean): Mention
   const settings = useAtlas((s) => s.settings)
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   useEffect(() => {
-    if (!active || !chatId) return
-    api.listWorkspace(chatId).then(setFiles).catch(() => setFiles([]))
+    if (!active) return
+    // Skills and MCP servers change on their own pages; read them fresh each time the menu opens.
+    void atlas.refreshSettings()
+    if (chatId) api.listWorkspace(chatId).then(setFiles).catch(() => setFiles([]))
   }, [active, chatId])
 
   return useMemo(() => {

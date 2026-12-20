@@ -14,7 +14,6 @@ from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 from agent.config import paths
-from agent.config.settings import write_settings
 from agent.integrations.mcp.pool import McpError
 from agent.integrations.mcp.registry import search_registry
 from agent.integrations.skills import requirements as skill_requirements
@@ -25,6 +24,7 @@ from agent.integrations.skills.installer import (
     install_zip,
     preview_or_install,
 )
+from server.services.settings_service import save
 
 
 class InstallSkill(BaseModel):
@@ -96,15 +96,9 @@ def register(app: FastAPI, state: Any) -> None:
 
     @api.put("/skills/{folder}")
     async def toggle_skill(folder: str, body: Toggle) -> list[dict[str, Any]]:
-        import json
-
-        on_disk = json.loads(state.settings_path.read_text(encoding="utf-8"))
-        disabled = set(on_disk.setdefault("skills", {}).get("disabled") or [])
+        disabled = set(state.settings.skills.disabled)
         (disabled.discard if body.enabled else disabled.add)(folder)
-        on_disk["skills"]["disabled"] = sorted(disabled)
-        write_settings(state.settings_path, on_disk)
-        state.settings = state.settings.model_copy(
-            update={"skills": state.settings.skills.model_copy(update={"disabled": sorted(disabled)})})
+        await save(state, {"skills.disabled": sorted(disabled)})
         return skills()
 
     @api.delete("/skills/{folder}")

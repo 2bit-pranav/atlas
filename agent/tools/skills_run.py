@@ -26,7 +26,7 @@ from typing import Any
 from strands import tool
 
 from agent.platform.windows_shell import _venv_first
-from agent.tools.documents.tool import _failed
+from agent.tools.result import error
 
 #: File types a script argument names, so "report.pdf:1-3" and "sales.xlsx:Mar" are paths.
 SUFFIXES = {".pdf", ".docx", ".doc", ".xlsx", ".xlsm", ".xls", ".csv", ".txt", ".md", ".pptx", ".json", ".html"}
@@ -101,16 +101,16 @@ def skill_run_tools(skills_dir: Path, enabled: Callable[[], set[str]], workspace
         """
         args = [str(a) for a in (args or [])][:60]
         if skill not in enabled():
-            return _failed(f"no enabled skill {skill!r}. Load a skill first with the skills tool.")
+            return error(f"no enabled skill {skill!r}. Load a skill first with the skills tool.")
         folder = skills_dir / skill / "scripts"
         asked = script
         if not _SCRIPT.match(script) or not (folder / script).is_file():
             have = sorted(p.name for p in folder.glob("*.py")) if folder.is_dir() else []
             script = near(script, have) or ""
             if not script:
-                return _failed(f"{skill} has no script {asked!r}. Its scripts: {', '.join(have) or 'none'}.")
+                return error(f"{skill} has no script {asked!r}. Its scripts: {', '.join(have) or 'none'}.")
         if any(len(a) > 1000 for a in args):
-            return _failed("an argument is too long")
+            return error("an argument is too long")
         # Paths as the policy checked them (`Scope.place_new`): a bare name in the workspace, a path
         # with a folder in the workspace or the allowed folders.
         for i, raw, spec, _ in path_args(args):
@@ -122,7 +122,7 @@ def skill_run_tools(skills_dir: Path, enabled: Callable[[], set[str]], workspace
         if script != asked:
             output = f"(There is no {asked}; ran {script}.)\n{output}"
         if code != 0:
-            return _failed(f"{script} {'did not finish' if code is None else f'failed (exit {code})'}: {output or 'no output'}")
+            return error(f"{script} {'did not finish' if code is None else f'failed (exit {code})'}: {output or 'no output'}")
         return output or f"{script} finished."
 
     return [run_skill]

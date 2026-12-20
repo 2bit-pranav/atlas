@@ -29,11 +29,7 @@ from agent.ingest.store import Store
 from agent.tools.documents.base import DocumentError
 from agent.tools.documents.create import create
 from agent.tools.documents.references import expand
-
-
-def _failed(message: str) -> dict[str, Any]:
-    """An error result, so the failure counts as one (agent/recovery/ nudges on it)."""
-    return {"status": "error", "content": [{"text": f"Error: {message}"}]}
+from agent.tools.result import error
 
 
 class Drafts(set[Path]):
@@ -103,9 +99,9 @@ def document_tools(workspace: Path, shown: Callable[[Path], str], resolve: Calla
             info = create(target, content, title or None, base=workspace,
                           asset=lambda ref: store.asset(chat, ref))
         except DocumentError as exc:
-            return _failed(str(exc))
+            return error(str(exc))
         except Exception as exc:  # noqa: BLE001 - the model needs words, not a traceback
-            return _failed(f"could not create {target.name}: {type(exc).__name__}: {exc}")
+            return error(f"could not create {target.name}: {type(exc).__name__}: {exc}")
         if drafts is not None:
             drafts.add(target)
         missing = info.pop("missing_images", [])

@@ -82,10 +82,9 @@ def require(*names: str) -> tuple[Any, ...]:
 def resolve(path: str) -> Path:
     """An input file's path. An absolute path as is. A relative one is looked
     for where the command runs (the chat's workspace), then in each allowed
-    folder (`$ATLAS_FOLDERS`, the same rule as Atlas's file tools), then in
-    each chat folder under ./data/chats. A bare name found nowhere is looked
-    up by name in the allowed folders (`find_by_name`); else returned
-    unchanged."""
+    folder (`$ATLAS_FOLDERS`, the same rule as Atlas's file tools). A bare
+    name found nowhere is looked up by name in the allowed folders
+    (`find_by_name`); else returned unchanged."""
     import os
 
     path = unquote(path)
@@ -96,12 +95,6 @@ def resolve(path: str) -> Path:
     for folder in folders:
         if (folder / path).exists():
             return folder / path
-    here = Path.cwd() / "data" / "chats"
-    if here.is_dir():
-        for chat in here.iterdir():
-            target = chat / path
-            if target.exists():
-                return target
     if candidate.parent == Path(".") and (found := find_by_name(candidate.name, folders)) is not None:
         return found
     return candidate

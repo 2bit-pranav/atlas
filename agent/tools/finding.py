@@ -23,6 +23,7 @@ from typing import Any
 from strands import tool
 
 from agent.safety.scope import Scope
+from agent.tools.result import error
 
 #: Folders never searched: tool caches, version control, app data. Hidden ones too.
 SKIP = {"node_modules", "__pycache__", "venv", "site-packages", "appdata", "$recycle.bin",
@@ -183,11 +184,11 @@ def finding_tools(scope: Scope, resolve: Callable[[str], Path], shown: Callable[
         """
         words, kinds = _words(query), _kinds(kind)
         if not words and not kinds:
-            return "Give find_files some words from the file's name or contents, e.g. query=\"october expenses\"."
+            return error("give find_files some words from the file's name or contents, e.g. query=\"october expenses\".")
         bases = roots(path)
         missing = [b for b in bases if not b.is_dir()]
         if path and missing:
-            return f"Error: there is no folder {shown(missing[0])}. Call list_folder() to see the folders."
+            return error(f"there is no folder {shown(missing[0])}. Call list_folder() to see the folders.")
         ranked = rank(scope, bases, query, kind, store)
         found = dict(ranked)
         if not found:
@@ -218,8 +219,8 @@ def finding_tools(scope: Scope, resolve: Callable[[str], Path], shown: Callable[
         depth = max(1, min(int(depth or 2), 4))
         bases = roots(path)
         if path and not bases[0].is_dir():
-            return (f"Error: {shown(bases[0])} is not a folder. Call list_folder() to see the folders, or "
-                    "find_files to find a file by name.")
+            return error(f"{shown(bases[0])} is not a folder. Call list_folder() to see the folders, or "
+                         "find_files to find a file by name.")
         lines: list[str] = []
 
         def tree(folder: Path, level: int, indent: str) -> None:

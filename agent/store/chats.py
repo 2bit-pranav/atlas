@@ -399,9 +399,11 @@ class ChatStore:
         ids = {t["id"]: new_id() for t in turns}
         now = _now()
         statements: list[tuple[str, tuple]] = [(
-            "INSERT INTO chats(id, title, selected_root, created_at, updated_at) VALUES(?,?,?,?,?)",
+            """INSERT INTO chats(id, title, selected_root, source, page_url, page_title, tainted,
+                                 created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?)""",
             (new_chat, chat.get("title") or "Imported chat", ids.get(chat.get("selected_root")),
-             chat.get("created_at") or now, now))]
+             chat.get("source") or "web", chat.get("page_url") or "", chat.get("page_title") or "",
+             int(bool(chat.get("tainted"))), chat.get("created_at") or now, now))]
         for t in turns:  # created_at order, so a parent is always inserted first
             statements.append((
                 """INSERT INTO turns(id, chat_id, parent_turn_id, user_text, files_json,

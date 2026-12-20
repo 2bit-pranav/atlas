@@ -15,27 +15,37 @@ import type { Part, RunEvent, TurnStats } from "@/api/types"
 export interface LiveTurn {
   parts: Part[]
   stats: TurnStats
-  callMark: number
+  callMark: [count: number, textLength: number]
   retries: number
 }
 
 export const emptyLive = (contextSize = 0): LiveTurn => ({
   parts: [],
   stats: { context_size: contextSize },
-  callMark: 0,
+  callMark: [0, 0],
   retries: 0,
 })
 
 export function fold(live: LiveTurn, event: RunEvent): void {
   const parts = live.parts
   switch (event.type) {
-    case "call_start":
-      live.callMark = parts.length
+    case "call_start": {
+      // The call's first delta may merge into the last part, so its text length is kept too.
+      const last = parts[parts.length - 1]
+      live.callMark = [parts.length, last && "text" in last ? last.text.length : 0]
       return
-    case "model_retry":
+    }
+    case "model_retry": {
       // The discarded attempt already streamed; cut back to where it began.
-      parts.length = live.callMark
+      const [count, textLength] = live.callMark
+      parts.length = count
+      const last = parts[count - 1]
+      if (last && "text" in last) parts[count - 1] = { ...last, text: last.text.slice(0, textLength) }
       live.retries += 1
+      return
+    }
+    case "notice":
+      parts.push({ kind: "notice", level: event.level, text: event.text })
       return
     case "resumed":
       for (let i = 0; i < parts.length; i++) {

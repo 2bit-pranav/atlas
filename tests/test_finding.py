@@ -73,6 +73,13 @@ def test_nothing_found_says_where_it_looked_and_not_the_web(tree) -> None:
     assert "No file matching" in out and "web" in out
 
 
+def test_a_missing_folder_is_an_error_result(tree) -> None:
+    ws, docs = tree
+    find, ls = _find(ws, docs)
+    for out in (find(query="x", path=str(docs / "nope")), ls(path=str(docs / "nope")), find(query="")):
+        assert out["status"] == "error"
+
+
 def test_list_folder_is_a_tree_with_counts_past_the_depth(tree) -> None:
     ws, docs = tree
     _, ls = _find(ws, docs)

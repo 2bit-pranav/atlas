@@ -21,9 +21,7 @@ from typing import Any
 
 from strands import tool
 
-
-def _failed(message: str) -> dict[str, Any]:
-    return {"status": "error", "content": [{"text": f"Error: {message}"}]}
+from agent.tools.result import error
 
 
 class _SHFILEOPSTRUCTW(ctypes.Structure):
@@ -63,22 +61,22 @@ def file_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str],
         """
         target = resolve(path)
         if not target.exists():
-            return _failed(f"no file or folder {target.name} at {shown(target)}.")
+            return error(f"no file or folder {target.name} at {shown(target)}.")
         try:
             recycle(target)
         except OSError as exc:
-            return _failed(f"could not delete {target.name}: {exc}")
+            return error(f"could not delete {target.name}: {exc}")
         return f"Moved {shown(target)} to the Recycle Bin. The user can restore it from there."
 
     def _pair(path: str, destination: str) -> tuple[Path, Path] | dict[str, Any]:
         source, target = resolve(path), target_of(destination)
         if not source.exists():
-            return _failed(f"no file or folder {source.name} at {shown(source)}. find_files can find it.")
+            return error(f"no file or folder {source.name} at {shown(source)}. find_files can find it.")
         if target.is_dir():                       # into a folder, keeping the name
             target = target / source.name
         if target.exists():
             # Never over another file: that would lose it with no way back.
-            return _failed(f"{shown(target)} already exists. Choose another name; nothing was changed.")
+            return error(f"{shown(target)} already exists. Choose another name; nothing was changed.")
         target.parent.mkdir(parents=True, exist_ok=True)
         return source, target
 
@@ -97,7 +95,7 @@ def file_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str],
         try:
             (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
         except OSError as exc:
-            return _failed(f"could not copy {source.name}: {exc}")
+            return error(f"could not copy {source.name}: {exc}")
         return f"Copied {shown(source)} to {shown(target)}."
 
     @tool(name="move_file")
@@ -115,7 +113,7 @@ def file_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str],
         try:
             shutil.move(str(source), str(target))
         except OSError as exc:
-            return _failed(f"could not move {source.name}: {exc}")
+            return error(f"could not move {source.name}: {exc}")
         return f"Moved {shown(source)} to {shown(target)}."
 
     return [delete_file, copy_file, move_file]

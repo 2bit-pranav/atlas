@@ -24,6 +24,7 @@ from strands import tool
 from agent.ingest.store import PENDING, Store, kind_of
 from agent.tools.documents.references import TABLE_HINT
 from agent.tools.reading import budget, copy_hint
+from agent.tools.result import error
 
 #: A document this short is shown whole when no pages/section is asked for.
 SHORT_PAGES = 5
@@ -39,9 +40,6 @@ SHEET_ROWS = 30
 FORBIDDEN = re.compile(r"\b(insert|update|delete|drop|create|alter|attach|detach|copy|install|load|"
                        r"export|import|call|pragma|set|reset|merge|truncate|checkpoint|vacuum)\b", re.I)
 
-
-def _failed(message: str) -> dict[str, Any]:
-    return {"status": "error", "content": [{"text": f"Error: {message}"}]}
 
 
 def parse_pages(spec: str, total: int) -> list[int]:
@@ -95,7 +93,7 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
             # The model searched without naming the file; with one such file there is no doubt.
             only = [p for p in workspace.glob("*") if p.is_file() and kind_of(p) == kind]
             if len(only) != 1:
-                return _failed(f"say which file: path is empty and the workspace has {len(only)} .{kind} files.")
+                return error(f"say which file: path is empty and the workspace has {len(only)} .{kind} files.")
             path = only[0].name
         if kind == "pdf" and path.lower().startswith(("http://", "https://")):
             from skills._shared import LinkError, save_link
@@ -103,26 +101,26 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
             try:
                 target, _ = save_link(path, ".pdf", b"%PDF", "PDF", workspace)
             except LinkError as exc:
-                return _failed(str(exc))
+                return error(str(exc))
             if on_taint is not None:
                 on_taint()  # a web document can carry instructions, like a web page
         elif "://" in path:
             # file:// would bypass the access check, which reads paths, not links.
-            return _failed("give the file's path, not a link (only http(s) links are downloaded)")
+            return error("give the file's path, not a link (only http(s) links are downloaded)")
         else:
             target = resolve(path)
         actual = kind_of(target)
         if actual != kind:
-            return _failed(f"{target.name} is not a .{kind} file.")
+            return error(f"{target.name} is not a .{kind} file.")
         if not target.is_file():
             names = sorted(p.name for p in workspace.glob("*") if p.is_file() and not p.name.startswith("."))
-            return _failed(f"no file {target.name}. Files in your workspace: {', '.join(names) or 'none'}.")
+            return error(f"no file {target.name}. Files in your workspace: {', '.join(names) or 'none'}.")
         sha = store.submit(target, chat)
         e = store.wait(sha, lambda e: e["status"] != "queued", WAIT_TEXT) if sha else None
         if e is None:
-            return _failed(f"{target.name} is still being read; try again in a moment.")
+            return error(f"{target.name} is still being read; try again in a moment.")
         if e["status"] == "failed":
-            return _failed(f"{target.name} could not be read: {e['error']}")
+            return error(f"{target.name} could not be read: {e['error']}")
         return target, e
 
     @tool(name="read_pdf")
@@ -161,7 +159,7 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
         if pages.strip():
             wanted = parse_pages(pages, total)
             if not wanted:
-                return _failed(f"no pages in {pages!r}; {name} has {total} pages.")
+                return error(f"no pages in {pages!r}; {name} has {total} pages.")
         else:
             wanted = list(range(1, total + 1)) if total <= SHORT_PAGES else [1]
         store.want(sha, wanted)
@@ -221,7 +219,7 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
             chosen = [b for b in blocks if (b["section"] or "") == s or (b["section"] or "").startswith(s + ".")]
             if not chosen:
                 known = ", ".join(o["section"] for o in outline) or "none (no headings)"
-                return _failed(f"no section {s!r} in {name}. Sections: {known}.")
+                return error(f"no section {s!r} in {name}. Sections: {known}.")
             head = f"{name}: section {s}"
         else:
             chosen, head = blocks, f"{name}"
@@ -279,8 +277,10 @@ def doc_read_tools(store: Store, chat: str, resolve: Callable[[str], Path], work
         target_sheet = sheet or (names[0] if names else "")
         if target_sheet not in names:
             # The exact retry: after a bare "no sheet" the model dropped the path too (2026-11-05).
-            return _failed(f"no sheet {sheet!r} in {name}. {listing}. Next: read_file(path=\"{path or name}\", "
+            return error(f"no sheet {sheet!r} in {name}. {listing}. Next: read_file(path=\"{path or name}\", "
                            f"at=\"{names[0] if names else ''}\")")
+        if range.strip() and _cells(range) is None:
+            return error(f"{range!r} is not a range like A1:D20.")
         return (f"{name}: " + _grid(target, target_sheet, range) + "\n\n"
                 + copy_hint(name, f'SELECT <column>, SUM(<number column>) FROM "{target_sheet}" GROUP BY <column>'))
 
@@ -333,8 +333,6 @@ def _grid(path: Path, sheet: str, spec: str) -> str:
     from agent.ingest.parse import cell_text, column
 
     bounds = _cells(spec) if spec.strip() else None
-    if spec.strip() and bounds is None:
-        return f"Error: {spec!r} is not a range like A1:D20."
     book = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
     try:
         ws = book[sheet]
@@ -453,7 +451,7 @@ def _query(path: Path, sql: str, names: list[str], sheet: str = "") -> Any:
     try:
         header, result, coerced = xlsx_rows(path, sql, sheet)
     except QueryError as exc:
-        return _failed(str(exc))
+        return error(str(exc))
     # A total that silently skipped "n/a" cells is a confidently wrong number: say so.
     note = (f"\nNote: {coerced} cell{'s' * (coerced != 1)} in number columns held text (like \"n/a\") "
             "and counted as empty." if coerced else "")
@@ -509,7 +507,7 @@ def query_csv(path: Path, sql: str) -> Any:
     try:
         return _rows_text(*csv_rows(path, sql))
     except QueryError as exc:
-        return _failed(str(exc))
+        return error(str(exc))
 
 
 def _numeric(values: list[Any]) -> bool:

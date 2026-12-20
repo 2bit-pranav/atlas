@@ -11,6 +11,8 @@ from collections.abc import Callable
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import Any
 
+from agent.tools.result import error
+
 #: Larger exponents or values are refused: `9 ** 9 ** 9` would hang the backend.
 _MAX_EXPONENT = 1000
 
@@ -168,7 +170,7 @@ def _result(expression: str, functions: dict[str, Callable[..., Any]]) -> dict[s
         try:
             value = _Evaluator(functions).run(_tidy(expression))
         except MathError as exc:
-            return {"status": "error", "content": [{"text": f"Error: {exc}. Expression: {expression}"}]}
+            return error(f"{exc}. Expression: {expression}")
     return {"status": "success", "content": [{"text": f"{expression} = {_show(value)}"}]}
 
 

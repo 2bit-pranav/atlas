@@ -1,0 +1,66 @@
+[
+  {
+    "name": "text and reasoning deltas merge",
+    "events": [
+      {"type": "call_start"},
+      {"type": "thinking_delta", "text": "Let me "},
+      {"type": "thinking_delta", "text": "look."},
+      {"type": "text_delta", "text": "The total "},
+      {"type": "text_delta", "text": "is 42."}
+    ],
+    "parts": [
+      {"kind": "reasoning", "text": "Let me look."},
+      {"kind": "text", "text": "The total is 42."}
+    ]
+  },
+  {
+    "name": "a retried call is cut back to where it began",
+    "events": [
+      {"type": "call_start"},
+      {"type": "text_delta", "text": "First."},
+      {"type": "call_start"},
+      {"type": "text_delta", "text": "Half an answ"},
+      {"type": "model_retry", "reason": "empty", "attempt": 1, "of": 2},
+      {"type": "text_delta", "text": "Second."}
+    ],
+    "parts": [
+      {"kind": "text", "text": "First.Second."}
+    ]
+  },
+  {
+    "name": "a resume supersedes the earlier answer",
+    "events": [
+      {"type": "call_start"},
+      {"type": "text_delta", "text": "I could not do it."},
+      {"type": "resumed", "reason": "not done"},
+      {"type": "call_start"},
+      {"type": "text_delta", "text": "Done."}
+    ],
+    "parts": [
+      {"kind": "superseded", "text": "I could not do it."},
+      {"kind": "text", "text": "Done."}
+    ]
+  },
+  {
+    "name": "tools, an approval and a notice",
+    "events": [
+      {"type": "call_start"},
+      {"type": "tool_start", "id": "t1", "name": "read_file", "args": {}, "at": 1000},
+      {"type": "tool_args_delta", "id": "t1", "name": "read_file", "args": {"path": "a.pdf"}},
+      {"type": "tool_end", "id": "t1", "name": "read_file", "status": "success", "text": "ok", "at": 1250},
+      {"type": "tool_start", "id": "t2", "name": "delete_file", "args": {"path": "b.csv"}, "at": 2000},
+      {"type": "approval_request", "id": "a1", "kind": "tool", "command": "delete b.csv", "folder": null, "access": null, "chat": false, "expires_at": 99},
+      {"type": "approval_result", "id": "a1", "decision": "denied"},
+      {"type": "tool_end", "id": "t2", "name": "delete_file", "status": "error", "text": "denied", "at": 2100},
+      {"type": "notice", "level": "warning", "text": "Instructions found in a.pdf were not followed."},
+      {"type": "text_delta", "text": "I left b.csv alone."}
+    ],
+    "parts": [
+      {"kind": "tool", "id": "t1", "name": "read_file", "args": {"path": "a.pdf"}, "status": "success", "text": "ok", "started": 1000, "ms": 250},
+      {"kind": "tool", "id": "t2", "name": "delete_file", "args": {"path": "b.csv"}, "status": "error", "text": "denied", "started": 2000, "ms": 100},
+      {"kind": "approval", "id": "a1", "request": "tool", "command": "delete b.csv", "folder": null, "access": null, "chat": false, "status": "denied", "expires_at": 99},
+      {"kind": "notice", "level": "warning", "text": "Instructions found in a.pdf were not followed."},
+      {"kind": "text", "text": "I left b.csv alone."}
+    ]
+  }
+]

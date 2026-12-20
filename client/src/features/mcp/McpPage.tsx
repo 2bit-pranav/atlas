@@ -7,7 +7,7 @@
  * are set one by one rather than only per server.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   ChevronDown, Cloud, HardDrive, Loader2, Plug, Plus, RefreshCw, Search, Trash2,
 } from "lucide-react"
@@ -321,7 +321,6 @@ function Registry({ onPick }: { onPick: (server: RegistryServer, option: Registr
     }
   }
 
-  const sorted = useMemo(() => results ?? [], [results])
 
   return (
     <div className="mt-10">
@@ -347,7 +346,7 @@ function Registry({ onPick }: { onPick: (server: RegistryServer, option: Registr
       {error && <Notice tone="error">{error}</Notice>}
       {results && results.length === 0 && <p className="mt-4 text-xs text-muted-foreground">Nothing found.</p>}
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {sorted.map((server) => (
+        {(results ?? []).map((server) => (
           <div key={server.name} className="flex flex-col rounded-xl border bg-card p-3.5">
             <div className="flex items-baseline gap-2">
               <span className="truncate text-sm font-medium">{server.title}</span>

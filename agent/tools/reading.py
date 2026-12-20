@@ -16,6 +16,8 @@ from typing import Any
 
 from strands import tool
 
+from agent.tools.result import error
+
 #: A read's budget at least: about 1,500 tokens, the same as the skill readers (skills/_shared.py).
 MAX_CHARS = 6000
 #: A read shows up to this share of the context: a fixed ~1,500 tokens, sized for Gemma E2B, made a
@@ -39,9 +41,6 @@ MAX_LINE = 400
 IMAGES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp"}
 MAX_IMAGE = 10 * 1024 * 1024
 
-
-def _failed(message: str) -> dict[str, Any]:
-    return {"status": "error", "content": [{"text": f"Error: {message}"}]}
 
 
 def _decode(data: bytes) -> str | None:
@@ -134,7 +133,7 @@ def read_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str], vis
     does (`placement.locate`)."""
 
     def _missing(target: Path) -> dict[str, Any]:
-        return _failed(f"no file {target.name} at {shown(target)}. Name a file in your workspace, "
+        return error(f"no file {target.name} at {shown(target)}. Name a file in your workspace, "
                        "or give its full path.")
 
     @tool(name="read_text")
@@ -155,20 +154,20 @@ def read_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str], vis
         """
         target = resolve(path)
         if target.suffix.lower() in IMAGES:
-            return _failed(f"{target.name} is an image, not text.")
+            return error(f"{target.name} is an image, not text.")
         if DOCUMENTS.get(target.suffix.lower()) is not None:
-            return _failed(f"{target.name} is a document, not a text file.")
+            return error(f"{target.name} is a document, not a text file.")
         if not target.is_file():
             return _missing(target)
         if sql.strip():
             if target.suffix.lower() != ".csv":
-                return _failed(f"sql works on a .csv; {target.name} is not one. Use search or start_line.")
+                return error(f"sql works on a .csv; {target.name} is not one. Use search or start_line.")
             from agent.tools.doc_reading import query_csv
 
             return query_csv(target, sql)
         text = _decode(target.read_bytes())
         if text is None:
-            return _failed(f"{target.name} is a binary file, not text, and not a type Atlas reads.")
+            return error(f"{target.name} is a binary file, not text, and not a type Atlas reads.")
         lines = text.splitlines()
         if search.strip():
             return _search(target.name, lines, search)
@@ -187,19 +186,19 @@ def read_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str], vis
         target = resolve(path)
         fmt = IMAGES.get(target.suffix.lower())
         if fmt is None:
-            return _failed(f"{target.name} is not an image (.png, .jpg, .jpeg, .gif, .webp). "
+            return error(f"{target.name} is not an image (.png, .jpg, .jpeg, .gif, .webp). "
                            "Use read_text for text files.")
         if not vision:
-            return _failed("this model cannot see images.")
+            return error("this model cannot see images.")
         if not target.is_file():
             # A guessed name: say which images there are, so the next call is right.
             there = sorted(p.name for p in workspace.iterdir() if p.suffix.lower() in IMAGES) if workspace and workspace.is_dir() else []
             if there:
-                return _failed(f"no image {target.name}. Images in your workspace: "
+                return error(f"no image {target.name}. Images in your workspace: "
                                + ", ".join(f'"{n}"' for n in there[:10]) + ".")
             return _missing(target)
         if target.stat().st_size > MAX_IMAGE:
-            return _failed(f"{target.name} is larger than {MAX_IMAGE // 1024 // 1024} MB.")
+            return error(f"{target.name} is larger than {MAX_IMAGE // 1024 // 1024} MB.")
         return {"status": "success", "content": [{"image": {"format": fmt, "source": {"bytes": target.read_bytes()}}}]}
 
     return [read_text, read_image]

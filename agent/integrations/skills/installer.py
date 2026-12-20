@@ -93,13 +93,11 @@ def parse_source(text: str) -> Source:
 
     target, skills, rest = None, [], iter(words)
     for word in rest:
-        if word in ("--skill", "-s"):
-            name = next(rest, "")
+        if word in ("--skill", "-s") or word.startswith("--skill="):
+            name = word.split("=", 1)[1] if "=" in word else next(rest, "")
             if not _SKILL_NAME.match(name):
                 raise SkillError(f"not a skill name: {name!r}")
             skills.append(name)
-        elif word.startswith("--skill="):
-            skills.append(word.split("=", 1)[1])
         elif word.startswith("-"):
             continue  # flags meant for the npx installer (agent selection, -g, ...)
         elif target is None:

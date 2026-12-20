@@ -14,19 +14,16 @@ from fastapi import HTTPException
 from agent.config import paths
 from agent.config.settings import (
     TIERS,
-    SettingsError,
     changed_restart_keys,
     flatten,
     parse_settings,
-    set_path,
-    write_settings,
 )
 from agent.integrations.skills.catalog import SkillManager
 from agent.model import server as llama
 from agent.runtime.memory import MemoryManager
 from agent.tools.manager import ToolManager
 from agent.tools.web import read_key, write_key
-from server.services.settings_service import _launched_restart_values, _live_settings
+from server.services.settings_service import _launched_restart_values, save
 
 
 def register(api: Any, state: Any) -> Any:
@@ -66,23 +63,7 @@ def register(api: Any, state: Any) -> Any:
 
     @api.put("/settings")
     async def put_settings(patch: dict[str, Any]) -> dict[str, Any]:
-        """Write any key. LIVE keys apply on the next turn; RESTART keys are
-        saved to settings.json and take effect at the next `atlas start`."""
-        unknown = sorted(k for k in patch if k not in TIERS)
-        if unknown:
-            raise HTTPException(422, f"unknown setting(s): {unknown}")
-        on_disk = json.loads(state.settings_path.read_text(encoding="utf-8"))
-        for dotted, value in patch.items():
-            set_path(on_disk, dotted, value)
-        try:
-            write_settings(state.settings_path, on_disk)
-        except SettingsError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        state.settings = _live_settings(on_disk, state.boot)
-        # Servers whose arguments hold {atlas:folders} reconnect with the new list.
-        await asyncio.to_thread(state.mcp.set_settings, state.settings)
-        if any(k.startswith("access.") for k in patch):
-            state.index.wake()   # new folders are indexed now, not in ten minutes
+        await save(state, patch)
         return settings_view()
 
     # ------------------------------------------------------------- models --

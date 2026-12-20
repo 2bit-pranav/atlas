@@ -29,6 +29,8 @@ from urllib.parse import unquote, urlparse
 import httpx
 from strands import tool
 
+from agent.tools.result import error
+
 API = "https://api.exa.ai"
 TOOLS = ("web_search", "read_url")
 MAX_QUERY = 300
@@ -66,9 +68,6 @@ def write_key(data_dir: Path, key: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(key.strip(), encoding="utf-8")
 
-
-def _failed(message: str) -> dict[str, Any]:
-    return {"status": "error", "content": [{"text": f"Error: {message}"}]}
 
 
 def _site(url: str) -> str:
@@ -205,9 +204,9 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
         """
         query = query.strip()
         if not query:
-            return _failed("give web_search a query: a few words that describe what to find.")
+            return error("give web_search a query: a few words that describe what to find.")
         if why := query_refusal(query):
-            return _failed(why)
+            return error(why)
         body: dict[str, Any] = {"query": query, "type": "auto", "numResults": ASK_FOR,
                                 "contents": {"highlights": {"query": query, "maxCharacters": HIGHLIGHT_CHARS}}}
         if recent:
@@ -215,7 +214,7 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
             body["contents"]["maxAgeHours"] = 0
         got = post("/search", body)
         if isinstance(got, str):
-            return _failed(got)
+            return error(got)
         results = shape_results(got.get("results") or [])
         if not results:
             return (f"Nothing relevant found for {query!r}{' in the last 30 days' if recent else ''}. Try other "
@@ -246,11 +245,11 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
         """
         url = url.strip()
         if why := url_refusal(url):
-            return _failed(why)
+            return error(why)
         if urlparse(url).path.lower().endswith(".pdf"):
-            return _failed(f'that is a PDF: read it with read_file(path="{url}").')
+            return error(f'that is a PDF: read it with read_file(path="{url}").')
         if question and (why := query_refusal(question)):
-            return _failed(why)
+            return error(why)
         body: dict[str, Any] = {"urls": [url]}
         if question.strip():
             body["highlights"] = {"query": question.strip(), "maxCharacters": MAX_CHARS // 2}
@@ -258,12 +257,12 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
             body["text"] = {"maxCharacters": MAX_CHARS}
         got = post("/contents", body)
         if isinstance(got, str):
-            return _failed(got)
+            return error(got)
         status = next(iter(got.get("statuses") or []), {})
         results = got.get("results") or []
         if status.get("status") == "error" or not results:
             code = (status.get("error") or {}).get("httpStatusCode") or ""
-            return _failed(f"the page could not be read{f' ({code})' if code else ''}. Tell the user; do not "
+            return error(f"the page could not be read{f' ({code})' if code else ''}. Tell the user; do not "
                            "describe what it might say.")
         r = results[0]
         head = f"{str(r.get('title') or _site(url)).strip()} - {_site(url)} ({kind_of(url)}, {_date(r.get('publishedDate'))})"
@@ -274,7 +273,7 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
             return head + "\n" + "\n".join(f'"{p}"' for p in passages) + f"\nSource: {url}"
         text = str(r.get("text") or "").strip()
         if not text:
-            return _failed("the page has no readable text.")
+            return error("the page has no readable text.")
         more = ("\n\n[The page may go on. For a part of it: read_url(url, question=\"what you need\").]"
                 if len(text) >= MAX_CHARS - 50 else "")
         return f"{head}\n{url}\n\n{text}{more}"

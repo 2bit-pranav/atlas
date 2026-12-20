@@ -53,6 +53,7 @@ from agent.tools.pipelines import (
     read_blocks,
 )
 from agent.tools.reading import IMAGES, _decode, copy_hint, read_tools
+from agent.tools.result import error
 
 #: Which reader takes which file; anything else is read as text.
 ROUTE = {".pdf": "read_pdf", ".docx": "read_docx", ".xlsx": "read_xlsx", ".xlsm": "read_xlsx",
@@ -65,9 +66,6 @@ MAP_CHARS = 1200
 _MONEY = re.compile(r"^\s*(?:[$€£₹¥]|[A-Z]{3}\s)?\s*-?\d[\d,]*(?:\.\d+)?\s*(?:[A-Z]{3}|%)?\s*$")
 _LINES = re.compile(r"^\s*(\d+)\s*(?:-\s*(\d*)\s*)?$")
 
-
-def _failed(message: str) -> dict[str, Any]:
-    return {"status": "error", "content": [{"text": f"Error: {message}"}]}
 
 
 def _size(n: int) -> str:
@@ -287,14 +285,14 @@ def read_file_tool(store: Store, chat: str, resolve: Callable[[str], Path], show
     def _fields(raw: str, fields: list[str]) -> Any:
         columns = [" ".join(str(c).split()) for c in fields if str(c).strip()][:MAX_COLUMNS]
         if not columns:
-            return _failed('give the facts to copy, e.g. fields=["vendor", "amount due"]. To combine workbooks '
+            return error('give the facts to copy, e.g. fields=["vendor", "amount due"]. To combine workbooks '
                            'instead: run_skill(skill="xlsx", script="combine_xlsx.py", args=["combined.xlsx", ...]).')
         if ask is None:
-            return _failed("fields cannot be read here.")
+            return error("fields cannot be read here.")
         p = Path(raw.replace("\\", "/"))
         if any(ch in p.name for ch in "*?"):
             if any(ch in str(p.parent) for ch in "*?"):
-                return _failed("a pattern goes in the file name only, e.g. invoices/*.pdf.")
+                return error("a pattern goes in the file name only, e.g. invoices/*.pdf.")
             found = sorted(f for f in resolve(str(p.parent)).glob(p.name) if f.is_file())
         elif (folder := resolve(raw)).is_dir():
             found = sorted(folder.iterdir())
@@ -304,13 +302,13 @@ def read_file_tool(store: Store, chat: str, resolve: Callable[[str], Path], show
             found = [f for f in found if f.is_file() and not f.name.startswith(".")
                      and (kind_of(f) in ("pdf", "docx") or f.suffix.lower() in TEXT_SUFFIXES)]
         if not found:
-            return _failed(f"no PDF, Word or text files in {raw}.")
+            return error(f"no PDF, Word or text files in {raw}.")
         if len(found) > MAX_FILES:
-            return _failed(f"{len(found)} files; at most {MAX_FILES} at once.")
+            return error(f"{len(found)} files; at most {MAX_FILES} at once.")
         try:
             made = extract(ask, [(f.name, read_blocks(store, chat, f)) for f in found], columns)
         except (PipelineError, ModelCallError) as exc:
-            return _failed(str(exc))
+            return error(str(exc))
         rows = made["rows"]
         money = [_money([r[i + 1] for r in rows]) for i in range(len(columns))]
         totals = {c: sum((amount(r[i + 1]) or Decimal(0) for r in rows if r[i + 1]), Decimal(0))
@@ -328,7 +326,7 @@ def read_file_tool(store: Store, chat: str, resolve: Callable[[str], Path], show
         try:
             _atomic(target, build, lambda p: None)
         except OSError as exc:
-            return _failed(f"could not save the table: {exc}")
+            return error(f"could not save the table: {exc}")
         if drafts is not None:
             drafts.add(target)
         table, cut = _fit(["file | " + " | ".join(columns)] + [" | ".join(r) for r in rows])
@@ -349,7 +347,7 @@ def read_file_tool(store: Store, chat: str, resolve: Callable[[str], Path], show
         new, old = resolve(raw), resolve(earlier)
         for t in (new, old):
             if not t.is_file():
-                return _failed(f"no file {t.name} at {shown(t)}.")
+                return error(f"no file {t.name} at {shown(t)}.")
         a, b = properties(old), properties(new)
         props = [f"{k}: {a.get(k, '(none)')} -> {b.get(k, '(none)')}" for k in dict.fromkeys([*a, *b])
                  if a.get(k) != b.get(k)]
@@ -360,14 +358,14 @@ def read_file_tool(store: Store, chat: str, resolve: Callable[[str], Path], show
         try:
             found = changes(read_blocks(store, chat, old), read_blocks(store, chat, new))
         except PipelineError as exc:
-            return _failed(str(exc))
+            return error(str(exc))
         if not found and not props:
             return f"{old.name} and {new.name} have the same content and properties."
         first, last = 1, len(found)
         if at.strip():
             m = _LINES.match(at)
             if not m:
-                return _failed(f'with against, at picks changes by number, e.g. at="41-80", not {at!r}.')
+                return error(f'with against, at picks changes by number, e.g. at="41-80", not {at!r}.')
             first, last = max(1, int(m[1])), min(len(found), int(m[2] or len(found)))
         listed = [f"{i}. {f'[{c['where']}] ' if c['where'] else ''}{change_text(c)}"
                   for i, c in enumerate(found[first - 1:last][:MAX_CHANGES], first)]
@@ -417,15 +415,15 @@ def read_file_tool(store: Store, chat: str, resolve: Callable[[str], Path], show
         if at.strip():
             part = _part(reader, at.strip())
             if isinstance(part, str):
-                return _failed(part)
+                return error(part)
             kw.update(part)
         if search.strip():
             if reader == "read_image":
-                return _failed("an image cannot be searched; read it without search.")
+                return error("an image cannot be searched; read it without search.")
             kw["search"] = search
         if sql.strip():
             if reader not in ("read_xlsx", "read_text"):
-                return _failed("sql works on an Excel workbook or a CSV; use search or at here.")
+                return error("sql works on an Excel workbook or a CSV; use search or at here.")
             kw["sql"] = sql
         result = readers[reader](**kw)
         if isinstance(result, dict) and result.get("status") == "error":

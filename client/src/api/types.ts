@@ -164,6 +164,7 @@ export type RunEvent = { seq: number } & (
   | { type: "call_start" }
   | { type: "model_retry"; reason: string; attempt: number; of: number }
   | { type: "resumed"; reason: string }
+  | { type: "notice"; level: "info" | "warning"; text: string }
   | { type: "thinking_delta"; text: string }
   | { type: "text_delta"; text: string }
   | { type: "tool_start"; id: string; name: string; args: unknown; at?: number }

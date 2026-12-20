@@ -19,7 +19,7 @@ Parts:
 Consecutive deltas of one kind merge into one part, otherwise a 400-token
 answer would be 400 parts.
 
-A model call that is retried (resilience.LocalModelRetry) has already streamed
+A model call that is retried (recovery.LocalModelRetry) has already streamed
 some of its output. `call_start` marks where each call began, and
 `model_retry` cuts the parts back to that mark, so the discarded attempt does
 not stay on screen above the real one.
@@ -34,7 +34,7 @@ from typing import Any
 class Transcript:
     def __init__(self, context_size: int) -> None:
         self.parts: list[dict[str, Any]] = []
-        self._call_mark = 0
+        self._call_mark = (0, 0)
         self._started = time.time()
         self.stats: dict[str, Any] = {"context_size": context_size, "model_calls": 0, "calls": []}
 
@@ -43,11 +43,16 @@ class Transcript:
     def fold(self, event: dict[str, Any]) -> None:
         kind = event.get("type")
         if kind == "call_start":
-            self._call_mark = len(self.parts)
+            # Where this call began: the part count, and the last part's text length,
+            # since the call's first delta may merge into that part.
+            self._call_mark = (len(self.parts), len(self.parts[-1].get("text", "")) if self.parts else 0)
             self.stats["model_calls"] += 1
             self.stats["calls"].append({})
         elif kind == "model_retry":
-            del self.parts[self._call_mark:]
+            count, text_len = self._call_mark
+            del self.parts[count:]
+            if self.parts and "text" in self.parts[-1]:
+                self.parts[-1]["text"] = self.parts[-1]["text"][:text_len]
         elif kind == "resumed":
             # The model gave up after a failure and was sent back to work. What
             # it said when giving up is no longer the answer.
