@@ -47,6 +47,7 @@ failures are listed on the run's summary page), and so should you before a commi
 | `test_page_message.py` | the page sent with a side-panel message, without a tool call |
 | `test_basket.py`, `test_form_fill.py`, `test_moments.py` | the extension's backend: file basket, fill suggestions, a video's key moments |
 | `test_processes.py` | stopping a service ends everything it started |
+| `test_before_merge.py` | when a live result counts as worse, and what a PR into main needs |
 | `test_live_graders.py` | the live suite's graders, harder tasks included: each passes a right answer and fails a wrong one |
 | `helpers.py` | shared: a recording approver, an MCP tool, a tool context, a settings file for a throwaway Atlas |
 | `client/src/**/*.test.ts(x)` | the web UI (vitest): the store's page calls; tool calls and reasoning drawn collapsed |
@@ -55,6 +56,16 @@ failures are listed on the run's summary page), and so should you before a commi
 A test for a known, not yet fixed bug is marked `xfail(strict=True)`, its
 reason saying what is wrong. The fix removes the marker; strict
 means a fix that lands without removing it fails, so it cannot go unnoticed.
+
+**Before merging `dev` into `main`**, and only then, the live suite runs once, on this machine:
+
+```
+atlas stop
+.venv\Scripts\python tests\live\before_merge.py     # 8 to 12 minutes; failed tasks are run 5 times more
+```
+
+It uses a throwaway data folder and saves `benchmarks/before-merge.json`. Commit that to `dev`,
+then open the PR: its `live-result` check fails without a result for the same code.
 
 **Live checks** use the real model and need the GPU to themselves (stop any
 other Atlas first). Start an Atlas, then point them at it:

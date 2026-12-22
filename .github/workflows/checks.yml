@@ -80,3 +80,15 @@ jobs:
 
       - name: tsc, oxlint, vitest
         run: python tests/check.py ts
+
+  # The model needs a GPU, so the live suite runs locally before a merge into main;
+  # this only checks that its committed result is for this code. Nothing to install.
+  live-result:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: live suite result for this code
+        run: python3 tests/live/before_merge.py --check

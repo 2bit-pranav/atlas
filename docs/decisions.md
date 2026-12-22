@@ -798,3 +798,19 @@ and get in the way of others.
 **Still open: documents.** None of the PDFs cited a source, though the tool, the prompt and
 each result ask for it. In 4 of 5 PDF runs (the old version's too) the model typed links that
 were in nothing it had read, some of them invented.
+
+## The live suite runs before a merge into main, not on every push (2026-12-22)
+
+Model regressions cannot be caught in GitHub Actions: no GPU, and a CPU run would take an hour
+or more on another setup than Atlas's. A run after every change is too slow to keep up. So:
+
+- a push to `dev` runs the offline checks only;
+- before `dev` is merged into `main`, `tests/live/before_merge.py` runs the 47 tasks locally on
+  a throwaway data folder and saves `benchmarks/before-merge.json`, which is committed;
+- a PR into `main` fails its `live-result` check when that file is missing, is for other code
+  (git's hashes of `agent`, `server`, `skills` and the lock file), or names a task as worse.
+
+A single run varies (44 or 45 of 47, different tasks failing), so the total decides nothing:
+a failed task is run five times more, and is worse only when most of those fail and it did
+not already in main's saved result. Not a self-hosted runner: the laptop would have to be on
+with its GPU free, and on a public repository a stranger's PR could run code on it.

@@ -45,6 +45,8 @@ skills/*
 
 # Benchmark traces stay local; summaries and results.json are committed
 benchmarks/*/traces/
+# The run before a merge keeps one file: benchmarks/before-merge.json
+benchmarks/*-before-merge*/
 
 # Generated or dumped at the root
 graphify-out/
