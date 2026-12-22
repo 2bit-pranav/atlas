@@ -39,6 +39,7 @@ from agent.model.build import RetryPlan
 from agent.prompt.notes import clock_note, retry_hint
 from agent.prompt.page import inline_limit, page_hash, page_note
 from agent.safety.taint import Taint
+from agent.tools.citations import source_list
 from agent.tools.page import page_file_name, page_tools
 from agent.windows.paths import model_path
 from server.run.events import _aiter, from_strands
@@ -383,6 +384,10 @@ class Backend:
             # Strands ends its stream quietly on Stop: a stopped turn was saved as completed (2026-11-21).
             if run.cancel.is_set():
                 raise asyncio.CancelledError
+
+            said = "\n".join(p["text"] for p in run.transcript.parts if p["kind"] == "text")
+            if links := source_list(said, store_for(dirs.data_dir(settings)).sources(run.chat_id)):
+                run.emit({"type": "text_delta", "text": f"\n\n**Sources**\n\n{links}"})
 
             if hint:
                 _strip_hint(agent.messages, start, hint)

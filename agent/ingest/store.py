@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS files (
     pages INTEGER, outline TEXT, page_status TEXT, info TEXT, error TEXT, updated REAL);
 CREATE TABLE IF NOT EXISTS paths (path TEXT PRIMARY KEY, size INTEGER, mtime REAL, sha TEXT);
 CREATE TABLE IF NOT EXISTS owners (chat TEXT, sha TEXT, PRIMARY KEY (chat, sha));
+CREATE TABLE IF NOT EXISTS sources (chat TEXT, n INTEGER, url TEXT, title TEXT, PRIMARY KEY (chat, n), UNIQUE (chat, url));
 CREATE TABLE IF NOT EXISTS blocks (
     sha TEXT, seq INTEGER, id TEXT, kind TEXT, page INTEGER, section TEXT, text TEXT, extra TEXT,
     PRIMARY KEY (sha, seq));
@@ -115,6 +116,21 @@ class IngestStore:
     def own(self, chat: str, sha: str) -> None:
         with self.lock:
             self.db.execute("INSERT OR IGNORE INTO owners VALUES (?,?)", (chat, sha))
+
+    def cite(self, chat: str, url: str, title: str) -> int:
+        """The number `url` has in this chat, given on first sight. Searches sent together call this at once."""
+        with self.lock:
+            row = self.db.execute("SELECT n FROM sources WHERE chat=? AND url=?", (chat, url)).fetchone()
+            if row is None:
+                row = self.db.execute("INSERT INTO sources SELECT ?, COALESCE(MAX(n), 0) + 1, ?, ? FROM sources "
+                                      "WHERE chat=? RETURNING n", (chat, url, title, chat)).fetchone()
+        return row["n"]
+
+    def sources(self, chat: str) -> dict[int, tuple[str, str]]:
+        """The web pages this chat has seen: number -> (address, title)."""
+        with self.lock:
+            rows = self.db.execute("SELECT n, url, title FROM sources WHERE chat=?", (chat,)).fetchall()
+        return {r["n"]: (r["url"], r["title"]) for r in rows}
 
     def owner_of(self, chat: str, prefix: str) -> str | None:
         """The full hash of an entry `chat` owns, from its 12-character prefix."""
@@ -226,6 +242,7 @@ class IngestStore:
         """A deleted chat: drop its ownership and every entry nobody else owns."""
         with self.lock:
             self.db.execute("DELETE FROM owners WHERE chat=?", (chat,))
+            self.db.execute("DELETE FROM sources WHERE chat=?", (chat,))
             orphans = [r["sha"] for r in self.db.execute(
                 "SELECT sha FROM files WHERE sha NOT IN (SELECT sha FROM owners)").fetchall()]
             for sha in orphans:

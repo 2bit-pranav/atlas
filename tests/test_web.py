@@ -29,7 +29,8 @@ def _exa(tmp_path, handler, key: str = "test-key"):
 
     write_key(tmp_path, key)
     client = httpx.Client(base_url="https://api.exa.ai", transport=httpx.MockTransport(respond))
-    search, read = web_tools(tmp_path, client)
+    numbers: dict[str, int] = {}
+    search, read = web_tools(tmp_path, lambda url, _title: numbers.setdefault(url, len(numbers) + 1), client)
     return search, read, sent
 
 
@@ -49,8 +50,18 @@ def test_results_are_shaped_capped_per_site_labelled_and_cited(tmp_path) -> None
     assert sent[0][1]["contents"]["highlights"]["query"] == "latest python version"
     assert "[1]" in out and "python.org (other" in out and "07 Oct 2026" in out
     assert "third from the same site" not in out and "example.com" not in out
-    assert "reddit.com (forum" in out and "Sources list" in out
+    assert "reddit.com (forum" in out and "mark each claim" in out
     assert "test-key" not in out
+
+
+def test_a_page_keeps_its_number_across_searches_and_reads(tmp_path) -> None:
+    pages = {"a": ["https://a.org/1", "https://b.org/2"], "b": ["https://c.org/3", "https://a.org/1"]}
+    search, read, _ = _exa(tmp_path, lambda path, body: (200, {"results": [
+        _result(u, ["words"]) for u in (pages[body["query"]] if path == "/search" else body["urls"])]}))
+    assert "[1] T - a.org" in text_of(search(query="a"))
+    second = text_of(search(query="b"))
+    assert "[3] T - c.org" in second and "[1] T - a.org" in second
+    assert text_of(read(url="https://c.org/3", question="x")).startswith("[3] T - c.org")
 
 
 def test_recent_asks_for_fresh_pages_from_the_last_month(tmp_path) -> None:

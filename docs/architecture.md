@@ -146,6 +146,11 @@ tool call ─► limits ─► ACTION (ToolPolicy) ─► tool runs ─► INPUT
    code, are exempt). A document with unsourced figures sends the turn back once;
    what remains, and unsourced figures in a tool-using answer, become a notice.
 
+**Sources** (`agent/tools/citations.py`). Each web page a search or read returns gets one
+number for the whole chat, kept in the ingest store. The model writes `[7]` after a claim;
+code adds the list of links to the end of the answer, and of a Word, PDF or Markdown
+document. A trimmed result keeps its numbers and addresses.
+
 **Taint** (`agent/safety/taint.py`) is one object per run, set by a web tool, an
 untrusted MCP tool, a page or instructions found in a source; the grid
 and the fence read it, and the chat stays tainted (its history holds the text).

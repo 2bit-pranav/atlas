@@ -48,8 +48,10 @@ describe("steps", () => {
   it("collects web sources once each", () => {
     const text = "[1] Nobel Prize - nobelprize.org (other, 08 Oct 2024)\n    https://www.nobelprize.org/p\n" +
                  '    "quote"\n[2] Reuters story - reuters.com (news, undated)\n    https://reuters.com/x\n    "q"'
-    const found = sources([tool("web_search", { query: "nobel" }, text), tool("read_url", { url: "https://www.nobelprize.org/p" }, "Nobel - x")])
-    expect(found.map((s) => s.site)).toEqual(["nobelprize.org", "reuters.com"])
+    const found = sources([tool("web_search", { query: "nobel" }, text), tool("read_url", { url: "https://www.nobelprize.org/p" }, "[1] Nobel - x"),
+                           tool("read_url", { url: "https://a.org/b" }, "[7] A page - a.org (other, undated)\n    https://a.org/b")])
+    expect(found.map((s) => [s.n, s.site, s.title])).toEqual(
+      [["1", "nobelprize.org", "Nobel Prize"], ["2", "reuters.com", "Reuters story"], ["7", "a.org", "A page"]])
   })
 
   it("says what did not happen when the user said no", () => {

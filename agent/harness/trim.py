@@ -13,7 +13,8 @@ results are cut to their opening `HEAD` characters, oldest first, its newest
 kept whole: the model keeps the gist of what it found instead of fetching it
 again. Still over, those openings go too. No message is dropped, nothing is summarised by the model.
 A stub keeps what the model needs to get the result back: a read's map of the file
-(read_file.py) and the exact call that made it.
+(read_file.py), the exact call that made it, and the numbers and addresses of the web
+sources it held, which the model still cites.
 
 It is checked before every model call, not only when a turn ends. Strands asks
 its conversation manager once, after the run: a turn that re-made six documents
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 from strands.agent.conversation_manager import ConversationManager
@@ -56,6 +58,8 @@ MIN_RESULT = 400
 #: An argument shorter than this is left: a path, a query, a cell's value.
 MIN_ARGUMENT = 1500
 _RESULT_STUB, _ARGUMENT_STUB = "[Earlier result", "[Earlier text"
+#: `[3] Title - site (...)` with its address on the next line (tools/web.py), or a stub's own `[3] https://...`.
+_SOURCE = re.compile(r"^\[(\d+)\] (?:[^\n]*\n\s+)?(https?://\S+)", re.M)
 #: Only a whole stub says this; a result cut to its opening can still be removed.
 _GONE = "removed"
 
@@ -91,17 +95,26 @@ def _call(use: dict[str, Any]) -> str:
     return f"{use.get('name', 'a tool')}({shown})"
 
 
+def _sources(name: str, text: str) -> str:
+    """The web sources a result holds, number and address only: a title is the page's own words."""
+    if name not in ("web_search", "read_url"):
+        return ""     # a document's own reference list is numbered too
+    found = dict(_SOURCE.findall(text)[:1 if name == "read_url" else None])
+    return " Its sources:" + "".join(f"\n[{n}] {url}" for n, url in found.items()) + "\n" if found else ""
+
+
 def _stub(result: dict[str, Any], use: dict[str, Any], head: int = 0) -> dict[str, Any]:
     texts = [str(b.get("text", "")) for b in result.get("content") or [] if isinstance(b, dict)]
     size = sum(map(len, texts))
+    sources = _sources(use.get("name", ""), "\n".join(texts))
     if head:
         return {**result, "content": [{"text": "\n".join(texts)[:head].rstrip() + f"\n{_RESULT_STUB} of {_call(use)} "
                                                f"cut to its first {head} of {size:,} characters to save space. Use "
-                                               "what is above; make the call again only if you need the rest.]"}]}
+                                               f"what is above; make the call again only if you need the rest.{sources}]"}]}
     # A read's map stays: what the file holds, so the model knows what to read again.
     kept = texts[0].split("\n\n", 1)[0] + "\n" if texts and texts[0].startswith(MAP_MARK) else ""
     return {**result, "content": [{"text": f"{kept}{_RESULT_STUB} of {_call(use)}, {size:,} characters, {_GONE} "
-                                           "to save space. Make the same call again if you need it.]"}]}
+                                           f"to save space. Make the same call again if you need it.{sources}]"}]}
 
 
 def _stub_results(messages: list[dict[str, Any]], end: int, limit_chars: int, head: int = 0) -> int:

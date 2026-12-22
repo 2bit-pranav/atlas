@@ -187,17 +187,18 @@ export function toSteps(parts: Part[], running: boolean): Step[] {
 }
 
 /** Web pages a run used, from web_search results and read_url calls, once each. */
-export function sources(parts: Part[]): { url: string; title: string; site: string }[] {
-  const out = new Map<string, { url: string; title: string; site: string }>()
+export function sources(parts: Part[]): { n: string; url: string; title: string; site: string }[] {
+  const out = new Map<string, { n: string; url: string; title: string; site: string }>()
   for (const p of parts) {
     if (p.kind !== "tool" || p.status !== "success") continue
     if (p.name === "web_search") {
-      for (const m of p.text.matchAll(/^\[\d+\] (.+?) - ([^\s]+) \(.*\)\n\s+(https?:\/\/\S+)/gm))
-        if (!out.has(m[3])) out.set(m[3], { url: m[3], title: m[1], site: m[2] })
+      for (const m of p.text.matchAll(/^\[(\d+)\] (.+?) - ([^\s]+) \(.*\)\n\s+(https?:\/\/\S+)/gm))
+        if (!out.has(m[4])) out.set(m[4], { n: m[1], url: m[4], title: m[2], site: m[3] })
     }
     if (p.name === "read_url") {
       const url = arg(p, "url")
-      if (url && !out.has(url)) out.set(url, { url, title: p.text.split("\n")[0].split(" - ")[0], site: host(url) })
+      const [, n = "", head = ""] = /^(?:\[(\d+)\] )?(.*)/m.exec(p.text.replace(/^<untrusted[^\n]*\n/, "")) ?? []
+      if (url && !out.has(url)) out.set(url, { n, url, title: head.split(" - ")[0], site: host(url) })
     }
   }
   return [...out.values()]

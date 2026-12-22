@@ -9,6 +9,7 @@ the next message. It needs no server.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -146,7 +147,8 @@ def build_agent(
     atlas_tools = [t for t in (*finding_tools(ctx), read_file_tool(ctx), document_tools(ctx)["create_file"],
                                *file_tools(ctx),
                                # Not offered without a key: a tool that only fails wastes a turn.
-                               *(web_tools(dirs.data_dir(settings)) if read_key(dirs.data_dir(settings)) else []),
+                               *(web_tools(dirs.data_dir(settings), partial(store.cite, chat_id))
+                                 if read_key(dirs.data_dir(settings)) else []),
                                *maths_tools(),
                                *skill_run_tools(ctx, dirs.skills_dir(settings), lambda: {s["name"] for s in skills}),
                                *([memory.tool()] if memory else []))

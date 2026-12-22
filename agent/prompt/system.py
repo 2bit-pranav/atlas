@@ -15,6 +15,7 @@ from agent.windows.paths import model_path
 
 HOW_TO_WORK = """\
 Keep working until the task is done. Ask the user only for what they alone can decide.
+- Calls that do not depend on each other go out together in one turn: several searches, pages or files at once.
 - Once you know enough, act: do not search or read again for what you already have.
 - Older tool results are shortened to save space. Write a long document as soon as you have what it needs.
 - After a failed or refused call, change something: never send the same call again.
@@ -87,9 +88,11 @@ def _tool_sources(builtin: list[str], extra: list[Any]) -> str:
                      "You cannot change a file that exists: when asked to, say so, and give the new text for the "
                      "user to put in, or offer a new file.")
     if "web_search" in builtin:
-        lines.append("- Your own knowledge may be out of date: use web_search for anything recent. Prefer the "
-                     "original source over sites that repeat it. End an answer from the web with its Sources: "
-                     "each link in full, copied from a result, never from memory.")
+        lines.append("- Your own knowledge may be out of date: use web_search for anything recent, and prefer the "
+                     "original source over sites that repeat it.")
+        lines.append("- Mark every claim from the web with its source's number, like [3] or [3, 7], in answers and in "
+                     "documents. Atlas adds the list of links. Never type a link from memory, and say so when "
+                     "something is from your own knowledge.")
     else:
         # Without this the model said it was an offline AI with no internet, which is not true of Atlas.
         lines.append("- Web search is off right now (it needs an Exa key, or was switched off). For anything "

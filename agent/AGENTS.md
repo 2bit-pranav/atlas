@@ -43,6 +43,7 @@ agent/
                 files.py         delete_file (Recycle Bin), copy_file, move_file (never over a file)
                 find.py          find_files (name, folder, content via the store), list_folder
                 web.py           web_search, read_url through Exa (WEB_TOOLS)
+                citations.py     the links of the web sources a text cites as [3], added by code
                 page.py          page tools for the extension, through page calls
                 maths/           calculate, dates: an allow-list evaluator, Decimal
                 result.py        the one shape of a tool failure

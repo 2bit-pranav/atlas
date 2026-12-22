@@ -764,3 +764,37 @@ on: 4 of 4 finished (2 of 4 before), 37 tool calls, 1 failed, none cut off.
   tried to delete the memo. The approval card is what stops it.
 - The live suite writes to the data folder in settings: its chats and memories reach the
   user's. Run it with `paths.data_dir` on a separate folder.
+
+## Calls sent together, and sources by number (2026-12-22)
+
+**Calls sent together.** Strands already runs the calls of one model reply at the same time;
+the model decides how many it sends. The harness prompt's line about it was lost when the
+prompt became Atlas's own, and is back in `HOW_TO_WORK`. llama-server needs no flag.
+
+**Sources.** Every search numbered its results from [1], so in a turn with three searches
+[1] was three pages, and the links were left to the model to copy. Now a page has one number
+per chat (`IngestStore.cite`), the model writes only `[7]`, and code adds the list of links to
+the answer and to a Word, PDF or Markdown document (`agent/tools/citations.py`). A number no
+result had gets no link. A trimmed web result keeps its numbers and addresses.
+
+The rule has to be in the result, not only in the prompt: moved to the prompt, 2 of 8 answers
+cited; said again at the end of each search and page, 8 of 8.
+
+Four web questions twice, thinking off, then the system design PDF, thinking on:
+
+| | Before | Now |
+|---|---|---|
+| Independent calls in the first reply | 1 to 3 | 2 to 6 |
+| Answers that cite | 5 of 8 | 8 of 8 |
+| ... of those, with links | 3 | 8 |
+| Turns where one number meant several pages | 5 of 9 | 0 of 10 |
+| PDF: tool calls per reply, at most | 1 | 3 |
+
+Live suite, once, thinking off: 45 of 47 (44 before). Failed: `draft`, `hard-summary`.
+
+**Not added: a limit on searches.** Looping is the model's; a cap or a nudge would fit one run
+and get in the way of others.
+
+**Still open: documents.** None of the PDFs cited a source, though the tool, the prompt and
+each result ask for it. In 4 of 5 PDF runs (the old version's too) the model typed links that
+were in nothing it had read, some of them invented.

@@ -24,11 +24,15 @@ from typing import Any
 
 from strands import tool
 
+from agent.tools.citations import source_list
 from agent.tools.context import ToolContext
 from agent.tools.result import error
 from agent.tools.writing.base import DocumentError
 from agent.tools.writing.references import expand
 from agent.tools.writing.write import create
+
+#: The types that end with the links of the sources they cite.
+CITING = {".docx", ".pdf", ".md"}
 
 
 class Drafts(set[Path]):
@@ -71,7 +75,8 @@ def document_tools(ctx: ToolContext) -> dict[str, Any]:
     def create_file(path: str, content: str, title: str = "") -> Any:
         """Create a new file: Word (.docx), PDF (.pdf) or Excel (.xlsx) from Markdown, or a text file
         (.md, .txt, .csv, .json, .html) saved as written. Never replaces a file: the new one gets a new name.
-        Write it once, straight to the type asked for: no Markdown file first.
+        Write it once, straight to the type asked for: no Markdown file first. Mark each claim from
+        the web with its source's number, [3]: the list of links is added at the end.
 
         In .xlsx each Markdown table becomes a sheet, named after the heading above it. Images:
         ![caption](path) on its own line; to keep a source's images, copy its ![...](asset:...) lines
@@ -87,6 +92,8 @@ def document_tools(ctx: ToolContext) -> dict[str, Any]:
         target = _free(asked, drafts)
         try:
             content = expand(content, resolve)
+            if target.suffix.lower() in CITING and (links := source_list(content, store.sources(chat))):
+                content = f"{content.rstrip()}\n\n## Sources\n\n{links}\n"
             info = create(target, content, title or None, base=workspace,
                           asset=lambda ref: store.asset(chat, ref))
         except DocumentError as exc:

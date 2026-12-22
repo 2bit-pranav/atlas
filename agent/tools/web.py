@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -156,8 +157,13 @@ def shape_results(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
-    """The two tools; `client` is for tests (a mock transport)."""
+#: Said with every result, not only in the prompt: read just before answering, it is followed far more often.
+CITE = ("Answer from these passages, and mark each claim with its source's number in brackets, [n], in your answer "
+        "and in any document you write. The links are added at the end for you.")
+
+
+def web_tools(data_dir: Path, cite: Callable[[str, str], int], client: httpx.Client | None = None) -> list[Any]:
+    """The two tools; `cite` gives an address (and its title) its number in the chat, `client` is for tests."""
     http = client or httpx.Client(base_url=API, timeout=30.0)
 
     def post(path: str, body: dict[str, Any]) -> dict[str, Any] | str:
@@ -182,7 +188,7 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
     @tool(name="web_search")
     def web_search(query: str, recent: bool = False) -> Any:
         """Search the web for facts, news, prices, versions, people and places. Returns a few passages, each with
-        its link. Never for the user's own files. Cite what you use as [1], [2] with its link.
+        its number and link. Never for the user's own files. Several searches can go out together.
 
         Args:
             query: A few words or a short question, e.g. "2024 Nobel Prize in Physics winners".
@@ -204,24 +210,23 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
             return (f"Nothing relevant found for {query!r}{' in the last 30 days' if recent else ''}. Try other "
                     "words once; if still nothing, tell the user you could not find it. Do not guess.")
         lines, size = [], 0
-        for i, r in enumerate(results, 1):
-            block = (f"[{i}] {str(r.get('title') or r['site']).strip()} - {r['site']} "
-                     f"({kind_of(str(r['url']))}, {_date(r.get('publishedDate'))})\n    {r['url']}\n"
+        for r in results:
+            url, title = str(r["url"]), _flat(str(r.get("title") or r["site"]))
+            block = (f"{title} - {r['site']} ({kind_of(url)}, {_date(r.get('publishedDate'))})\n    {url}\n"
                      + "\n".join(f'    "{h}"' for h in r["highlights"]))
             if lines and size + len(block) > MAX_CHARS:
                 break
-            lines.append(block)
+            lines.append(f"[{cite(url, title)}] {block}")
             size += len(block)
-        # "Cite as [1] with their links" got [1] and no links (2026-11-05): ask for the list itself.
-        return ("\n".join(lines) + "\n\nAnswer from these passages. Mark each claim with its number, [1], and "
-                "end your answer with a Sources list: each number with its full link. If they disagree, say "
-                "so and prefer official sources. To read one page further: read_url(url, question).")
+        return ("\n".join(lines) + f"\n\n{CITE} If the sources disagree, say so and prefer official ones. To read "
+                "one page further: read_url(url, question).")
 
     @tool(name="read_url")
     def read_url(url: str, question: str = "") -> Any:
         """Read a web page by its address. With a question, only the parts that answer it.
 
-        Only a link the user gave or a result printed; never one from memory. A PDF link: use read_file.
+        Only a link the user gave or a result printed; never one from memory. Several pages can be read
+        together. A PDF link: use read_file.
 
         Args:
             url: The page's full address, starting with https://.
@@ -247,18 +252,19 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
             return error(f"the page could not be read{f' ({code})' if code else ''}. Tell the user; do not "
                            "describe what it might say.")
         r = results[0]
-        head = f"{str(r.get('title') or _site(url)).strip()} - {_site(url)} ({kind_of(url)}, {_date(r.get('publishedDate'))})"
+        title = _flat(str(r.get("title") or _site(url)))
+        head = f"[{cite(url, title)}] {title} - {_site(url)} ({kind_of(url)}, {_date(r.get('publishedDate'))})\n    {url}"
         if question.strip():
             passages = [_flat(h) for h in r.get("highlights") or [] if h.strip()]
             if not passages:
                 return f"{head}\nNothing on this page answers {question!r}."
-            return head + "\n" + "\n".join(f'"{p}"' for p in passages) + f"\nSource: {url}"
+            return head + "\n" + "\n".join(f'"{p}"' for p in passages) + f"\n\n{CITE}"
         text = str(r.get("text") or "").strip()
         if not text:
             return error("the page has no readable text.")
         more = ("\n\n[The page may go on. For a part of it: read_url(url, question=\"what you need\").]"
                 if len(text) >= MAX_CHARS - 50 else "")
-        return f"{head}\n{url}\n\n{text}{more}"
+        return f"{head}\n\n{text}{more}\n\n{CITE}"
 
     return [web_search, read_url]
 

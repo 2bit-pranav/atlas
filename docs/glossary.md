@@ -19,6 +19,7 @@ gets a name, add it here.
 | **policy** | the checks before a tool call runs, in one order (`ToolPolicy`) | gate |
 | **effects** | what a tool call touches: each path, read/create/change/delete there, and whether it is an attachment | |
 | **outside content** | text from the web, a page or a downloaded document; the model must not follow it | untrusted, external |
+| **source** | a web page a search or read returned, with one number per chat; answers cite it as `[3]` | reference, citation link |
 | **taint** | a chat's mark that outside content has entered it; changes outside the workspace then ask | |
 | **provenance** | the rule that every figure in a written file appears in what was read | |
 | **memory** | something the user asked Atlas to remember, saved by a turn and seen where that turn stands | |

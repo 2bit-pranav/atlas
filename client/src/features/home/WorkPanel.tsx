@@ -199,9 +199,9 @@ export function WorkPanel({ chatId, turns }: { chatId: string; turns: PanelTurn[
       {web.length > 0 && (
         <Section title="Sources" count={web.length}>
           <ol>
-            {web.map((s, i) => (
+            {web.map((s) => (
               <li key={s.url} className="grid grid-cols-[1.375rem_1fr] gap-2 py-1.5">
-                <span className="pt-px font-mono text-[11px] font-medium text-muted-foreground">[{i + 1}]</span>
+                <span className="pt-px font-mono text-[11px] font-medium text-muted-foreground">{s.n && `[${s.n}]`}</span>
                 <a href={s.url} target="_blank" rel="noreferrer noopener" className="group min-w-0">
                   <span className="line-clamp-2 text-sm group-hover:underline">{s.title}</span>
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">{s.site}<ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100" /></span>
