@@ -20,7 +20,6 @@ gets a name, add it here.
 | **effects** | what a tool call touches: each path, read/create/change/delete there, and whether it is an attachment | |
 | **outside content** | text from the web, a page or a downloaded document; the model must not follow it | untrusted, external |
 | **taint** | a chat's mark that outside content has entered it; changes outside the workspace then ask | |
-| **egress** | anything that leaves the machine (a web search, a URL read) | |
 | **provenance** | the rule that every figure in a written file appears in what was read | |
 | **memory** | something the user asked Atlas to remember, saved by a turn and seen where that turn stands | |
 | **snapshot** | the saved Strands agent state after a turn, used to resume or branch | session |

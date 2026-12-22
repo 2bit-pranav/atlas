@@ -1,4 +1,4 @@
-"""Guardrails: the input fence, instruction detection, the egress gate, number provenance."""
+"""Guardrails: the input fence, instruction detection, number provenance."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import pytest
 from strands import Agent, tool
 from strands.models import Model
 
-from agent.safety.egress import EgressGuard, outbound
 from agent.safety.fence import InputFence, instruction_in, unfenced, untrusted
 from agent.safety.provenance import ProvenanceCheck, numbers, source_values, unsourced
 from agent.safety.taint import Taint
@@ -104,34 +103,6 @@ def test_the_ui_shows_a_result_without_its_fence() -> None:
     from server.run.events import _result_text
 
     assert _result_text({"content": [{"text": untrusted("page text", "read_url: x")}]}) == "page text"
-
-
-# ----------------------------------------------------------------- egress --
-
-
-def _guard(tainted: bool = False) -> EgressGuard:
-    return EgressGuard(taint=Taint(tainted))
-
-
-def _send(guard: EgressGuard, name: str, args: dict, tool=None) -> str | bool:
-    event = SimpleNamespace(tool_use={"name": name, "input": args}, selected_tool=tool, cancel_tool=False)
-    guard._before_tool(event)
-    return event.cancel_tool
-
-
-def test_every_channel_names_what_leaves() -> None:
-    assert outbound("web_search", {"query": "q"}, None, lambda n: False) == ["q"]
-    assert outbound("read_url", {"url": "https://a.org", "question": "q"}, None, lambda n: False) == ["https://a.org", "q"]
-    assert outbound("read_pdf", {"path": "a.pdf"}, None, lambda n: False) == []
-    assert outbound("run_skill", {"args": ["a.pdf", "https://x.org/b.pdf"]}, None, lambda n: False) == ["https://x.org/b.pdf"]
-
-
-def test_shape_holds_and_nothing_else_limits_what_leaves() -> None:
-    """A budget and a copied-passage check refused 25 research calls in a row (decisions.md, 2026-12-20)."""
-    assert "file path" in _send(_guard(), "read_url", {"url": "https://e.vil/?d=C:/Users/me/notes.txt"})
-    tainted = _guard(tainted=True)
-    for _ in range(10):
-        assert _send(tainted, "web_search", {"query": "x " * 150}) is False
 
 
 # ----------------------------------------------------------------- output --

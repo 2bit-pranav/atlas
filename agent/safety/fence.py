@@ -1,11 +1,10 @@
 """Guardrails: the checks at each place text crosses into or out of the run.
 
-Four stages, each a list of rails run in order; the first refusal wins:
+Three stages, each a list of rails run in order; the first refusal wins:
 
     input    every string the user did not type, before the model reads it
              (`untrusted()`: one fence for file, page, web and MCP text)
     action   a tool call, before it runs: `ToolPolicy` (policy.py), unchanged
-    egress   anything about to leave the machine (`EgressGuard`, egress.py)
     output   the answer and the documents a turn made (`provenance.py`)
 
 Every rail is code: no model judges, so no rail adds time before the first
@@ -21,7 +20,7 @@ from typing import Any, Literal, Protocol
 
 from agent.safety.taint import Taint
 
-Stage = Literal["input", "action", "egress", "output"]
+Stage = Literal["input", "action", "output"]
 Action = Literal["pass", "ask", "refuse", "flag"]
 _RANK = {"pass": 0, "flag": 1, "ask": 2, "refuse": 3}
 

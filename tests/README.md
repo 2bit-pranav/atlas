@@ -19,7 +19,7 @@ failures are listed on the run's summary page), and so should you before a commi
 | `test_scope.py` | where a path lands: the workspace, allowed folders, new files placed |
 | `test_taint.py` | outside content taints the chat, and which MCP servers are trusted |
 | `test_limits.py` | run limits: model calls, minutes, repeated calls |
-| `test_rails.py` | guardrails: the fence on a real turn, instruction detection, the egress rails, number provenance |
+| `test_rails.py` | guardrails: the fence on a real turn, instruction detection, number provenance |
 | `test_security.py` | who may call the API, and what the extension's token opens |
 | `test_mcp.py`, `test_redact_logs.py` | secrets never reach the UI; MCP tools ask unless set On |
 | `test_skills.py` | installing a skill stays inside its download; what a skill needs installed |

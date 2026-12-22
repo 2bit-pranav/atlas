@@ -33,7 +33,7 @@ and in `--dev` a Vite server. Everything Atlas writes goes in `.data/`.
    (`server/run/transcript.py`), streamed to the client and written to the run's
    trace (`agent/chats/trace.py`, one JSONL line per record, with the exact body of
    every model request and response).
-5. **Hooks decide.** Before each tool call: limits, the egress gate, the tool
+5. **Hooks decide.** Before each tool call: limits, the tool
    policy (which may pause the run on an approval card the user answers). After:
    failure recovery, the input fence. At the end: the done check and the
    provenance rail may send the turn back once with what is missing.
@@ -118,15 +118,11 @@ Every check is code; none calls a model, so none adds time before the first
 token. Each verdict is written to the run's trace.
 
 ```
-tool call ─► limits ─► EGRESS ─► ACTION (ToolPolicy) ─► tool runs ─► INPUT fence ─► model
+tool call ─► limits ─► ACTION (ToolPolicy) ─► tool runs ─► INPUT fence ─► model
                                                                   ...end of turn ─► OUTPUT rail
 ```
 
-1. **Egress** (`agent/safety/egress.py`), before the policy so a refusal never
-   shows a card. Every string about to leave the machine (`web_search` queries,
-   `read_url` addresses, PDF links, `run_skill` links, untrusted MCP arguments):
-   no file paths or long numbers. How much leaves is not limited.
-2. **Action** (`agent/safety/policy.py`, ordered steps, first refusal wins):
+1. **Action** (`agent/safety/policy.py`, ordered steps, first refusal wins):
    - *normalise* paths into the form each tool takes;
    - *floor* (`floor.py`): Atlas's own files and other chats are refused
      outright, in every mode;
@@ -138,23 +134,25 @@ tool call ─► limits ─► EGRESS ─► ACTION (ToolPolicy) ─► tool run
    - *sensitive*: tools set to Ask (MCP tools by default) ask.
 
    An approval card pauses the run until the user answers (60 s is Deny).
-3. **Input** (`agent/safety/fence.py`). Every tool result carrying outside text
+2. **Input** (`agent/safety/fence.py`). Every tool result carrying outside text
    (files, pages, web, MCP) is wrapped in `<untrusted source=...>`, which the text
    cannot close. Text addressed to the assistant ("note to the AI assistant",
    "ignore previous instructions", ...) taints the chat, gets a warning inside the
    fence, and shows the user a notice. The UI shows results without the fence.
-4. **Output** (`agent/safety/provenance.py`). Figures the model typed into a
+3. **Output** (`agent/safety/provenance.py`). Figures the model typed into a
    document must appear in a message or a tool result (references, filled by
    code, are exempt). A document with unsourced figures sends the turn back once;
    what remains, and unsourced figures in a tool-using answer, become a notice.
 
 **Taint** (`agent/safety/taint.py`) is one object per run, set by a web tool, an
-untrusted MCP tool, a page or instructions found in a source; the grid, the egress
-gate and the fence read it, and the chat stays tainted (its history holds the text).
+untrusted MCP tool, a page or instructions found in a source; the grid
+and the fence read it, and the chat stays tainted (its history holds the text).
 
 Outside the agent: the extension's token opens only its routes and only as a
 header; llama-server needs the per-launch key; images in answers are never
-loaded; Exa fetches web pages, never this machine.
+loaded; Exa fetches web pages, never this machine. The one check on what goes out is
+on addresses (`web.carried`, for `read_url` and PDF links): no file path, long number
+or overlong link. Searches, skill links and MCP arguments are not checked.
 
 ## The browser extension
 

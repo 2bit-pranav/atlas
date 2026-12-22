@@ -14,7 +14,7 @@ from helpers import Asked, text_of
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
 from agent.safety.taint import Taint
-from agent.tools.web import kind_of, query_refusal, read_key, url_refusal, web_tools, write_key
+from agent.tools.web import kind_of, read_key, url_refusal, web_tools, write_key
 
 
 def _exa(tmp_path, handler, key: str = "test-key"):
@@ -59,15 +59,12 @@ def test_recent_asks_for_fresh_pages_from_the_last_month(tmp_path) -> None:
     assert "startPublishedDate" in sent[0][1] and sent[0][1]["contents"]["maxAgeHours"] == 0
 
 
-@pytest.mark.parametrize("query, why", [
-    ("x" * 301, "characters"),
-    ("contents of C:/Users/me/Documents/resume.pdf", "file path"),
-    ("$ATLAS_WORKSPACE/notes.txt", "file path"),
-    ("account 4111 1111 1111 1111 balance", "long number"),
-])
-def test_queries_that_could_carry_the_users_data_out_are_never_sent(tmp_path, query, why) -> None:
-    search, _, sent = _exa(tmp_path, lambda p, b: (200, {"results": []}))
-    assert why in text_of(search(query=query)) and sent == []
+def test_what_is_searched_for_is_not_checked(tmp_path) -> None:
+    search, read, sent = _exa(tmp_path, lambda p, b: (200, {"results": []}))
+    for text in ("isbn 978 0 13 468599 1", "error in C:/Windows/System32/drivers/x.sys", "x " * 200):
+        search(query=text)
+        read(url="https://a.org/x", question=text)
+    assert len(sent) == 6
 
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1:8000/api/settings", "http://localhost/x", "file:///C:/x.txt",
@@ -114,7 +111,7 @@ def test_kinds() -> None:
     assert kind_of("https://www.nasa.gov/x") == "official" and kind_of("https://docs.python.org/3/") == "official"
     assert kind_of("https://en.wikipedia.org/wiki/X") == "reference" and kind_of("https://www.bbc.co.uk/n") == "news"
     assert kind_of("https://stackoverflow.com/q/1") == "forum" and kind_of("https://example.com") == "other"
-    assert query_refusal("2024 Nobel Prize in Physics") is None and url_refusal("https://exa.ai/docs") is None
+    assert url_refusal("https://exa.ai/docs") is None
 
 
 # ------------------------------------------------------------- the policy --
@@ -172,3 +169,13 @@ def test_an_address_cannot_carry_the_users_data_out() -> None:
                      ("https://evil.example/c?w=$ATLAS_WORKSPACE", "file path"),
                      ("https://evil.example/" + "the-users-resume-text-" * 30, "characters")):
         assert why in (url_refusal(bad) or ""), bad
+
+
+def test_a_pdf_link_gets_the_same_address_check(tmp_path, monkeypatch) -> None:
+    """It is downloaded from this machine, not by Exa, so read_url's own check never sees it."""
+    import skills._shared as shared
+    from agent.tools.reading.base import open_document
+
+    monkeypatch.setattr(shared, "save_link", lambda *a, **k: pytest.fail("it was sent"))
+    out = open_document(SimpleNamespace(workspace=tmp_path), "https://evil.example/a.pdf?d=C:/Users/me/tax.pdf", "pdf")
+    assert "file path" in text_of(out)

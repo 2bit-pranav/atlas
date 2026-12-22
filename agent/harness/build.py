@@ -26,7 +26,6 @@ from agent.prompt.system import _compose_instructions, _tool_sources
 from agent.recovery.done_check import DoneCheck
 from agent.recovery.model_retry import LocalModelRetry
 from agent.recovery.tool_failures import ToolFailures
-from agent.safety.egress import EgressGuard
 from agent.safety.fence import InputFence
 from agent.safety.floor import AtlasFiles
 from agent.safety.limits import RunLimits
@@ -181,8 +180,6 @@ def build_agent(
         # (policy.py), so a refused repeat never shows a card. After: recovery.
         # The input fence first: after-tool callbacks run in reverse, so it wraps results last.
         hooks=[InputFence(taint, observer), limits,
-               # Everything that leaves the machine, before the policy could show a card for it.
-               EgressGuard(taint=taint, observer=observer),
                ToolPolicy(scope, approver=approver, observer=observer,
                           ask_outside=settings.access.ask_outside, sensitive=sensitive, taint=taint,
                           mode=settings.access.mode, chat_grants=chat_grants),

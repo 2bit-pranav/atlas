@@ -217,7 +217,7 @@ class ToolPolicy(HookProvider):
         """Whether this turn's grants, or the chat's, cover it. The chat's stop counting after
         outside content, except for the web tools themselves: their own results are outside
         content, so the rule would make every search after the first ask. What a page
-        could make a query carry out is limited in the tool instead (web.query_refusal)."""
+        could make an address carry out is limited in the tool instead (web.carried)."""
         web = isinstance(key, str) and key.removeprefix("tool:") in WEB_TOOLS
         granted = self._granted + (self.chat_grants if web or not bool(self.taint) else [])
         if isinstance(key, str):

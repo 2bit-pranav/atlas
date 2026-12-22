@@ -28,7 +28,6 @@ agent/
                 scope.py         the workspace, folders, uploads; place / place_new / locate
                 taint.py         Taint: one per run, set by outside content, read by the checks
                 fence.py         InputFence (untrusted text fenced); instruction detection
-                egress.py        EgressGuard: everything that leaves the machine
                 provenance.py    ProvenanceCheck: every typed figure needs a source
                 limits.py        RunLimits: model calls, minutes, repeats (also charged by ModelCall)
   recovery/     model_retry.py   LocalModelRetry: transport errors, 5xx, empty responses; fixed delay
@@ -134,8 +133,7 @@ through `run_skill`, never a shell. Each tool gets the turn's `ToolContext`, not
 
 **Hooks**
 - **Order matters, and after-hooks run in reverse.** `InputFence` is registered
-  first (the list in `harness/build.py` gives each one's reason) so it wraps results last (the done check reads raw results); `EgressGuard`
-  sits before `ToolPolicy` so a refusal never shows a card; `ProvenanceCheck` sits
+  first (the list in `harness/build.py` gives each one's reason) so it wraps results last (the done check reads raw results); `ProvenanceCheck` sits
   before `DoneCheck` so it runs after it and never sends a turn back twice.
 - **A tool failure must be an error result** (`{"status": "error", ...}`); text
   saying "Error" is a success to Strands, and recovery never sees it.

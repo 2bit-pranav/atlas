@@ -8,6 +8,7 @@ from typing import Any
 from agent.ingest.store import kind_of
 from agent.tools.context import ToolContext
 from agent.tools.result import error
+from agent.tools.web import carried
 
 #: Every map starts with this; the trimmer keeps a map when it stubs the result around it.
 MAP_MARK = "Map of "
@@ -29,6 +30,8 @@ def open_document(ctx: ToolContext, path: str, kind: str) -> tuple[Path, dict[st
     if kind == "pdf" and path.lower().startswith(("http://", "https://")):
         from skills._shared import LinkError, save_link
 
+        if why := carried(path):
+            return error(why)
         try:
             target, _ = save_link(path, ".pdf", b"%PDF", "PDF", ctx.workspace)
         except LinkError as exc:
