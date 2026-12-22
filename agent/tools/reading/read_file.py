@@ -82,28 +82,24 @@ def read_file_tool(ctx: ToolContext) -> Any:
     @tool(name="read_file")
     def read_file(path: str, at: str = "", search: str = "", sql: str = "", fields: list[str] | None = None,
                   against: str = "") -> Any:
-        """Read any file: PDF (scans included), Word, Excel, CSV, text, code or an image. A document's
-        first read starts with its map (pages, sections, tables, sheets and their columns), and every
-        result says what it did not show and the exact call that reads more.
+        """Read any file: PDF (scans too), Word, Excel, CSV, text, code or an image. The first read of a document
+        starts with its map; every result says what it left out and the call that reads more.
 
-        What changed between two versions of a file: read the newer one with against="<the older
-        one>". Do not read both and compare them yourself: code finds every change.
-        To find something, search with a few words, e.g. search="invoice number", then read the
-        part it names with at. For totals, counts and filters use sql: an Excel sheet is a table
-        named after the sheet, sql='SELECT SUM("revenue") FROM "Mar"'; a CSV is a table named after
-        the file, sql='SELECT region, SUM(total) FROM orders GROUP BY region'.
+        To find something, use search, then read the part it names with at. For totals, counts and
+        filters use sql. To see what changed between two versions, read the newer with against=the
+        older; do not compare them yourself.
 
         Args:
-            path: The file's name in your workspace, its full path, or an https link to a PDF. With
+            path: Its name in your workspace, its full path, or an https link to a PDF. With
                 fields: a folder, or a pattern like "invoices/*.pdf".
-            at: The part to read: pages "3-5" (PDF), a section "2" (Word), a sheet "Mar" or cells
-                "Mar!A1:D20" (Excel), lines "40-80" (text).
-            search: Words to find; returns the passages holding them, with where they are.
-            sql: One SELECT query over an Excel workbook or a CSV.
-            fields: The same facts copied out of many files, e.g. ["invoice number", "date", "amount
-                due"]: one row per file, each value checked against it, saved as a CSV.
-            against: An earlier version of the file: lists what changed, in the content and in
-                its properties.
+            at: The part to read: pages "3-5", a Word section "2", a sheet "Mar" or cells
+                "Mar!A1:D20", text lines "40-80".
+            search: A few words to find; returns the passages holding them.
+            sql: One SELECT over a workbook, each sheet a table: SELECT SUM("revenue") FROM "Mar";
+                or a CSV, its file name the table: SELECT SUM(total) FROM orders WHERE region = 'North'.
+            fields: The same facts out of many files, e.g. ["invoice number", "amount due"]: one
+                checked row per file, saved as a CSV.
+            against: An earlier version of the file, to list what changed.
         """
         if fields:
             return read_fields(ctx, path, fields)

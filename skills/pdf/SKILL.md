@@ -1,6 +1,6 @@
 ---
 name: pdf
-description: Merge, split, rotate and convert PDF files. Use this to combine PDFs or chosen pages, split one into parts, turn pages, or make a Word document from a PDF. Its scripts, run with run_skill: merge_pdf.py (args: the new file, then the PDFs), split_pdf.py, rotate_pdf.py, pdf_to_docx.py. Do NOT use it to read, search or summarise a PDF (use read_file) or to change the words in one.
+description: "Merge, split or rotate PDFs, take chosen pages out of them, or turn a PDF into a Word document. Do NOT use it to read or summarise one: use read_file."
 ---
 
 # PDFs

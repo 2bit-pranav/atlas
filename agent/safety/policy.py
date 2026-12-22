@@ -77,7 +77,7 @@ class ToolPolicy(HookProvider):
         #: Where each decision goes (the run's trace): {"type": "policy", ...}.
         self.observer = observer
         self.mode = mode if mode in MODES else "ask"
-        self.taint = taint or Taint()
+        self.taint = taint if taint is not None else Taint()
         self.approver = _noted(approver, self._note) if approver is not None else None
         self.ask_outside = ask_outside
         self.sensitive = sensitive or (lambda name: False)

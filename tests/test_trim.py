@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from types import SimpleNamespace
 
 import pytest
@@ -22,6 +23,11 @@ def _result(messages: list[dict], n: int) -> str:
     return messages[4 * n + 2]["content"][0]["toolResult"]["content"][0]["text"]
 
 
+def _agent(messages: list[dict], prompt: str = "") -> SimpleNamespace:
+    return SimpleNamespace(messages=messages, system_prompt=prompt, model=SimpleNamespace(prompt_tokens=0),
+                           tool_registry=SimpleNamespace(get_all_tool_specs=lambda: []))
+
+
 def test_old_results_go_oldest_first_and_the_answers_and_the_current_turn_stay() -> None:
     messages = _turn(0, 30_000) + _turn(1, 30_000) + _turn(2, 30_000)
     assert trim(messages, 70_000) == 1
@@ -34,7 +40,7 @@ def test_old_results_go_oldest_first_and_the_answers_and_the_current_turn_stay()
 
 def test_nothing_changes_under_the_trigger() -> None:
     manager = ContextTrimmer(32768, 0.75, 0.5)
-    agent = SimpleNamespace(messages=_turn(0, 30_000) + _turn(1, 30_000))
+    agent = _agent(_turn(0, 30_000) + _turn(1, 30_000))
     before = repr(agent.messages)
     manager.apply_management(agent)
     assert repr(agent.messages) == before            # llama.cpp's cached prefix survives
@@ -44,7 +50,7 @@ def test_nothing_changes_under_the_trigger() -> None:
 
 
 def test_an_overflow_with_nothing_left_to_trim_is_raised() -> None:
-    agent = SimpleNamespace(messages=_turn(0, 100))
+    agent = _agent(_turn(0, 100))
     with pytest.raises(ValueError):
         ContextTrimmer(32768, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
 
@@ -53,12 +59,13 @@ def test_one_long_turn_keeps_the_opening_of_its_older_results_and_the_newest_who
     """A research turn filled a 16k window with its own results: nothing could be trimmed, the
     model's document was cut off at the window five times (2026-12-20)."""
     messages = _turn(0, 20_000)[:3] + _turn(1, 20_000)[1:3] + _turn(2, 20_000)[1:3]   # one turn, three reads
-    agent = SimpleNamespace(messages=messages)
+    agent = _agent(messages)
     ContextTrimmer(16_000, 0.75, 0.5).apply_management(agent)
     reads = [b["toolResult"]["content"][0]["text"] for m in messages for b in m["content"] if "toolResult" in b]
     assert reads[0].startswith("x" * 600 + "\n[Earlier result of read_pdf() cut to its first 600")
     assert reads[2] == "x" * 20_000
     assert reads[1].startswith("x" * 600 + "\n[Earlier result")
+    ContextTrimmer(16_000, 0.75, 0.5).reduce_context(agent, ValueError("too long"))   # the openings go
     with pytest.raises(ValueError):                                   # nothing left: the overflow stands
         ContextTrimmer(16_000, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
 
@@ -106,8 +113,50 @@ def test_the_history_is_checked_before_every_model_call() -> None:
 
     manager, seen = ContextTrimmer(32768, 0.75, 0.5), []
     manager.register_hooks(SimpleNamespace(add_callback=lambda event, callback: seen.append((event, callback))))
-    agent = SimpleNamespace(messages=_turn(0, 60_000) + _turn(1, 60_000) + _turn(2, 100))
+    agent = _agent(_turn(0, 60_000) + _turn(1, 60_000) + _turn(2, 100))
     for event, callback in seen:
         if event is BeforeModelCallEvent and callback.__name__ == "<lambda>":
             callback(SimpleNamespace(agent=agent))
     assert _result(agent.messages, 0).startswith("[Earlier result")
+
+
+def test_the_prompt_and_the_tools_count_towards_the_window() -> None:
+    """The history was "under" its limit while the request overflowed (2026-12-22)."""
+    history = _turn(0, 30_000) + _turn(1, 30_000)
+    without, with_prompt = _agent(history), _agent(copy.deepcopy(history), prompt="p" * 45_000)
+    for agent in (without, with_prompt):
+        ContextTrimmer(32768, 0.75, 0.5).apply_management(agent)
+    assert _result(without.messages, 0) == "x" * 30_000
+    assert _result(with_prompt.messages, 0).startswith("[Earlier result")
+
+
+def test_openings_already_cut_go_when_one_turn_is_still_over() -> None:
+    messages = _turn(0, 5_000)[:3]
+    for i in range(1, 30):
+        messages += _turn(i, 5_000)[1:3]
+    assert trim(messages, 60_000) > 0
+    trim(messages, 15_000)
+    reads = [b["toolResult"]["content"][0]["text"] for m in messages for b in m["content"] if "toolResult" in b]
+    assert reads[0].startswith("[Earlier result of read_pdf(") and reads[-1] == "x" * 5_000
+    assert trim(messages, 0) <= 30 and trim(messages, 0) == 0        # and it ends: nothing is stubbed twice
+
+
+def test_the_size_the_server_counted_is_used_after_the_first_call() -> None:
+    """Estimated at 3 characters a token, a 32k window was trimmed at 17k (2026-12-22)."""
+    manager, agent = ContextTrimmer(32768, 0.75, 0.5), _agent(_turn(0, 40_000) + _turn(1, 40_000))
+    manager.apply_management(agent)
+    agent.model.prompt_tokens = 16_000
+    agent.messages += _turn(2, 20_000)                       # 16,000 + 20,000 / 3: still under 24,576
+    manager.apply_management(agent)
+    assert _result(agent.messages, 0) == "x" * 40_000
+    agent.model.prompt_tokens = 24_000
+    agent.messages += _turn(3, 6_000)
+    manager.apply_management(agent)
+    assert _result(agent.messages, 0).startswith("[Earlier result")
+
+
+def test_a_picture_does_not_count_as_its_bytes() -> None:
+    picture = {"role": "user", "content": [{"image": {"format": "png", "source": {"bytes": b"\x89" * 500_000}}}]}
+    agent = _agent([*_turn(0, 30_000), picture])
+    ContextTrimmer(32768, 0.75, 0.5).apply_management(agent)
+    assert _result(agent.messages, 0) == "x" * 30_000

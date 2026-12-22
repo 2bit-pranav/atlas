@@ -170,6 +170,15 @@ def test_csv_fields_count_as_sources() -> None:
     assert unsourced("| O1036 | 110.42 | 1,340 |", source_values(["O1036,North,seal,11,110.42", "trout 1,340"])) == []
 
 
+def test_a_figure_from_a_web_result_is_sourced_after_the_result_was_trimmed() -> None:
+    """A finished PDF was sent back for "71 lessons", which the page did say (2026-12-22)."""
+    prov = ProvenanceCheck()
+    prov._before_invocation(None)
+    prov._after_tool(SimpleNamespace(tool_use={"name": "read_url", "input": {}},
+                                     result={"status": "success", "content": [{"text": "12 weeks, 71 lessons"}]}))
+    assert not _turn(prov, "The course has 71 lessons.", ["[Earlier result of read_url(), removed]"]).resume
+
+
 def test_a_figure_in_a_document_the_chat_read_is_sourced_even_after_its_result_was_trimmed() -> None:
     """Old results become stubs near the window; the figures they held were then "in no file" and a
     finished turn was sent back to make six documents again (2026-11-15)."""

@@ -59,13 +59,15 @@ rows and snapshots, never files. The chat tree is `turns` in `.data/atlas.db`.
   request (`cache_prompt`). Atlas keeps that prefix stable: the system prompt has
   only the date (the time is appended to each user message), tools are
   registered in a fixed order, and no chat id or workspace path appears in it.
-  So only a new chat's first call reads the ~4.8k-token prefix; every later call
+  So only a new chat's first call reads the ~3.6k-token prefix; every later call
   reads just what is new. Questions asked by code (below) go through the same
   slot, and llama.cpp keeps the chat's prompt cached across them.
 - **Context.** Before every model call, past 75% of the window, earlier turns'
   tool results are replaced by a one-line stub, oldest first, down to 50%; if one
   long turn is still over, its own older results are cut to their first 600
-  characters, its newest kept whole (`agent/harness/trim.py`). Answers are never
+  characters, then to a stub, its newest kept whole (`agent/harness/trim.py`). The
+  prompt and tool list count, in tokens as llama-server reported them. A tool call the
+  window cut off is written again after trimming, never run half-written. Answers are never
   touched; nothing is summarised.
 - **Limits.** 40 model calls, 15 minutes and 3 identical tool calls per message
   (`agent/safety/limits.py`); past one, the turn ends with a message.

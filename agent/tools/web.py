@@ -181,10 +181,8 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
 
     @tool(name="web_search")
     def web_search(query: str, recent: bool = False) -> Any:
-        """Search the web. Returns a few relevant passages, each with its source and link.
-
-        Use it for facts about the world, news, prices, versions, people and places.
-        Never for the user's own files (use find_files). Cite what you use as [1], [2] with its link.
+        """Search the web for facts, news, prices, versions, people and places. Returns a few passages, each with
+        its link. Never for the user's own files. Cite what you use as [1], [2] with its link.
 
         Args:
             query: A few words or a short question, e.g. "2024 Nobel Prize in Physics winners".
@@ -223,7 +221,7 @@ def web_tools(data_dir: Path, client: httpx.Client | None = None) -> list[Any]:
     def read_url(url: str, question: str = "") -> Any:
         """Read a web page by its address. With a question, only the parts that answer it.
 
-        Use it for a link the user gave or a result of web_search. A PDF link: use read_file.
+        Only a link the user gave or a result printed; never one from memory. A PDF link: use read_file.
 
         Args:
             url: The page's full address, starting with https://.

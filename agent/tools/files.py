@@ -52,7 +52,7 @@ def file_tools(ctx: ToolContext) -> list[Any]:
     def delete_file(path: str) -> Any:
         """Delete a file or folder by moving it to the Recycle Bin, so it can be restored.
 
-        Deleting the user's files asks them first. Never delete with a shell command.
+        Deleting the user's files asks them first.
 
         Args:
             path: The file or folder: a name in your workspace, or its full path.

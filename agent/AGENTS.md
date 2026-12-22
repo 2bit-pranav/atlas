@@ -108,8 +108,10 @@ through `run_skill`, never a shell. Each tool gets the turn's `ToolContext`, not
   where the turn that saved it still stands, and a tainted chat saves none.
 - **Never write `snapshot_latest`** (`save_latest_on="trigger"`): Strands restores
   it automatically, so a first message would start with another conversation.
-- **Set the system prompt again after every restore**, with the harness's own
-  builder; the snapshot's stored prompt wins otherwise.
+- **Set the system prompt again after every restore**; the snapshot's stored prompt
+  wins otherwise. It is Atlas's whole prompt (`prompt/system.py`), not the harness's.
+- **A rule is said once**, in the system prompt or in a tool's description: both are
+  paid for on every call.
 - **The prompt prefix must stay stable within a day** for llama.cpp's cache: no
   time of day, chat id or workspace path in the system prompt; tools always
   registered in the same order (`ATLAS_TOOLS`).

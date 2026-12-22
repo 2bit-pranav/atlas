@@ -70,24 +70,17 @@ def document_tools(ctx: ToolContext) -> dict[str, Any]:
     @tool(name="create_file")
     def create_file(path: str, content: str, title: str = "") -> Any:
         """Create a new file: Word (.docx), PDF (.pdf) or Excel (.xlsx) from Markdown, or a text file
-        (.md, .txt, .csv, .json, .html) saved exactly as written.
+        (.md, .txt, .csv, .json, .html) saved as written. Never replaces a file: the new one gets a new name.
+        Write it once, straight to the type asked for: no Markdown file first.
 
-        Write the whole document as Markdown in `content`: # headings, paragraphs,
-        **bold**, *italic*, - bullets, 1. numbered lists, tables
-        (| Name | Total |, then |---|---|, then one row per line), and images
-        as ![caption](path) on their own line -- to keep a source document's
-        images, copy the ![...](asset:...) lines its reader printed, exactly. For .xlsx,
-        every Markdown table becomes a sheet named after the heading above it.
-        To copy a table or numbers from another file exactly, put a reference on its own
-        line: {{report.docx#t1}} (a Word table), {{sales.xlsx!North!A1:C41}} (cells),
-        {{sales.xlsx sql: SELECT ...}} or
-        {{orders.csv sql: SELECT region, SUM(total) FROM orders GROUP BY region}}.
-        An existing file is never replaced: the new one gets a new name.
+        In .xlsx each Markdown table becomes a sheet, named after the heading above it. Images:
+        ![caption](path) on its own line; to keep a source's images, copy its ![...](asset:...) lines
+        exactly. To copy a table exactly, put a reference on its own line: {{report.docx#t1}},
+        {{sales.xlsx!North!A1:C41}}, {{sales.xlsx sql: SELECT ...}} or {{orders.csv sql: SELECT ... FROM orders}}.
 
         Args:
-            path: File name (saved in your workspace) or a full path, ending in .docx, .pdf, .xlsx,
-                .md, .txt, .csv, .json or .html.
-            content: The document, as Markdown (a text file: its exact text).
+            path: File name (saved in your workspace) or a full path, with its extension.
+            content: The whole document as Markdown, or a text file's exact text.
             title: Optional document title.
         """
         asked = (place_new or resolve)(path)   # a new file: a bare name is the workspace's

@@ -1,6 +1,6 @@
 ---
 name: docx
-description: Convert Word documents (.docx) to PDF. Its script, run with run_skill: docx_to_pdf.py. Do NOT use it to read, search or summarise a Word document (use read_file) or to change the words in one.
+description: "Convert a Word document (.docx) to PDF. Do NOT use it to read or summarise one: use read_file."
 ---
 
 # Word documents

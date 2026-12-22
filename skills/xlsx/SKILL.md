@@ -1,6 +1,6 @@
 ---
 name: xlsx
-description: Combine Excel workbooks, sheets or CSVs into one workbook, and export sheets as CSV. Its scripts, run with run_skill: combine_xlsx.py (args: the new .xlsx, then the workbooks; this is how to combine or merge workbooks), xlsx_to_csv.py. Do NOT use it to read a workbook or compute totals (use read_file and its sql argument) or to change cells in one.
+description: "Combine workbooks, sheets or CSVs into one workbook, or export sheets as CSV. Do NOT use it to read one or work out totals: use read_file."
 ---
 
 # Spreadsheets

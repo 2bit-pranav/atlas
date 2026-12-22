@@ -14,6 +14,8 @@ from agent.chats.memory import Memory
 from agent.chats.store import ChatStore
 from agent.config.settings import load_settings
 from agent.harness.build import build_agent
+from agent.safety.policy import ToolPolicy
+from agent.safety.scope import Scope
 from agent.safety.taint import Taint
 
 
@@ -86,6 +88,16 @@ def test_edit_and_delete_take_the_memories_with_their_turns(store) -> None:
     assert [r["text"] for r in store.memories()] == ["Kept."]
     store.delete_chat(chat)
     assert store.memories() == []
+
+
+def test_outside_content_read_during_the_turn_stops_memory_and_reaches_the_policy(store, tmp_path) -> None:
+    """`taint or Taint()` swapped the turn's flag, false at its start, for one nothing ever set (2026-12-22)."""
+    chat = store.create_chat()["id"]
+    turn, taint = _turn(store, chat, None, "running"), Taint()
+    memory, policy = Memory(store, chat, turn, taint), ToolPolicy(Scope(workspace=tmp_path), taint=taint)
+    taint.set()
+    assert memory.remember("From a page.")["status"] == "error" and not store.memories()
+    assert policy.taint
 
 
 def test_a_tainted_chat_saves_nothing(store) -> None:

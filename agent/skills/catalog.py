@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from strands import AgentSkills
 
 from agent.config import dirs
 from agent.config.settings import Settings
@@ -46,6 +47,14 @@ _DESC = re.compile(r"^description:\s*(.+)$", re.MULTILINE)
 
 class SkillError(Exception):
     """A skill directory is unusable, or an install or delete was refused."""
+
+
+class SkillList(AgentSkills):
+    """Strands' skills plugin without each skill's file path: the model loads one by name, and given
+    the path it tried to read the file itself (2026-12-20)."""
+
+    def _generate_skills_xml(self, agent: Any = None) -> str:
+        return re.sub(r"<location>.*?</location>\n", "", super()._generate_skills_xml(agent))
 
 
 class SkillCatalog:

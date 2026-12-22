@@ -83,6 +83,9 @@ def test_images_go_to_the_cpu_when_the_projector_does_not_fit(tmp_path: Path) ->
     on_gpu, on_cpu = build_llamacpp_args(s), build_llamacpp_args(s, projector_on_gpu=False)
     assert "--mmproj" in on_gpu and "--no-mmproj-offload" not in on_gpu
     assert "--no-mmproj-offload" in on_cpu
+    assert on_gpu[on_gpu.index("-ctk") + 1] == on_gpu[on_gpu.index("-ctv") + 1] == "q8_0"
+    s.model.flash_attention = False
+    assert "-ctv" not in build_llamacpp_args(s)       # llama.cpp refuses 8-bit values without it
     # What llama.cpp b13360 printed when Qwen3.5-4B's projector did not fit (2026-12-18).
     assert out_of_gpu_memory(["ggml_vulkan: Device memory allocation of size 672405504 failed.",
                               "ggml_vulkan: vk::Device::allocateMemory: ErrorOutOfDeviceMemory"])

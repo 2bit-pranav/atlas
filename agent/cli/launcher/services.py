@@ -13,10 +13,12 @@ from agent.model import local as llama
 from agent.model.gguf import GGUFError, header
 
 #: VRAM llama.cpp leaves free when it shrinks the context to fit the GPU. Its default, 1024 MiB,
-#: would leave a 4B model 8k of context on a 4 GB card; 128 gave it 15.9k, all on the GPU (2026-12-17).
-FIT_MARGIN_MIB = 128
+#: would halve a 4B model's context on a 4 GB card; 128 gave it 28.9k, 64 gives 32.5k (2026-12-22).
+FIT_MARGIN_MIB = 64
 #: The smallest context the fit may choose; below it, layers spill instead.
 FIT_MIN_CONTEXT = 8192
+#: The context stored at 8 bits, not 16: half the memory, so 32k fits where 16k did (docs/decisions.md, 2026-12-22).
+CACHE_TYPE = "q8_0"
 #: How llama.cpp says the GPU is full (Vulkan, CUDA).
 _OUT_OF_GPU = ("ErrorOutOfDeviceMemory", "out of memory", "failed to allocate")
 
@@ -51,7 +53,7 @@ def build_llamacpp_args(settings: Settings, api_key: str | None = None, projecto
 
     `projector_on_gpu=False` reads images on the CPU. llama.cpp's fit sizes the context without the
     image projector, so a model whose context was fitted to the GPU has no room left for it: Qwen3.5-4B
-    crashed loading its 672 MB projector. On the CPU its context stays at 15.9k and text runs as fast
+    crashed loading its 672 MB projector. On the CPU its context is not cut and text runs as fast
     (40 tok/s either way); a page image takes 18 s instead of 6 (2026-12-18)."""
     model = settings.model
     args: list[str] = [settings.llamacpp.binary]
@@ -77,6 +79,8 @@ def build_llamacpp_args(settings: Settings, api_key: str | None = None, projecto
     # Always pass the port: llama.cpp's own default is due to change.
     args += ["--host", "127.0.0.1", "--port", str(settings.ports.llama)]
     args += ["-np", str(model.parallel_slots), "-fa", "on" if model.flash_attention else "off"]
+    if model.flash_attention:   # llama.cpp quantises the values only with it
+        args += ["-ctk", CACHE_TYPE, "-ctv", CACHE_TYPE]
     if model.jinja:
         args.append("--jinja")
     args += ["--reasoning", model.reasoning]

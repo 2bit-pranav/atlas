@@ -15,6 +15,9 @@
    and per-turn stats, per token so the meter moves while generating.
 6. **Documents.** `document` blocks, which llama-server rejects, become a text
    note (`_sendable`).
+7. **Cut-off tool calls.** A call the window ended half-way is an overflow: Atlas
+   makes room and the model writes it again. Passed on, its broken JSON became `{}`,
+   and the model was told its arguments were missing (2026-12-20).
 """
 
 from __future__ import annotations
@@ -64,6 +67,8 @@ class LlamaServerModel(LlamaCppModel):
     ) -> None:
         #: Set by build_agent: tool-call deltas are held until the end, so Strands' per-chunk stop check never runs.
         self.cancelled: Callable[[], bool] = lambda: False
+        #: The last request's size as llama-server counted it (harness/trim.py).
+        self.prompt_tokens = 0
         super().__init__(
             base_url=base_url,
             context_window_limit=context_window_limit,
@@ -287,9 +292,12 @@ class LlamaServerModel(LlamaCppModel):
             if choice.get("finish_reason"):
                 finish_reason = choice.get("finish_reason")
 
+        if last_timings:
+            self.prompt_tokens = int(last_timings.get("cache_n") or 0) + int(last_timings.get("prompt_n") or 0)
+        cut_off = finish_reason == "length" and bool(tool_calls)
         yield self._format_chunk({"chunk_type": "content_stop"})
 
-        for tool_deltas in tool_calls.values():
+        for tool_deltas in () if cut_off else tool_calls.values():
             first_delta = tool_deltas[0]
             yield self._format_chunk(
                 {
@@ -345,6 +353,10 @@ class LlamaServerModel(LlamaCppModel):
             "finish_reason": finish_reason, "timings": last_timings, "usage": usage_data,
             "ms": int((time.perf_counter() - start_time) * 1000),
         })
+        if cut_off:
+            # The same event as a retried call, so the half-written attempt leaves the chat.
+            self._observe({"type": "model_retry", "reason": "ran out of room while writing", "attempt": 2, "of": 2})
+            raise ContextWindowOverflowException("the window ended while a tool call was being written")
         yield self._format_chunk({"chunk_type": "message_stop", "data": stop_reason})
 
         if usage_data:

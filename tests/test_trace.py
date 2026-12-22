@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from helpers import Asked, settings_file
+from strands.types.exceptions import ContextWindowOverflowException
 
 from agent.chats import trace
 from agent.model.llamacpp import LlamaServerModel
@@ -146,6 +147,27 @@ def test_the_model_reports_its_exact_request_and_whole_response(monkeypatch) -> 
     assert response["text"] == "Sure: " and response["reasoning"] == "Think. "
     assert response["tool_calls"] == [{"name": "calculate", "arguments": '{"expression": "1+1"}'}]
     assert response["finish_reason"] == "tool_calls" and response["timings"]["prompt_n"] == 12
+
+
+def test_a_tool_call_cut_off_by_the_window_is_an_overflow() -> None:
+    """Its broken JSON became `{}` and the model was told `path` was missing, seven times (2026-12-20)."""
+    lines = [{"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "c", "function": {"name": "create_file", "arguments": '{"path": "a.p'}}]}}]},
+             {"choices": [{"delta": {}, "finish_reason": "length"}]}]
+    body = "".join(f"data: {json.dumps(x)}\n\n" for x in lines)
+    seen: list[dict] = []
+    model = LlamaServerModel(base_url="http://llama.test", observer=seen.append)
+    model.client = httpx.AsyncClient(base_url="http://llama.test", transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})))
+    chunks: list = []
+
+    async def go() -> None:
+        async for chunk in model.stream([{"role": "user", "content": [{"text": "write it"}]}]):
+            chunks.append(chunk)
+
+    with pytest.raises(ContextWindowOverflowException):
+        asyncio.run(go())
+    assert not any("toolUse" in str(c) for c in chunks)
+    assert [e["type"] for e in seen if e["type"] in ("model_response", "model_retry")] == ["model_response", "model_retry"]
 
 
 def test_stop_ends_a_tool_call_while_it_is_written() -> None:

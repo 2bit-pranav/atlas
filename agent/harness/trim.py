@@ -11,7 +11,7 @@ call was given goes the same way (a whole document's Markdown passed to
 turns first, then this turn's. If one long turn is still over, this turn's own
 results are cut to their opening `HEAD` characters, oldest first, its newest
 kept whole: the model keeps the gist of what it found instead of fetching it
-again. No message is dropped, nothing is summarised by the model.
+again. Still over, those openings go too. No message is dropped, nothing is summarised by the model.
 A stub keeps what the model needs to get the result back: a read's map of the file
 (read_file.py) and the exact call that made it.
 
@@ -19,6 +19,9 @@ It is checked before every model call, not only when a turn ends. Strands asks
 its conversation manager once, after the run: a turn that re-made six documents
 grew from 65k to 108k characters, the whole window, with nothing trimmed, six
 copies of document text among it (2026-11-15).
+
+The system prompt and the tool list fill the same window, so they are counted: left out, a
+16k window overflowed with the history "under" its limit (2026-12-22).
 
 It changes the history only when the trigger is crossed, so llama.cpp's cached
 prompt prefix survives every ordinary turn. The trimmed history is what the
@@ -39,8 +42,13 @@ from agent.tools.reading.read_file import MAP_MARK
 
 logger = logging.getLogger(__name__)
 
-#: Characters per token, rounded down for safety: Qwen3.5 gives 3.2 on a history of tool calls and results.
-CHARS_PER_TOKEN = 3.0
+#: Characters per token, for a turn's first call: Qwen3.5 gives 4.6 to 5.2 on whole requests (2026-12-22).
+#: After it, the size llama-server reported is used.
+CHARS_PER_TOKEN = 4.0
+#: The same for what was added since that report: dense figures give fewer characters per token.
+ADDED_CHARS_PER_TOKEN = 3.0
+#: What a picture counts as, not its bytes: about a thousand tokens.
+IMAGE_CHARS = 4000
 #: What is kept of a result from the current turn when it must be shortened.
 HEAD = 600
 #: A result this short is left as it is: the stub would save nothing.
@@ -48,10 +56,18 @@ MIN_RESULT = 400
 #: An argument shorter than this is left: a path, a query, a cell's value.
 MIN_ARGUMENT = 1500
 _RESULT_STUB, _ARGUMENT_STUB = "[Earlier result", "[Earlier text"
+#: Only a whole stub says this; a result cut to its opening can still be removed.
+_GONE = "removed"
 
 
 def _size(messages: list[dict[str, Any]]) -> int:
-    return len(json.dumps(messages, default=str, ensure_ascii=False))
+    return len(json.dumps(messages, default=lambda o: "x" * IMAGE_CHARS if isinstance(o, bytes) else str(o),
+                          ensure_ascii=False))
+
+
+def _fixed(agent: Any) -> int:
+    """What every request carries before the history: the system prompt and the tool list."""
+    return len(str(agent.system_prompt or "")) + len(json.dumps(agent.tool_registry.get_all_tool_specs(), default=str))
 
 
 def _current_start(messages: list[dict[str, Any]]) -> int:
@@ -84,7 +100,7 @@ def _stub(result: dict[str, Any], use: dict[str, Any], head: int = 0) -> dict[st
                                                "what is above; make the call again only if you need the rest.]"}]}
     # A read's map stays: what the file holds, so the model knows what to read again.
     kept = texts[0].split("\n\n", 1)[0] + "\n" if texts and texts[0].startswith(MAP_MARK) else ""
-    return {**result, "content": [{"text": f"{kept}{_RESULT_STUB} of {_call(use)}, {size:,} characters, removed "
+    return {**result, "content": [{"text": f"{kept}{_RESULT_STUB} of {_call(use)}, {size:,} characters, {_GONE} "
                                            "to save space. Make the same call again if you need it.]"}]}
 
 
@@ -99,10 +115,11 @@ def _stub_results(messages: list[dict[str, Any]], end: int, limit_chars: int, he
             if "toolUse" in block:
                 uses[block["toolUse"].get("toolUseId", "")] = block["toolUse"]
             result = block.get("toolResult")
-            if not result or any(_RESULT_STUB in str(b.get("text", "")) for b in result.get("content") or []
-                                 if isinstance(b, dict)):
+            if not result:
                 continue
-            if sum(len(str(b.get("text", ""))) for b in result.get("content") or [] if isinstance(b, dict)) < max(MIN_RESULT, head * 2):
+            text = "\n".join(str(b.get("text", "")) for b in result.get("content") or [] if isinstance(b, dict))
+            stub = text[text.rfind(_RESULT_STUB):] if _RESULT_STUB in text else ""
+            if len(text) < max(MIN_RESULT, head * 2) or (stub and (head or f"characters, {_GONE}" in stub)):
                 continue
             content[k] = {**block, "toolResult": _stub(result, uses.get(result.get("toolUseId", ""), {}),
                                                        head if i >= _current_start(messages) else 0)}
@@ -138,33 +155,52 @@ def _newest_result(messages: list[dict[str, Any]]) -> int:
 
 def trim(messages: list[dict[str, Any]], limit_chars: int) -> int:
     """Stub earlier turns' tool results, then finished calls' long arguments, then cut this turn's
-    results to their opening (its newest kept whole), oldest first, until the history is under
+    results to their opening, then to a stub (its newest kept whole), oldest first, until the history is under
     `limit_chars`. Changes `messages` in place; returns how many were stubbed."""
     done = _stub_results(messages, _current_start(messages), limit_chars)
     if _size(messages) > limit_chars:
         done += _stub_arguments(messages, limit_chars)
     if _size(messages) > limit_chars:
         done += _stub_results(messages, _newest_result(messages), limit_chars, head=HEAD)
+    if _size(messages) > limit_chars:
+        done += _stub_results(messages, _newest_result(messages), limit_chars)
     return done
 
 
 class ContextTrimmer(ConversationManager):
     def __init__(self, window_tokens: int, trigger: float, target: float) -> None:
         super().__init__()
-        self.trigger_chars = int(window_tokens * trigger * CHARS_PER_TOKEN)
-        self.target_chars = int(window_tokens * target * CHARS_PER_TOKEN)
+        self.trigger, self.target = int(window_tokens * trigger), int(window_tokens * target)
+        self.target_ratio = target
+        self._sent = 0   # characters in the last request
 
     def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
         super().register_hooks(registry, **kwargs)
         registry.add_callback(BeforeModelCallEvent, lambda event: self.apply_management(event.agent))
 
+    def _tokens(self, agent: Any, size: int) -> int:
+        """The next request in tokens: the last one as llama-server counted it, plus an estimate of what is new."""
+        counted = getattr(agent.model, "prompt_tokens", 0) if self._sent else 0
+        if not counted:
+            return int(size / CHARS_PER_TOKEN)
+        if size <= self._sent:
+            return int(counted * size / self._sent)
+        return int(counted + (size - self._sent) / ADDED_CHARS_PER_TOKEN)
+
     def apply_management(self, agent: Any, **kwargs: Any) -> None:
-        if _size(agent.messages) > self.trigger_chars:
-            n = trim(agent.messages, self.target_chars)
+        fixed = _fixed(agent)
+        size = fixed + _size(agent.messages)
+        tokens = self._tokens(agent, size)
+        if tokens > self.trigger:
+            n = trim(agent.messages, int(self.target * size / tokens) - fixed)
             logger.info("context near the window: %d earlier tool results and arguments shortened", n)
+            size = fixed + _size(agent.messages)
+        self._sent = size
 
     def reduce_context(self, agent: Any, e: Exception | None = None, **kwargs: Any) -> None:
-        done = trim(agent.messages, self.target_chars)
+        # The window is full, whatever the estimate said: cut to a share of what is there.
+        fixed = _fixed(agent)
+        done = trim(agent.messages, int((fixed + _size(agent.messages)) * self.target_ratio) - fixed)
         if e is not None and not done:
             raise e
 

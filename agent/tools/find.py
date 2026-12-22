@@ -174,14 +174,12 @@ def finding_tools(ctx: ToolContext) -> list[Any]:
     def find_files(query: str, path: str = "", kind: str = "") -> Any:
         """Find the user's files by words in their name, folder or contents, in every folder you may use.
 
-        Use this whenever the user mentions one of their files without giving its path
-        ("my resume", "the October expenses sheet", "notes from the Lumen meeting").
-        Never search the web for the user's own files. Then read a result with its read tool.
+        Use it whenever they mention a file without its path ("my resume"), then read the result.
 
         Args:
-            query: Words that describe the file, e.g. "october expenses" or "invoice brightline".
-            path: Optional folder to search in. Leave empty to search all of them.
-            kind: Optional file type, e.g. "pdf", "xlsx", "spreadsheet", "word", "image".
+            query: Words that describe the file, e.g. "october expenses".
+            path: Optional folder to search in; empty for all.
+            kind: Optional type, e.g. "pdf", "spreadsheet", "word", "image".
         """
         words, kinds = _words(query), _kinds(kind)
         if not words and not kinds:
@@ -210,8 +208,6 @@ def finding_tools(ctx: ToolContext) -> list[Any]:
     @tool(name="list_folder")
     def list_folder(path: str = "", depth: int = 2) -> Any:
         """Show what is in a folder as a tree, subfolders included, with sizes and dates.
-
-        Leave path empty to see every folder you may use. To find a file by name, find_files is faster.
 
         Args:
             path: The folder, e.g. "Reports" or its full path. Empty for all your folders.

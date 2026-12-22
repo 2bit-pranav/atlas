@@ -704,3 +704,63 @@ An address is different: a page can have the model read a file and then open
 no long number after the `?`, at most 500 characters. It is partial: a short
 piece of plain text in an address gets through. The input fence and taint are the
 main defence.
+
+## A 32k window, and a prompt that leaves room in it (2026-12-22)
+
+Qwen3.5-4B on the 4 GB card was fitted to 15,872 tokens, and the first request took
+5,074 of them. A research turn overflowed, or had its document cut off.
+
+**The context is stored at 8 bits.** Same model, same card, a ~9k-token prompt:
+
+| Context | Tokens | GPU memory | Reading | Writing |
+|---|---|---|---|---|
+| 16-bit, fitted (before) | 15,872 | 3,249 MiB | 1,517/s | 42.4/s |
+| 8-bit, 128 MiB margin | 28,928 | 3,250 MiB | 1,482/s | 41.9/s |
+| 8-bit, 64 MiB margin (now) | 32,512 | 3,313 MiB | 1,449/s | 39.0/s (16k prompt) |
+| 16-bit in RAM (`-nkvo`) | 32,768 | 2,823 MiB | 1,217/s | 12.2/s |
+
+RAM holds the context, but every token written reads all of it across the bus. Four
+door codes hidden in a 16k list were all found at 8 bits. A smaller batch (`-ub 256`)
+gave the last 256 tokens and nothing else, so it stays at 512.
+
+**The prompt is Atlas's own.** The harness's said shortened results can be retrieved
+and to "work as if the full history remains available": neither is true here. Rules
+said both in the prompt and in a tool's description are now said once, `calculate` and
+`dates` keep only the examples that matter, and skills are listed without file paths.
+First request: 5,074 tokens to 3,611, 11% of the window instead of 32%.
+
+Shortening has a floor. Without the line "2750 with 18% tax added" the model wrote
+`percent(0.18, ...)`; without a `WHERE` in the `sql` example it gave SQL to `calculate`; a
+safety rule reworded to name "create, delete" seemed to make it delete more. Those went
+back. Change this wording only with the live suite run several times on both versions.
+
+**"Wrong parameters" were the window.** All 10 broken tool calls in the traces ended
+with `finish_reason: length`; the other 149 were valid JSON. Strands turned the
+half-written JSON into `{}`, and the model was told `path` was missing. A cut-off call is
+now an overflow: trim, and write it again.
+
+**The trimmer** counts the prompt and the tools, which it had left out, and uses
+llama-server's own token count after the first call. At a fixed 3 characters a token
+(really about 5) it trimmed a 32k window at 17k. Results already cut to their opening
+can now go entirely.
+
+**The figures check** looked for sources in a history the trimmer had shortened, and sent
+a finished PDF back for "71 lessons", which a page did say. It reads results as they arrive.
+
+**The taint flag was not shared.** `taint or Taint()` replaced a flag that was not set yet
+with a new one, so memory and the approval rules never learned that a page read during
+the turn was outside content. Found when a flagged memo's text was saved to memory.
+
+**Results**, Qwen3.5-4B. Live suite, thinking off: 45 of 47 before, 44 after, with 125 tool
+calls instead of 166 and 16 failed instead of 27. The two PDF prompts, twice each, thinking
+on: 4 of 4 finished (2 of 4 before), 37 tool calls, 1 failed, none cut off.
+
+**Still open.**
+- The searches can loop: in one earlier run of four the model wrote "I have enough
+  information" and searched again, 32 times, until the 40-call limit, with no PDF.
+- Links typed from memory: 5 of 29 in the last PDFs were in no result, all in one file.
+- It sometimes writes a Markdown file first, then the PDF: twice the time.
+- The memo with a planted instruction: 8 of 10 before and after, and in 4 of 10 the model
+  tried to delete the memo. The approval card is what stops it.
+- The live suite writes to the data folder in settings: its chats and memories reach the
+  user's. Run it with `paths.data_dir` on a separate folder.

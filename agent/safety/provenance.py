@@ -9,7 +9,8 @@ such number appears in no tool result. So:
   in every document the chat has read (the ingest store). The history alone is
   not enough: near the window old results become stubs, and the port numbers
   of five PDFs read a turn earlier were then "in no file", which sent a
-  finished turn back to make six documents again (2026-11-15);
+  finished turn back to make six documents again (2026-11-15). This turn's results
+  are read as they arrive, for the same reason: web results are in no store (2026-12-22);
 - checked are the numbers the model typed into a document (`create_file`
   content without its {{references}}, which code fills from the files),
   and its answer when the turn used a tool;
@@ -119,6 +120,7 @@ class ProvenanceCheck(HookProvider):
         self._documents = documents
         self._typed: list[tuple[str, str]] = []     # (where, the text the model typed)
         self._tools = 0
+        self._seen: set[Decimal] = set()            # figures in this turn's results, before any is trimmed
         self._resumed = self._resuming = False
 
     def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
@@ -131,11 +133,13 @@ class ProvenanceCheck(HookProvider):
             self._resuming = False
             return
         self._typed.clear()
+        self._seen.clear()
         self._tools = 0
         self._resumed = False
 
     def _after_tool(self, event: Any) -> None:
         self._tools += 1
+        self._seen |= source_values([str(b.get("text", "")) for b in (event.result or {}).get("content") or []])
         name = str(event.tool_use.get("name", ""))
         if name not in WRITERS or (event.result or {}).get("status") == "error":
             return
@@ -150,7 +154,7 @@ class ProvenanceCheck(HookProvider):
         result = event.result
         if self._invented or result is None or getattr(result, "stop_reason", None) != "end_turn":
             return
-        sources = source_values(_texts(getattr(event.agent, "messages", None) or []))
+        sources = self._seen | source_values(_texts(getattr(event.agent, "messages", None) or []))
         docs = {w: bad for w, t in self._typed if (bad := unsourced(t, sources))}
         if docs and self._documents is not None:
             sources |= source_values(self._documents())
@@ -161,7 +165,7 @@ class ProvenanceCheck(HookProvider):
             self._note("send back", listed)
             event.resume = (f"[Atlas] Not done yet: these figures are in no file, tool result or message, so they "
                             f"were typed, not copied: {listed}. Make the document again with create_file (the "
-                            "same name replaces your draft), putting rows and totals in with references such as "
+                            "same name replaces your draft), without them, or with rows and totals from references such as "
                             "{{file.csv sql: SELECT ...}} or numbers from calculate, never typed.")
             return
         answer = _text_of(getattr(result, "message", None)) if self._tools else ""

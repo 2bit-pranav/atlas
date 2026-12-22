@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from strands_harness import build_system_prompt, create_harness
+from strands_harness import create_harness
 
 from agent.chats.memory import Memory
 from agent.chats.snapshots import Snapshots
@@ -33,7 +33,7 @@ from agent.safety.policy import Approver, ToolPolicy
 from agent.safety.provenance import ProvenanceCheck
 from agent.safety.scope import Scope, upload_key
 from agent.safety.taint import Taint
-from agent.skills.catalog import SkillCatalog
+from agent.skills.catalog import SkillCatalog, SkillList
 from agent.tools.context import ToolContext, read_budget
 from agent.tools.files import file_tools
 from agent.tools.find import finding_tools, where_are
@@ -113,7 +113,7 @@ def build_agent(
         memory: the turn's view of memory (chats/memory.py): its `remember` tool and the memories shown.
     """
     workspace_dir = dirs.workspace(settings, chat_id)
-    taint = taint or Taint()
+    taint = taint if taint is not None else Taint()
     skill_manager = SkillCatalog(settings)
 
     if session_manager is None:
@@ -121,8 +121,6 @@ def build_agent(
 
     model = build_model(settings, thinking=thinking, retry=retry, observer=observer)
 
-    # settings.system_prompt is an *extension*: `instructions=` appends to the
-    # harness prompt, so the harness guidance is always retained.
     skills = skill_manager.enabled()
     enabled = set(enabled_tools(settings))
     scope = _scope(settings, workspace_dir, uploads)
@@ -154,13 +152,13 @@ def build_agent(
                                *([memory.tool()] if memory else []))
                    if t.tool_name in enabled]
     instructions = _compose_instructions(settings, chat_id, _tool_sources(
-        [t.tool_name for t in atlas_tools], [s["name"] for s in skills], list(tools or [])))
+        [t.tool_name for t in atlas_tools], list(tools or [])))
 
     agent = create_harness(
         model=model,
-        instructions=instructions or None,
+        system_prompt=instructions,   # Atlas's own, not the harness's (prompt/system.py)
         session=session_manager,
-        skills=[s["path"] for s in skills] or False,
+        skills=SkillList(skills=[s["path"] for s in skills]) if skills else False,
         tools=[*atlas_tools, *(tools or [])],
         builtin_tools={"*": False},
         # Atlas's own memory, branch-aware; the harness's flat one stays off (MEMORY_OFF).
@@ -226,10 +224,6 @@ def _restore(
     The snapshot's stored `system_prompt` wins over the one passed to
     `create_harness`, so the prompt is set again afterwards. Without this, an
     edited prompt would have no effect on any chat that already has history.
-
-    The prompt is **recomposed** with `build_system_prompt`, the harness's own
-    function: assigning our text raw dropped the harness guidance, leaving only
-    our text on the first restored turn.
     """
     ok = _run(session_manager.restore_snapshot(agent, snapshot_id=snapshot_id))
     if not ok:
@@ -238,18 +232,7 @@ def _restore(
             "snapshot file was pruned. Retrying is not possible; the chat tree "
             "points at a snapshot that does not exist."
         )
-    agent.system_prompt = _harness_prompt(instructions)
-
-
-def _harness_prompt(instructions: str) -> str:
-    """The harness prompt with our instructions appended, as the harness would.
-
-    Returns an empty string when there is nothing to append, which leaves the
-    agent on the harness default.
-    """
-    if not instructions or not instructions.strip():
-        return ""
-    return str(build_system_prompt(instructions=instructions))
+    agent.system_prompt = instructions
 
 
 def _run(coro: Any) -> Any:
