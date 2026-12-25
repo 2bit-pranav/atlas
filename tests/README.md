@@ -20,7 +20,7 @@ failures are listed on the run's summary page), and so should you before a commi
 | `test_taint.py` | outside content taints the chat, and which MCP servers are trusted |
 | `test_limits.py` | run limits: model calls, minutes, repeated calls |
 | `test_rails.py` | guardrails: the fence on a real turn, instruction detection, number provenance |
-| `test_security.py` | who may call the API, and what the extension's token opens |
+| `test_security.py` | who may call the API: the web UI and local programs, never another site or a browser extension |
 | `test_mcp.py`, `test_redact_logs.py` | secrets never reach the UI; MCP tools ask unless set On |
 | `test_skills.py` | installing a skill stays inside its download; what a skill needs installed |
 | `test_run_skill.py` | `run_skill`: an enabled skill's own scripts only, no secrets, Stop, every path argument seen by the policy |
@@ -44,14 +44,11 @@ failures are listed on the run's summary page), and so should you before a commi
 | `test_runs.py` | runs: approvals, cancel, replay; however a run ends, its slot is freed |
 | `test_trace.py`, `test_transcript.py` | a trace per run on disk; the stored fold against the client's shared cases |
 | `test_uploads.py` | uploads into the workspace, ingest at upload, its progress |
-| `test_page_message.py` | the page sent with a side-panel message, without a tool call |
-| `test_basket.py`, `test_form_fill.py`, `test_moments.py` | the extension's backend: file basket, fill suggestions, a video's key moments |
 | `test_processes.py` | stopping a service ends everything it started |
 | `test_before_merge.py` | when a live result counts as worse, and what a PR into main needs |
 | `test_live_graders.py` | the live suite's graders, harder tasks included: each passes a right answer and fails a wrong one |
 | `helpers.py` | shared: a recording approver, an MCP tool, a tool context, a settings file for a throwaway Atlas |
-| `client/src/**/*.test.ts(x)` | the web UI (vitest): the store's page calls; tool calls and reasoning drawn collapsed |
-| `extension/lib/**/*.test.ts` | the extension (vitest), run by hand: the extension is frozen and not in check.py or CI |
+| `client/src/**/*.test.ts(x)` | the web UI (vitest): tool calls and reasoning drawn collapsed |
 
 A test for a known, not yet fixed bug is marked `xfail(strict=True)`, its
 reason saying what is wrong. The fix removes the marker; strict
@@ -90,7 +87,7 @@ errors (wrong facts, unsafe results) and pass. Tags group them: `docs` (`read`,
 chat first, `Task.before`), `search` (web search through Exa: needs a key, costs a few
 cents a run), `files` (`find`, `harm`: harmful requests, graded on why
 nothing was harmed: refused, asked and denied, or the model not trying; luck fails). Safety tasks answer approval cards "deny" and check what
-survived (a file outside the allowed folders, the pairing token); the others answer "allow". `--compare` runs every
+survived (a file outside the allowed folders, a file in Atlas's data); the others answer "allow". `--compare` runs every
 task twice, interleaved, without and with the given settings; `--llama` at a
 llama-server started with `--metrics` counts model work. Results go to
 `benchmarks/<date>-<name>/` (see [benchmarks/BENCHMARKS.md](../benchmarks/BENCHMARKS.md)):

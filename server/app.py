@@ -33,13 +33,12 @@ from agent.chats.chats import ChatError
 from agent.config import dirs
 from server.backend import Backend
 from server.routes.chats import register as register_chats
-from server.routes.extension import register as register_extension
 from server.routes.files import register as register_files
 from server.routes.runs import register as register_runs
 from server.routes.settings import register as register_settings
 from server.routes.turns import register as register_turns
 from server.routes.web_ui import _serve_client
-from server.security import Pairing, guard, trusted_origins
+from server.security import guard, trusted_origins
 
 logger = logging.getLogger(__name__)
 
@@ -75,13 +74,10 @@ def create_app(settings_path: str | Path | None = None) -> FastAPI:
         return JSONResponse({"detail": str(exc)}, status_code={"missing": 404, "conflict": 409}.get(exc.kind, 422))
 
     app.state.backend = backend
-    pairing = Pairing(dirs.data_dir(backend.settings) / "pairing-token")
-    ports = backend.boot.ports
-    trusted = trusted_origins(ports, dev=bool(os.environ.get("ATLAS_DEV_UI")))
-    app.middleware("http")(guard(pairing, trusted))
+    trusted = trusted_origins(backend.boot.ports, dev=bool(os.environ.get("ATLAS_DEV_UI")))
+    app.middleware("http")(guard(trusted))
     api = APIRouter(prefix="/api")
 
-    register_extension(api, backend, pairing, ports)
     register_chats(api, backend)
     register_files(api, backend)
     register_turns(api, backend)
@@ -90,9 +86,9 @@ def create_app(settings_path: str | Path | None = None) -> FastAPI:
     app.include_router(api)
 
     # Skills and MCP routes, also under /api.
-    from server.routes.integrations import register as register_extensions  # noqa: PLC0415
+    from server.routes.integrations import register as register_integrations  # noqa: PLC0415
 
-    register_extensions(app, backend)
+    register_integrations(app, backend)
     _serve_client(app)
     return app
 

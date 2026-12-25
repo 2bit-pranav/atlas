@@ -24,20 +24,7 @@ import {
   type StartedRun,
 } from "@/api/types"
 
-/**
- * Where the backend is, and the pairing token. The web UI is served by the
- * backend (or proxied by Vite), so it needs neither. The browser extension
- * sets both with `configureApi`.
- */
-let BASE = `${(import.meta.env.VITE_ATLAS_API as string | undefined) ?? ""}/api`
-let TOKEN = ""
-
-export function configureApi({ base, token }: { base?: string; token?: string }) {
-  if (base !== undefined) BASE = `${base.replace(/\/$/, "")}/api`
-  if (token !== undefined) TOKEN = token
-}
-
-const auth = (): Record<string, string> => (TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {})
+const BASE = `${(import.meta.env.VITE_ATLAS_API as string | undefined) ?? ""}/api`
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
@@ -45,26 +32,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     response = await fetch(`${BASE}${path}`, {
       ...init,
       headers: init?.body instanceof FormData
-        ? { ...auth(), ...init.headers }
-        : { "Content-Type": "application/json", ...auth(), ...init?.headers },
+        ? init.headers
+        : { "Content-Type": "application/json", ...init?.headers },
     })
   } catch {
     throw new ApiError("Cannot reach the Atlas backend. Is `atlas start` running?", 0)
   }
   if (!response.ok) throw new ApiError(await describe(response), response.status)
   return (await response.json()) as T
-}
-
-/** A file's bytes (with the token in the header, never in the URL). */
-async function requestBlob(path: string): Promise<Blob> {
-  let response: Response
-  try {
-    response = await fetch(`${BASE}${path}`, { headers: auth() })
-  } catch {
-    throw new ApiError("Cannot reach the Atlas backend. Is `atlas start` running?", 0)
-  }
-  if (!response.ok) throw new ApiError(await describe(response), response.status)
-  return response.blob()
 }
 
 /** FastAPI's `detail` is the message the backend wrote for a person to read. */
@@ -87,8 +62,7 @@ const json = (method: string, body?: unknown): RequestInit => ({
 // ------------------------------------------------------------------ chats --
 
 export const listChats = () => request<ChatSummary[]>("/chats")
-export const createChat = (title = "", page?: { source: "extension"; page_url: string; page_title: string }) =>
-  request<ChatSummary>("/chats", json("POST", { title, ...page }))
+export const createChat = (title = "") => request<ChatSummary>("/chats", json("POST", { title }))
 export const getChat = (id: string) => request<ChatView>(`/chats/${id}`)
 export const renameChat = (id: string, title: string) =>
   request<ChatSummary>(`/chats/${id}`, json("PATCH", { title }))
@@ -109,51 +83,23 @@ export async function uploadFile(chatId: string, file: File): Promise<ChatFile> 
   return request<ChatFile>(`/chats/${chatId}/files`, { method: "POST", body: form })
 }
 
-/** A workspace file. `name` may contain folders; each segment is encoded. Never
- * carries the token: where one is needed (the extension), see `fetchFile`. */
+/** A workspace file. `name` may contain folders; each segment is encoded. */
 export function fileUrl(chatId: string, name: string, download = false): string {
   return `${BASE}/chats/${chatId}/files/${name.split("/").map(encodeURIComponent).join("/")}${download ? "?download=1" : ""}`
 }
 
-/** True in the extension: a plain link to the backend would not be let in. */
-export const needsToken = () => Boolean(TOKEN)
-
-/** A workspace file fetched with the token in a header, never in its URL. */
-export async function fetchFile(chatId: string, name: string): Promise<Blob> {
-  const response = await fetch(fileUrl(chatId, name), { headers: auth() })
-  if (!response.ok) throw new ApiError(await describe(response), response.status)
-  return await response.blob()
-}
-/** A PDF by its link (`file://` or web) copied into the chat's workspace by the backend. */
-export const importFile = (chatId: string, url: string) =>
-  request<ChatFile>(`/chats/${chatId}/files/import`, json("POST", { url }))
 export const deleteUpload = (chatId: string, name: string) =>
   request<unknown>(`/chats/${chatId}/files/${name.split("/").map(encodeURIComponent).join("/")}`, json("DELETE"))
 export const listChatFiles = (chatId: string) => request<WorkspaceFile[]>(`/chats/${chatId}/files`)
 
 // ------------------------------------------------------------------ turns --
 
-/** The tab a side-panel message is about; it turns on the page tools. */
-export interface PageRef {
-  url: string
-  title: string
-  /** The page itself, read in the browser and sent with the message (the extension). */
-  content?: string
-  kind?: string
-}
-
-export const send = (chatId: string, body: { text: string; files: ChatFile[]; thinking: boolean; page?: PageRef | null }) =>
+export const send = (chatId: string, body: { text: string; files: ChatFile[]; thinking: boolean }) =>
   request<StartedRun>(`/chats/${chatId}/turns`, json("POST", body))
-/** A video's key moments as a finished turn, made without an agent run (the side panel's Key moments). */
-export const keyMoments = (chatId: string, page: PageRef) =>
-  request<{ chat: ChatView }>(`/chats/${chatId}/moments`, json("POST", { page }))
-export const retry = (turnId: string, thinking: boolean, page?: PageRef | null) =>
-  request<StartedRun>(`/turns/${turnId}/retry`, json("POST", { thinking, page }))
-export const edit = (turnId: string, body: { text: string; files?: ChatFile[]; thinking: boolean; page?: PageRef | null }) =>
+export const retry = (turnId: string, thinking: boolean) =>
+  request<StartedRun>(`/turns/${turnId}/retry`, json("POST", { thinking }))
+export const edit = (turnId: string, body: { text: string; files?: ChatFile[]; thinking: boolean }) =>
   request<StartedRun>(`/turns/${turnId}/edit`, json("POST", body))
-/** The client's result for a `client_call` event (a page operation). */
-export const answerCall = (runId: string, callId: string, result: Record<string, unknown>) =>
-  request<unknown>(`/runs/${runId}/calls/${callId}`, json("POST", result))
 export const select = (turnId: string, delta: number) =>
   request<ChatView>(`/turns/${turnId}/select`, json("POST", { delta }))
 export const answerApproval = (runId: string, approvalId: string, allow: boolean, scope: "once" | "chat" = "once") =>
@@ -177,7 +123,7 @@ export function streamRun(runId: string, after: number, onEvent: (e: RunEvent) =
   const done = (async () => {
     const response = await fetch(`${BASE}/runs/${runId}/events?after=${after}`, {
       signal: controller.signal,
-      headers: { Accept: "text/event-stream", ...auth() },
+      headers: { Accept: "text/event-stream" },
     })
     if (!response.ok || !response.body) throw new ApiError(await describe(response), response.status)
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -205,36 +151,9 @@ export function streamRun(runId: string, after: number, onEvent: (e: RunEvent) =
 // --------------------------------------------------------------- settings --
 
 export const getSettings = () => request<SettingsView>("/settings")
-export const getPairing = () => request<{ token: string; base: string }>("/pairing")
-/** The user's details for fill suggestions (web UI only). */
-export const getProfile = () => request<{ text: string }>("/profile")
-export const putProfile = (text: string) => request<{ text: string }>("/profile", json("PUT", { text }))
-/** Suggested values for a form's fields; `missing` lists the labels the details do not answer. */
-/** A file Atlas found for an upload field: a reference the extension's basket shows as a card. */
-export interface BasketCard {
-  id: string
-  name?: string
-  folder?: string
-  /** The upload field it was found for. */
-  field?: string
-  size?: number
-  available: boolean
-  /** Why it cannot be used now: moved, outside the allowed folders, expired. */
-  problem?: string | null
-  /** Changed on disk since Fill found it. */
-  changed?: boolean
-}
-
-export const suggestFill = (fields: { id: string; label: string }[], title: string) =>
-  request<{ values: Record<string, string>; missing: string[]; files?: BasketCard[] }>("/extension/fill", json("POST", { fields, title }))
-/** The basket's cards as they are now. */
-export const basketCards = (ids: string[]) => request<BasketCard[]>(`/extension/basket?ids=${ids.map(encodeURIComponent).join(",")}`)
-/** One basket file, for a download. */
-export const basketFile = (id: string) => requestBlob(`/extension/basket/${encodeURIComponent(id)}`)
-export const resetPairing = () => request<{ token: string }>("/pairing/reset", json("POST"))
 /** Set (or, empty, clear) the Exa key for web search. Write-only: it is never read back. */
 export const setExaKey = (key: string) => request<{ exa_key_set: boolean }>("/settings/exa-key", json("PUT", { key }))
-/** Files runs made lately, across chats (web UI only). */
+/** Files runs made lately, across chats. */
 export const listRecentFiles = () => request<RecentOutput[]>("/files/recent")
 export const listModels = () => request<ModelList>("/models")
 export const restartStatus = () => request<RestartStatus>("/restart")

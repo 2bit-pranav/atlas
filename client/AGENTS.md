@@ -20,25 +20,23 @@ src/
   main.tsx                   entry: the router, the tooltip provider, prefs loaded first
   app/                       App.tsx (routes, sidebar, keyboard shortcuts), ChatRoute.tsx,
                              DeleteChatDialog.tsx, Sidebar.tsx, ModeCard.tsx
-  api/client.ts              one function per backend route; configureApi for the extension
+  api/client.ts              one function per backend route
   api/types.ts               the API contract
   state/store.ts             the single source of truth (see below)
   state/prefs.ts             display preferences, per browser (theme, Enter sends, ...)
-  state/slots.ts             slots the extension fills (AnswerExtras)
   state/transcript.ts        fold run events into parts; mirrors server/run/transcript.py
   features/home/             the web app's new chat page (Home) and the WorkPanel (progress, files,
                              sources beside the answer)
   features/chat/             ChatScreen, TurnRow, Question, Answer, ApprovalCard (approvalQuestion.ts),
                              Reasoning, RunStats, StatusPill, MessageActions, Markdown, ToolCalls,
                              OutputFiles, ContextGauge, GuardNote (instructions in a source, unsourced
-                             figures), MemoryNote (Memory saved / updated); steps.ts (tool calls as plain steps), groupParts.ts,
-                             layout.ts (AppLayout and PanelLayout contexts)
+                             figures), MemoryNote (Memory saved / updated); steps.ts (tool calls as plain steps), groupParts.ts
   features/composer/         Composer, AttachmentChip, MentionMenu; recorder.ts (record the microphone,
                              re-encode as 16 kHz mono WAV)
   features/settings/         SettingsPage, FieldRow, layout; sections/: one .ts file per page, data
                              only: a Section of groups and fields with their help (browser
                              preferences use the pref control); rows/: the components of rows
-                             that are controls of their own (Theme, Export, extension status),
+                             that are controls of their own (Theme, Export),
                              used through the custom control; schema.ts (page order),
                              controls.ts (the field types)
   features/skills/, mcp/   the Skills and MCP pages
@@ -72,14 +70,11 @@ Taken from llama.cpp's source, not screenshots:
 - **Palette:** `index.css`. shadcn "neutral" in oklch, with llama.cpp's darker
   light-mode border and darker dark background. Tokens are "L C H" triples so
   Tailwind opacity modifiers work (`bg-muted/60`).
-- **Layout** (the extension's panel layout; the web app's view below differs):
-  - 48rem chat column;
-  - "Hello there" greeting with the composer centred while empty.
+- **Layout:** a 48rem chat column; the rest is the app view below.
 - **Composer:** `INPUT_CLASSES`, pill radius, + menu, context gauge (20px ring,
   amber at 80%, red at 95%, details on hover), thinking switch, round send/stop
   buttons.
 - **Messages:**
-  - user bubble `bg-primary/5`;
   - assistant answers without a bubble;
   - always-visible action icons;
   - "Reasoning..." shimmer while streaming, collapsed until clicked (also while it streams);
@@ -108,17 +103,8 @@ with **Restart now** until the restart has happened; the button spins while it
 runs and becomes Try again if it failed. No banners. During a restart Send is
 disabled and the sidebar card says "Restarting…".
 
-Shared with the browser extension: `api.configureApi({base, token})` (the
-extension's backend and pairing token), `atlas.page` and `atlas.onClientCall`
-(the attached tab, and running `client_call` events there), and the
-`AnswerExtras` slot under answers (`state/slots.ts`). The web UI sets none of
-them. Settings > Extension (`features/settings/sections/Extension.tsx`; the old `/extension`
-address, which the extension's Connect button opens, forwards there) finds the extension
-once per open Atlas and connects it with `postMessage` (`atlas:hello`, `atlas:pair`; the
-content script answers `atlas:here`). "Your details" is on Settings > General.
-
 "Show advanced settings" (Settings > General, a per-browser pref) shows the Advanced
-sections, the model overrides and the raw pairing token (Server & storage); it is off by default.
+sections and the model overrides; it is off by default.
 
 The tab's icon (`app/favicon.ts`) is the A mark with a dot: blue and pulsing
 while a run works, amber when it needs the user, green when one finished while
@@ -131,10 +117,9 @@ a file operation keeps its exact path under Details, while a command, an
 A tool call or anything after outside content always shows what runs. A skill
 card shows only its name, description, switch, token cost and script count.
 
-## The app view (web app only)
+## The app view
 
-The web app shows a chat with a work panel (`ChatScreen layout="app"`); the
-extension's side panel uses `layout="panel"`.
+A chat is shown with a work panel beside it (`ChatScreen`).
 
 - **Home:** "What should Atlas do?", the composer, starters that prefill it
   (`atlas.prefillComposer`), "Recently made" (`GET /api/files/recent`, files runs
@@ -150,7 +135,7 @@ extension's side panel uses `layout="panel"`.
   downloaded in order to be read is left out); Sources collects every turn's.
 - **One Reasoning per stretch of work:** between two answer texts, the
   reasoning of every model call is one block and the tool calls one group
-  (`features/chat/groupParts.ts`), client-side only. The panel layout keeps each in place.
+  (`features/chat/groupParts.ts`), client-side only.
 - **Steps** come from `steps.ts`: each tool has a template filled from its
   arguments and result ("Read 3 invoices", "Saved invoices.xlsx", "Did not
   delete X · You said no"), consecutive calls of one tool are one step, and
@@ -174,8 +159,7 @@ extension's side panel uses `layout="panel"`.
 - **Download chips** under an answer list the files that turn created or
   changed, to download and open in the user's own apps. Several files in one
   folder are one chip that downloads the folder as a zip. There is no in-app
-  preview (removed 2026-10-22): desktop apps view and edit documents better,
-  and the extension's viewer covers PDFs. Older turns still show their quoted
+  preview (removed 2026-10-22): desktop apps view and edit documents better. Older turns still show their quoted
   passages (`refs`), which only the preview could create.
 
 ## The composer
@@ -219,10 +203,6 @@ automatically.
   chat text out. Keep it that way for any new Markdown renderer.
 - **Workspace files are downloads.** Only raster images are served inline, so an
   HTML or SVG file a run made never runs on Atlas's origin.
-- **The extension builds from this source.** WXT's `@` alias points at
-  `client/src`, so shared components import `@/...` unchanged. A web-only
-  dependency (a route, `window.location`) breaks the side panel; use the slots in
-  `state/slots.ts` and `configureApi` instead.
 - **Settings keys must exist in `TIERS`** (`agent/config/settings.py`) before
   a page in `features/settings/sections/` can show them; a schema key the backend does not know is a 422 on save.
 - **Approval cards always show the exact text** for a command, an install, or

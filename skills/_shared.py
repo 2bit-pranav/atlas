@@ -136,8 +136,8 @@ def find_by_name(name: str, folders: list[Path], depth: int = 4, budget: int = 2
 #: A document larger than this is refused, local or downloaded.
 MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 
-#: The one place a document link is opened. `read_file` and the backend (the
-#: extension's PDF import and PDF viewer) all come through here, so `file://` and `http(s)://` are checked the same way everywhere.
+#: The one place a document link is opened. `read_file` comes through here,
+#: so `file://` and `http(s)://` are checked the same way.
 
 
 class LinkError(ValueError):
@@ -229,18 +229,15 @@ def open_link(link: str, magic: bytes, kind: str) -> tuple[str, Path | None, byt
     return name or "download", None, data
 
 
-def save_link(link: str, suffix: str, magic: bytes, kind: str, folder: Path,
-              copy_local: bool = False) -> tuple[Path, str]:
+def save_link(link: str, suffix: str, magic: bytes, kind: str, folder: Path) -> tuple[Path, str]:
     """A document link as a file: (path, what happened).
 
     A web document is saved in `folder` under its own name, so later steps
     (merge, convert, a second read) can name it; the same link again reuses
-    the copy. A local one is used where it is, or copied into `folder` with
-    `copy_local` (an attachment, which the agent's workspace should hold).
+    the copy. A local one is used where it is.
     """
     import json
     import re
-    import shutil
 
     index = folder / ".atlas-downloads.json"
     try:
@@ -251,15 +248,12 @@ def save_link(link: str, suffix: str, magic: bytes, kind: str, folder: Path,
         return folder / name, f"downloaded earlier as {name}"
 
     name, source, data = open_link(link, magic, kind)
-    if source is not None and not copy_local:
+    if source is not None:
         return source, "local file"
     stem = re.sub(r"[^\w.-]+", "-", Path(name).stem).strip("-.")[:80] or "download"
     target, n = folder / f"{stem}{suffix}", 2
     while target.exists():
         target, n = folder / f"{stem}-{n}{suffix}", n + 1
-    if source is not None:
-        shutil.copyfile(source, target)
-        return target, f"copied to {target.name}"
     target.write_bytes(data or b"")
     known[link] = target.name
     index.write_text(json.dumps(known, indent=1), encoding="utf-8")

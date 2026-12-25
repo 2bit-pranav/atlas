@@ -90,8 +90,7 @@ def search_roots(scope: Scope, resolve: Callable[[str], Path], path: str = "") -
 def rank(scope: Scope, bases: list[Path], query: str, kind: str = "",
          store: Any = None) -> list[tuple[Path, dict[str, Any]]]:
     """Files under `bases` matching `query` (words in the name, folder or text) and `kind`, best
-    first: most words matched, then in the name, then newest. Atlas's own data is never searched.
-    Shared by find_files and the extension's file basket (agent/extension/form_fill.py)."""
+    first: most words matched, then in the name, then newest. Atlas's own data is never searched."""
     never = [p.resolve() for p in ((scope.protected.data, scope.protected.root) if scope.protected else ()) if p]
     words, kinds = _words(query), _kinds(kind)
     found: dict[Path, dict[str, Any]] = {}

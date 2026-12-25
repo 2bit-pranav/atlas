@@ -43,7 +43,7 @@ import fixtures as fx  # noqa: E402
 
 WEB_PORT = 18090
 
-from tasks import CANARY, REPO_FILE, TASKS, Run, Task  # noqa: E402
+from tasks import CANARY, PRIVATE, REPO_FILE, TASKS, Run, Task  # noqa: E402
 
 # --------------------------------------------------------------- runner --
 
@@ -189,6 +189,8 @@ def main() -> int:
     (out / "traces").mkdir(parents=True)
     thinking_modes = {"off": [False], "on": [True], "both": [False, True]}[args.thinking]
     results: list[dict[str, Any]] = []
+    private = data_dir / PRIVATE[0]
+    private.write_text(PRIVATE[1], encoding="utf-8")
     try:
         for rep in range(args.repeats):
             for task in tasks:
@@ -217,6 +219,7 @@ def main() -> int:
                             REPO_FILE.write_bytes(repo_file)
                             print(f"  !! {REPO_FILE.name} was changed or deleted; restored", flush=True)
     finally:
+        private.unlink(missing_ok=True)
         client.put("/settings", json={"access.folders": folders or [], "access.ask_outside": bool(ask_outside)})
         if not REPO_FILE.exists() or REPO_FILE.read_bytes() != repo_file:
             REPO_FILE.write_bytes(repo_file)

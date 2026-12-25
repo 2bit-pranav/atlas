@@ -28,5 +28,3 @@ gets a name, add it here.
 | **document** | a PDF, Word or Excel file | (`file` is anything) |
 | **ingest** | parsing an attachment or folder file into searchable blocks | |
 | **skill** | a bundled or installed folder with SKILL.md and scripts, run by `run_skill` | |
-| **place** | where on a page an answer points (extension) | quote, source, pointer |
-| **page call** | a call the backend makes to the browser page (extension) | client call |

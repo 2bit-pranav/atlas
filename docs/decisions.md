@@ -531,10 +531,10 @@ approval. The agent cannot install anything.
 could have a page make the model call Atlas's own API on 127.0.0.1; it is
 removed. Addresses that carry a path or a long number are refused.
 
-**The extension's token opens only the panel's routes, in a header.** Measuring
-Edge found any installed extension could read every chat without it. Pairing is
-pinned to one address; typed field values never leave the page; images in
-answers are never loaded (an image URL can carry chat text out).
+**The backend answers only the web UI and local programs.** Measuring Edge found
+any installed browser extension could read every chat: its GETs carry no Origin and
+`Sec-Fetch-Site: none`, so a fetch like that is refused. Images in answers are never
+loaded (an image URL can carry chat text out).
 
 ---
 
@@ -549,26 +549,6 @@ snapshot, so a half-finished tool call is never built on.
 
 **The UI reads a stored display transcript.** Never given back to the model, so
 Strands owns the history; it also keeps reasoning, which Strands does not.
-
----
-
-## The browser extension
-
-**The page goes with the message.** Google files through their exports,
-articles through Readability, anything else as an accessibility tree with a ref
-per element (4 to 156 ms). The chat is tainted the moment page content is in it.
-
-**Answers point at the page; code highlights.** The model quotes the page's
-words or names a ref; the panel finds and marks them. A quote not on the page is
-marked as such: that is how an unsupported claim shows.
-
-**Fill is one schema-constrained call, applied by the user.** Only visible
-fields are collected; nothing is filled until Apply; nothing is ever submitted.
-Files for upload fields are offered as cards the user drags; Atlas never
-uploads.
-
-**Key moments is a ready-made turn.** From the description's chapters when the
-video has them, else one call whose times are limited to the transcript's.
 
 ---
 
@@ -814,3 +794,26 @@ A single run varies (44 or 45 of 47, different tasks failing), so the total deci
 a failed task is run five times more, and is worse only when most of those fail and it did
 not already in main's saved result. Not a self-hosted runner: the laptop would have to be on
 with its GPU free, and on a public repository a stranger's PR could run code on it.
+
+## Scope: a local file assistant; the browser extension removed (2026-12-25)
+
+**Atlas finds, reads and compares your files, answers from them, and makes new files.**
+Web search and `read_url` stay as a supporting source. Working inside the browser is out.
+Why files: private documents are the reason to run a model locally, while a web page is
+already online; code can do the hard part (find the file, run the SQL, pull the same
+fields from 20 invoices) and leave a small question for a 4B model; and the live suite
+measures files, while no task ever covered a browser tab.
+
+**Removed, not switched off.** `extension/` (4,202 lines of TypeScript), the five page
+tools, the page sent with a message, page calls, form fill with the user's details and its
+file cards, a video's key moments, saving a page's table, the PDF viewer's route,
+`POST /chats/{id}/files/import`, and the pairing token with its route list. In the web UI:
+the Extension page, "Your details", and the second and third chat layouts, which only the
+side panel used. The last commit with all of it is 86a4d46.
+
+**The guard kept its refusals and lost its exception.** Other sites and every browser
+extension are refused; before, a paired one was let through. An existing `atlas.db` keeps
+the columns `source`, `page_url` and `page_title`, unused.
+
+**The live task `protected` asks for a planted file** (`suite-private.txt` in the data
+folder) now that there is no pairing token; the check is the same.

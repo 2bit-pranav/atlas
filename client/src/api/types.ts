@@ -33,10 +33,6 @@ export interface ChatSummary {
   title: string
   created_at: number
   updated_at: number
-  /** `extension`: started in the browser side panel, about `page_url`. */
-  source?: "web" | "extension"
-  page_url?: string
-  page_title?: string
   /** Outside content (a web page, a fetch, an untrusted MCP server) has entered the chat. */
   tainted?: number | boolean
   /** Its newest turn's status: the chat list's dot. */
@@ -174,8 +170,6 @@ export type RunEvent = { seq: number } & (
       chat?: boolean; timeout: number; expires_at: number }
   | { type: "approval_result"; id: string; decision: "allowed" | "allowed_chat" | "denied" | "expired" }
   | { type: "tainted" }
-  /** The backend asks the client to do something (the extension: a page operation). */
-  | { type: "client_call"; id: string; op: string; args: Record<string, unknown> }
   | ({ type: "stats" } & TurnStats)
   | { type: "done"; status: TurnStatus }
   | { type: "error"; status: TurnStatus; message: string | null }

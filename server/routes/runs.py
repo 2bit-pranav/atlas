@@ -1,4 +1,4 @@
-"""Runs: health (what is running), their backend, the event stream, approvals, page calls, cancel."""
+"""Runs: health (what is running), their backend, the event stream, approvals, cancel."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from agent.config import dirs
 from agent.model import local as llama
 from server.schemas import (
     Answer,
-    CallResult,
 )
 
 
@@ -34,8 +33,7 @@ def register(api: Any, backend: Any) -> None:
     async def replay(run_id: str, call: int = 1) -> dict[str, Any]:
         """Send one saved model request again, as it was, and return what comes back now.
 
-        For `atlas replay`: the llama-server key lives only in the backend. Not an
-        extension route (security.EXTENSION_ROUTES): a trace is a whole conversation.
+        For `atlas replay`: the llama-server key lives only in the backend.
         """
         if backend.runs.active() is not None:
             raise HTTPException(409, "a run is active; replay when it has finished")
@@ -94,16 +92,6 @@ def register(api: Any, backend: Any) -> None:
         if decision is None:
             raise HTTPException(409, "that question was already answered or has expired")
         return {"id": approval_id, "decision": decision}
-
-    @api.post("/runs/{run_id}/calls/{call_id}")
-    async def answer_call(run_id: str, call_id: str, body: CallResult) -> dict[str, Any]:
-        """The side panel's result for a page operation the run asked for."""
-        run = backend.runs.get(run_id)
-        if run is None:
-            raise HTTPException(404, f"no run {run_id}")
-        if not run.resolve_call(call_id, body.model_dump()):
-            raise HTTPException(409, "that call was already answered or has timed out")
-        return {"id": call_id}
 
     @api.post("/runs/{run_id}/cancel")
     async def cancel_run(run_id: str) -> dict[str, Any]:

@@ -95,7 +95,7 @@ def test_tainting_a_run_marks_its_chat(atlas) -> None:
     chat = atlas.store.create_chat()["id"]
     run = atlas.runs.start(chat, "t1")
     run.taint = atlas.taint_for(run)
-    atlas.taint(run)
+    run.taint.set()
     assert run.taint and atlas.store.is_tainted(chat)
 
 
@@ -104,7 +104,7 @@ def test_tainting_tells_the_ui_once(atlas) -> None:
     chat = atlas.store.create_chat()["id"]
     run = atlas.runs.start(chat, "t1")
     run.taint = atlas.taint_for(run)
-    atlas.taint(run)
-    atlas.taint(run)
+    run.taint.set()
+    run.taint.set()
     assert [e["type"] for e in run.events].count("tainted") == 1
     assert atlas.view(chat)["tainted"]

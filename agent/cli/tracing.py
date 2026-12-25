@@ -33,8 +33,6 @@ def summary(records: list[dict[str, Any]]) -> list[str]:
     status = end["status"] if end else "no end recorded (still running, or the backend stopped)"
     out.append(f"run {start.get('run', '?')} · {when} · {start.get('model', '?')} · thinking "
                f"{'on' if start.get('thinking') else 'off'} · {start.get('mode', '?')} mode · {status}{took}")
-    if start.get("page"):
-        out.append(f"  page    {start['page']}")
     for r in records:
         kind = r.get("type")
         if kind == "model_request":

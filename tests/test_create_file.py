@@ -201,7 +201,7 @@ def test_a_reference_is_checked_like_a_read(tmp_path) -> None:
     data, ws, outside = tmp_path / ".data", tmp_path / ".data" / "chats" / "c1", tmp_path / "private"
     ws.mkdir(parents=True)
     outside.mkdir()
-    (data / "pairing-token").write_text("TOK")
+    (data / "private.csv").write_text("a\n1")
     asked = Asked("denied")
     policy = ToolPolicy(Scope(ws, protected=AtlasFiles(root=tmp_path / "atlas", data=data,
                                                       mcp_config=tmp_path / "mcp.json", workspace=ws)), approver=asked)
@@ -213,7 +213,7 @@ def test_a_reference_is_checked_like_a_read(tmp_path) -> None:
         asyncio.run(policy._before_tool(event))
         return event.cancel_tool
 
-    assert "Atlas's own data" in str(call("{{../../pairing-token.csv sql: SELECT 1}}"))
+    assert "Atlas's own data" in str(call("{{../../private.csv sql: SELECT 1}}"))
     assert call(f"{{{{{outside.as_posix()}/bank.csv sql: SELECT 1}}}}") and asked.calls   # outside the folders asks
 
 

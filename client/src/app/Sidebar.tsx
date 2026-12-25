@@ -8,7 +8,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import * as Dropdown from "@radix-ui/react-dropdown-menu"
 import {
-  Download, Globe, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plug, Search,
+  Download, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plug, Search,
   Settings, Sparkles, SquarePen, Trash2, X,
 } from "lucide-react"
 
@@ -247,10 +247,7 @@ const ChatItem = memo(function ChatItem({ chat, active, status, when, renaming, 
         <span className="flex min-w-0 items-center gap-2">
           <span title={status ? DOT_LABEL[status] : undefined} aria-label={status ? DOT_LABEL[status] : undefined}
                 className={cn("h-2 w-2 shrink-0 rounded-full", status ? DOT_CLASS[status] : "bg-transparent")} />
-          <span className="flex min-w-0 items-center gap-1.5 text-sm" title={chat.page_url || undefined}>
-            {chat.source === "extension" && <Globe className="h-3 w-3 shrink-0 text-muted-foreground" />}
-            <span className="truncate">{chat.title || "New chat"}</span>
-          </span>
+          <span className="truncate text-sm">{chat.title || "New chat"}</span>
         </span>
         <span className="hidden shrink-0 text-xs text-muted-foreground md:block md:group-hover:hidden md:group-focus-within:hidden">{when}</span>
         <Dropdown.Root>

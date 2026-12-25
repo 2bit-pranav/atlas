@@ -29,7 +29,6 @@ from agent.config.settings import (
     set_path,
     write_settings,
 )
-from agent.extension.basket import Basket
 from agent.harness.build import build_agent
 from agent.ingest.folders import FolderIndex
 from agent.ingest.store import store_for
@@ -37,11 +36,8 @@ from agent.mcp.pool import McpPool
 from agent.model import local as llama
 from agent.model.build import RetryPlan
 from agent.prompt.notes import clock_note, retry_hint
-from agent.prompt.page import inline_limit, page_hash, page_note
 from agent.safety.taint import Taint
 from agent.tools.citations import source_list
-from agent.tools.page import page_file_name, page_tools
-from agent.windows.paths import model_path
 from server.run.events import _aiter, from_strands
 from server.run.prompt import (
     _agent_text,
@@ -53,7 +49,6 @@ from server.run.prompt import (
 )
 from server.run.run import Run, RunConflict, RunManager
 from server.run.transcript import Transcript
-from server.schemas import Page
 from server.workspace import _changed, _scan
 
 logger = logging.getLogger(__name__)
@@ -101,8 +96,6 @@ class Backend:
         self._props: dict[str, Any] | None = None
         # "Allow for this chat" answers, per chat. In memory: a restart asks again.
         self.chat_grants: dict[str, list] = {}
-        #: Files Fill found for upload fields, as cards the extension drags onto a page (in memory).
-        self.basket = Basket()
         #: The allowed folders' documents, kept in the ingest store in the background.
         self.index = FolderIndex(store_for(dirs.data_dir(self.settings)),
                                  folders=lambda: [Path(f).expanduser() for f in self.settings.access.folders if f.strip()],
@@ -246,63 +239,21 @@ class Backend:
 
     def launch(
         self, turn: dict[str, Any], *, thinking: bool, retry: RetryPlan | None = None,
-        page: Page | None = None,
     ) -> Run:
         try:
             run = self.runs.start(turn["chat_id"], turn["id"],
                                   context_size=self.served_settings().model.context_size)
         except RunConflict as exc:
             raise HTTPException(409, str(exc)) from exc
-        run.page = page.model_dump() if page else None
         try:
             run.trace = trace.open_trace(dirs.data_dir(self.settings), turn["chat_id"], turn["id"], run.id)
             run.trace.write("run", chat=turn["chat_id"], turn=turn["id"], run=run.id, thinking=thinking,
-                            model=self.settings.model.name, retry=bool(retry), mode=self.settings.access.mode,
-                            page=(run.page or {}).get("url"))
+                            model=self.settings.model.name, retry=bool(retry), mode=self.settings.access.mode)
         except OSError:
             logger.warning("could not open the trace for run %s", run.id, exc_info=True)
         run.taint = self.taint_for(run)
         run.task = asyncio.create_task(self.execute(run, turn, thinking=thinking, retry=retry))
         return run
-
-    def _page_tools(self, run: Run) -> list[Any]:
-        """The page tools, for a turn sent from the side panel with its tab attached."""
-        if not run.page:
-            return []
-
-        workspace = self.workspace(run.chat_id)
-        return page_tools(run.page_call, workspace, lambda p: model_path(str(p)),
-                          on_read=lambda: self.taint(run))
-
-    def _page_text(self, run: Run, turn: dict[str, Any], workspace: Path) -> str:
-        """The page sent with the message, for the model: inline, or noted as already given."""
-        page = run.page or {}
-        content = str(page.get("content") or "")
-        if not content.strip():
-            return page_note(page)
-        digest = page_hash(content)
-        run.transcript.stats["page_hash"] = digest
-        self.taint(run)   # page content is in the message: outside content from the start
-        if digest in self._earlier_page_hashes(turn):
-            return page_note(page, already_sent=True)
-        saved = None
-        if len(content) > inline_limit(str(page.get("kind") or "")):
-            workspace.mkdir(parents=True, exist_ok=True)
-            path = workspace / page_file_name(str(page.get("title") or ""))
-            path.write_text(f"# {page.get('title') or ''}\n\nSource: {page.get('url') or ''}\n\n{content}", encoding="utf-8")
-            saved = model_path(str(path))
-        return page_note(page, saved_as=saved)
-
-    def _earlier_page_hashes(self, turn: dict[str, Any]) -> set[str]:
-        """Pages already in this turn's history: sent with a completed turn above it."""
-        seen: set[str] = set()
-        row = self.store.get_turn(turn["parent_turn_id"]) if turn.get("parent_turn_id") else None
-        while row is not None:
-            if row["status"] == "completed":
-                seen.add(str((row["stats"] or {}).get("page_hash") or ""))
-            row = self.store.get_turn(row["parent_turn_id"]) if row["parent_turn_id"] else None
-        seen.discard("")
-        return seen
 
     def taint_for(self, run: Run) -> Taint:
         """The run's taint: set already if an earlier turn read outside content (it is in the history)."""
@@ -311,9 +262,6 @@ class Backend:
             self.store.mark_tainted(run.chat_id)
 
         return Taint(self.store.is_tainted(run.chat_id), on_set, self.mcp.is_untrusted)
-
-    def taint(self, run: Run) -> None:
-        run.taint.set()
 
     async def execute(
         self, run: Run, turn: dict[str, Any], *, thinking: bool, retry: RetryPlan | None,
@@ -336,8 +284,6 @@ class Backend:
                 text = f"{text}\n\n{guidance}".strip()
             if links := _link_guidance(turn["user_text"], settings):
                 text = f"{text}\n\n{links}".strip()
-            if run.page:
-                text = f"{text}\n\n{self._page_text(run, turn, workspace)}".strip()
             # Only the model sees this; the chat shows the user's own text.
             text = f"{text}\n\n{clock_note()}".strip()
             hint = retry_hint(settings, retry) if retry else ""
@@ -353,7 +299,7 @@ class Backend:
             agent = await asyncio.to_thread(
                 build_agent, settings, chat_id=run.chat_id, thinking=thinking,
                 restore_snapshot_id=turn["before_snap"], session_manager=manager,
-                retry=retry, observer=run.observe, tools=self.mcp.agent_tools() + self._page_tools(run),
+                retry=retry, observer=run.observe, tools=self.mcp.agent_tools(),
                 approver=lambda kind, detail: run.request_approval(
                     kind, detail, settings.approvals.timeout),
                 sensitive=lambda name: name in settings.tools.ask or self.mcp.is_sensitive(name),

@@ -72,35 +72,16 @@ def test_unanswered_approval_expires_as_no() -> None:
 
 
 def test_cancel_denies_what_is_pending() -> None:
-    async def scenario() -> tuple[str, dict]:
+    async def scenario() -> str:
         runs = RunManager()
         run = runs.start("chat", "t")
         approval = asyncio.create_task(run.request_approval("access", {}, timeout=30))
-        call = asyncio.create_task(run.page_call("read", {}, timeout=30))
         await asyncio.sleep(0)
         runs.cancel(run.id)
         assert run.cancel.is_set()
-        return await approval, await call
+        return await approval
 
-    decision, result = asyncio.run(scenario())
-    assert decision == "denied"
-    assert "cancelled" in result["error"]
-
-
-def test_client_call_round_trip_and_timeout() -> None:
-    async def scenario() -> tuple[dict, dict]:
-        run = RunManager().start("chat", "t")
-        task = asyncio.create_task(run.page_call("read", {"view": "text"}, timeout=5))
-        await asyncio.sleep(0)
-        call = next(e for e in run.events if e["type"] == "client_call")
-        assert call["op"] == "read" and call["args"] == {"view": "text"}
-        assert run.resolve_call(call["id"], {"content": "page text"})
-        late = await run.page_call("read", {}, timeout=0.05)
-        return await task, late
-
-    answered, late = asyncio.run(scenario())
-    assert answered == {"content": "page text"}
-    assert "did not answer" in late["error"]
+    assert asyncio.run(scenario()) == "denied"
 
 
 def test_stream_replays_from_a_sequence_number() -> None:

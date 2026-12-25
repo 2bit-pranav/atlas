@@ -58,9 +58,8 @@ export interface AtlasState {
   /** The chat a staged upload belongs to. Uploads need a chat to live in. */
   stagedChat: string | null
   /**
-   * The message just sent, shown at once while it is on its way: the page is
-   * read, the chat made and the run started before the server answers, which
-   * took seconds on a page like a YouTube video. Replaced by the real turn.
+   * The message just sent, shown at once while it is on its way: the chat is
+   * made and the run started before the server answers. Replaced by the real turn.
    */
   pending: Turn | null
   error: string | null
@@ -260,59 +259,10 @@ class Store {
     for (const chat of [...this.state.chats]) await this.deleteChat(chat.id)
   }
 
-  // ------------------------------------------------- hosts (the extension) --
-
-  /** The page new messages are about (side panel only); null in the web UI. */
-  page: api.PageRef | null = null
-  /** The page a new chat is about, recorded on it (also when the page tools are off, e.g. a PDF). */
-  origin: api.PageRef | null = null
-  /** Runs before a message is sent: the extension attaches a PDF tab here. */
-  beforeSend: (() => Promise<void>) | null = null
-  /** Reads the page when a message is sent, so it goes with it (no tool call to read it). */
-  pageContent: ((focus?: string) => Promise<{ content?: string; kind?: string } | null>) | null = null
-  /** A passage the next message is about (the selection chip): only the page around it is sent. */
-  pageFocus: string | null = null
-  /** Runs a client call (a page operation) and returns its result. */
-  onClientCall: ((op: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>) | null = null
-
-  private clientCall(run: RunRef, event: { id: string; op: string; args: Record<string, unknown> }) {
-    const handler = this.onClientCall
-    // Only a window that can reach the page answers. A web UI tab open on the
-    // same chat used to answer first, with an error, and page_read failed even
-    // with the side panel open. If no window answers, the backend times out.
-    if (!handler) return
-    const answer = async () => {
-      let result: Record<string, unknown>
-      try {
-        result = await handler(event.op, event.args ?? {})
-      } catch (error) {
-        result = { error: error instanceof Error ? error.message : String(error) }
-      }
-      await api.answerCall(run.id, event.id, result).catch(() => undefined)
-    }
-    void answer()
-  }
-
-  /** The page as it is now, for the message about to go. A failed read sends the page without content. */
-  private async pageNow(): Promise<api.PageRef | null> {
-    if (!this.page) return null
-    const focus = this.pageFocus ?? undefined
-    this.pageFocus = null
-    if (!this.pageContent) return this.page
-    try {
-      const read = await this.pageContent(focus)
-      return read ? { ...this.page, ...read } : this.page
-    } catch {
-      return this.page
-    }
-  }
-
   private async ensureChat(): Promise<string> {
     if (this.state.chat) return this.state.chat.id
     if (this.state.stagedChat) return this.state.stagedChat
-    const about = this.origin ?? this.page
-    const created = await api.createChat("", about
-      ? { source: "extension", page_url: about.url, page_title: about.title } : undefined)
+    const created = await api.createChat()
     this.set({ chats: [created, ...this.state.chats], stagedChat: created.id })
     return created.id
   }
@@ -344,21 +294,6 @@ class Store {
     }))
   }
 
-  /** Stage a file the host saves into the chat itself (`save` gets the chat id). */
-  async attachSaved(name: string, save: (chatId: string) => Promise<ChatFile>) {
-    const chatId = await this.ensureChat()
-    const key = crypto.randomUUID()
-    this.set({ staged: [...this.state.staged, { key, name, path: "", size: 0, type: "application/pdf", uploading: true }],
-               stagedChat: chatId })
-    try {
-      const saved = await save(chatId)
-      this.set({ staged: this.state.staged.map((s) => (s.key === key ? { ...saved, key, uploading: false } : s)) })
-    } catch (error) {
-      this.set({ staged: this.state.staged.filter((s) => s.key !== key) })
-      throw error
-    }
-  }
-
   /**
    * Take a file off the message being written. It was already uploaded, so
    * it is deleted too: otherwise it lingers in the workspace and in the @ menu
@@ -384,21 +319,15 @@ class Store {
 
   async send(text: string): Promise<boolean> {
     if (this.busy || this.state.staged.some((s) => s.uploading)) return false
-    const shown = this.state.staged.map(({ key: _k, uploading: _u, ...f }) => f)
-    if (!text.trim() && !shown.length && !this.beforeSend) return false
+    const files = this.state.staged.map(({ key: _k, uploading: _u, ...f }) => f)
+    if (!text.trim() && !files.length) return false
     this.set({ pending: {
-      id: "pending", parent_id: null, user_text: text, files: shown, refs: [], status: "running",
+      id: "pending", parent_id: null, user_text: text, files, refs: [], status: "running",
       created_at: Date.now(), render: [], stats: null, error: null, version: 1, versions: [],
     } })
     try {
-      await this.beforeSend?.()
-      const files = this.state.staged.map(({ key: _k, uploading: _u, ...f }) => f)
-      if (!text.trim() && !files.length) {
-        this.set({ pending: null })
-        return false
-      }
       const chatId = await this.ensureChat()
-      const started = await api.send(chatId, { text, files, thinking: this.state.thinking, page: await this.pageNow() })
+      const started = await api.send(chatId, { text, files, thinking: this.state.thinking })
       this.set({ staged: [], stagedChat: null, pending: null })
       this.begin(started)
       void this.refreshChats()
@@ -410,25 +339,10 @@ class Store {
     }
   }
 
-  /**
-   * The attached video's key moments, added to the chat as a finished turn: no
-   * run, nothing streamed (`server/routes/extension.py`). Throws with the
-   * server's reason, for the caller to show.
-   */
-  async keyMoments(): Promise<void> {
-    if (this.busy) throw new Error("Wait for the answer being written to finish.")
-    const page = await this.pageNow()
-    if (!page?.content) throw new Error("Could not read the video. Reload the page and try again.")
-    const chatId = await this.ensureChat()
-    const { chat } = await api.keyMoments(chatId, page)
-    this.set({ chat, stagedChat: this.state.stagedChat === chatId ? null : this.state.stagedChat })
-    void this.refreshChats()
-  }
-
   async retry(turnId: string) {
     if (this.busy) return
     try {
-      this.begin(await api.retry(turnId, this.state.thinking, await this.pageNow()))
+      this.begin(await api.retry(turnId, this.state.thinking))
     } catch (error) {
       this.fail(error)
     }
@@ -437,7 +351,7 @@ class Store {
   async edit(turnId: string, text: string, files?: ChatFile[]): Promise<boolean> {
     if (this.busy) return false
     try {
-      this.begin(await api.edit(turnId, { text, files, thinking: this.state.thinking, page: await this.pageNow() }))
+      this.begin(await api.edit(turnId, { text, files, thinking: this.state.thinking }))
       return true
     } catch (error) {
       this.fail(error)
@@ -523,7 +437,6 @@ class Store {
         const stream = api.streamRun(run.id, this.seq + 1, (event) => {
           if (generation !== this.generation || event.seq <= this.seq) return
           this.seq = event.seq
-          if (event.type === "client_call") return void this.clientCall(run, event)
           this.pending.push(event)
           if (event.type === "done" || event.type === "error") terminal = true
           if (!this.frame) this.frame = requestAnimationFrame(() => this.flush(generation))

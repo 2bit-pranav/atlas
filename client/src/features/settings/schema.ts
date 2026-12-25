@@ -2,7 +2,6 @@
 
 import { general } from "@/features/settings/sections/General"
 import { conversations } from "@/features/settings/sections/Conversations"
-import { extension } from "@/features/settings/sections/Extension"
 import { shortcuts } from "@/features/settings/sections/Shortcuts"
 import { agent } from "@/features/settings/sections/Agent"
 import { memory } from "@/features/settings/sections/Memory"
@@ -15,7 +14,7 @@ import type { Section } from "@/features/settings/controls"
 
 export type { Control, Field, Section } from "@/features/settings/controls"
 
-export const SECTIONS: Section[] = [general, agent, memory, access, model, extension, conversations, shortcuts, recovery, generation, server]
+export const SECTIONS: Section[] = [general, agent, memory, access, model, conversations, shortcuts, recovery, generation, server]
 
 /** Keys shown elsewhere (Skills, MCP pages) or deliberately not editable. */
 export const HIDDEN = new Set(["skills.disabled"])

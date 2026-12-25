@@ -1,9 +1,9 @@
 """One schema-constrained question to the model, asked by code.
 
 The workflow lane: code loops over the units of a task (one invoice, one
-section, one changed block, one form), asks the model one question about each
+section, one changed block), asks the model one question about each
 with the answer's shape fixed by a JSON schema, then checks and assembles the
-answers itself. Fill, Key moments and the pipeline tools all ask this way.
+answers itself. `read_file` with `fields` asks this way.
 
 Every call goes through the same gates as the agent's own:
 

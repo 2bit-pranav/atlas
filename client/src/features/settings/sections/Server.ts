@@ -1,4 +1,3 @@
-import { PairingToken } from "@/features/settings/rows/Extension"
 import { type Section, num, toggle, text } from "@/features/settings/controls"
 
 /** The Server page of Settings: its groups and each field's help. */
@@ -27,13 +26,6 @@ export const server: Section = {
         { key: "llamacpp.binary", label: "Binary", control: text },
         { key: "llamacpp.subcommand", label: "Subcommand", control: text },
         { key: "llamacpp.extra_args", label: "Extra arguments", control: { type: "list" }, help: "Extra llama-server options, one per line." },
-      ],
-    },
-    {
-      title: "Browser extension",
-      fields: [
-        { key: "extension.token", label: "Pairing token", control: { type: "custom", component: PairingToken, wide: true },
-          help: "Lets the extension use Atlas. Reset it to disconnect the extension." },
       ],
     },
     {

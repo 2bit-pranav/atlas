@@ -47,7 +47,7 @@ class Effect:
 
 def effects(name: str, args: dict[str, Any], tool: Any, scope: Scope) -> list[Effect]:
     """Every path the call touches, placed exactly as the tool will place it. Tools with
-    no file effect (calculate, the page tools) have none."""
+    no file effect (calculate, web_search) have none."""
     found = [Effect(action, path) for action, path in _touched(name, args, tool, scope)]
     return [Effect(e.action, e.path, upload=True) if e.action in ("change", "delete") and scope.is_upload(e.path)
             else e for e in found]

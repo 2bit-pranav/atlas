@@ -4,7 +4,7 @@ import { FileLink } from "@/features/chat/FileLink"
 import { Tip } from "@/components/ui/Tip"
 import { formatBytes } from "@/lib/format"
 
-type Chip = { key: string; label: string; badge: string; detail: string; broken?: string; link: string; saveAs?: string }
+type Chip = { key: string; label: string; badge: string; detail: string; broken?: string; link: string; zip?: boolean }
 
 /** One chip per file, and one per folder of several: the copies of several files come as one zip. */
 function chips(files: ChangedFile[]): Chip[] {
@@ -23,7 +23,7 @@ function chips(files: ChangedFile[]): Chip[] {
     const folder = f.name.slice(0, cut)
     if (!folders.has(folder)) {
       folders.set(folder, [])
-      out.push({ key: `${folder}/`, label: folder, badge: "ZIP", link: folder, saveAs: `${folder}.zip`, detail: "" })
+      out.push({ key: `${folder}/`, label: folder, badge: "ZIP", link: folder, zip: true, detail: "" })
     }
     folders.get(folder)!.push(f)
   }
@@ -52,8 +52,8 @@ export function OutputFiles({ files, chatId }: { files: ChangedFile[]; chatId: s
               <span className="block text-xs text-muted-foreground">{c.detail}</span>
             )}
           </span>
-          <Tip label={c.saveAs ? "Download as a zip" : "Download"}>
-            <FileLink chatId={chatId} name={c.link} download saveAs={c.saveAs}
+          <Tip label={c.zip ? "Download as a zip" : "Download"}>
+            <FileLink chatId={chatId} name={c.link} download
                       className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground">
               <Download className="h-3.5 w-3.5" />
             </FileLink>

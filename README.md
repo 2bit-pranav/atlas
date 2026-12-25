@@ -1,6 +1,6 @@
 # Atlas
 
-A local AI agent for your own documents, folders and browser, built for small
+A local AI agent for your own documents and folders, built for small
 models (2-7B) on a laptop GPU. No cloud: the model runs in llama.cpp on your
 machine, and nothing leaves it except web searches you allow.
 
@@ -9,7 +9,11 @@ machine, and nothing leaves it except web searches you allow.
   loop, tools, skills, MCP and history; Atlas configures it and adds a chat tree
   with versions, runs that outlive the browser, typed document tools, code-driven
   pipelines, a permission grid and guardrails, an HTTP API and a web UI.
-- **UI:** a React web app, and an Edge side panel that works on the page you are on.
+- **UI:** a React web app.
+
+**Scope:** Atlas finds, reads and compares your files, answers from them, and makes new
+files from what it found. Web search is a supporting source. It does not change a file
+that exists, and it does not work inside the browser.
 
 How it works: [docs/architecture.md](docs/architecture.md). Why: [docs/decisions.md](docs/decisions.md).
 Measured progress: [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).
@@ -54,7 +58,7 @@ Never start the backend with `uvicorn --reload`: on Windows its worker cannot
 start subprocesses, so every script fails with an empty error.
 
 Optional: an [Exa](https://exa.ai) key under Settings > Agent turns on web
-search; the browser extension is in `extension/` (see its AGENTS.md to build and load it).
+search.
 
 ## Example: invoices into a spreadsheet
 
@@ -77,9 +81,7 @@ The same shape works for *"What changed between contract_v1.docx and
 contract_v2.docx?"* (`read_file` with `against`). Atlas reads and writes; it does not
 change a file that exists (docs/decisions.md, 2026-12-19). A summary of a long PDF covers only the
 pages the model reads: two dense pages a read, and it stops early (an open problem,
-docs/decisions.md). In Edge, the side panel answers about the page you
-are on, fills Google Forms from your details (you click Apply; it never submits)
-and lists a video's key moments.
+docs/decisions.md).
 
 ## Where things are
 
@@ -88,7 +90,6 @@ and lists a video's key moments.
 | `agent/` | The agent library: settings, the agent factory, the model adapter, tools, safety, the ingest store, the CLI | [agent/AGENTS.md](agent/AGENTS.md) |
 | `server/` | FastAPI: runs, the event stream, the HTTP API | [server/AGENTS.md](server/AGENTS.md) |
 | `client/` | The web UI | [client/AGENTS.md](client/AGENTS.md) |
-| `extension/` | The Edge/Chrome side panel | [extension/AGENTS.md](extension/AGENTS.md) |
 | `skills/` | Skills: a `SKILL.md` and ready-made scripts per document type | [skills/AGENTS.md](skills/AGENTS.md) |
 | `tests/` | Offline checks (`tests/check.py`) and the live suite (`tests/live/suite.py`) | [tests/README.md](tests/README.md) |
 | `benchmarks/` | Measured runs of the live suite | [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md) |

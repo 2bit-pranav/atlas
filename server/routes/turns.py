@@ -28,7 +28,7 @@ def register(api: Any, backend: Any) -> None:
         # Checked before inserting, so a 409 never leaves a stranded turn.
         backend.ensure_run_slot()
         turn = backend.chats.send(chat_id, body.text, files, refs)
-        run = backend.launch(turn, thinking=backend.thinking(body.thinking), page=body.page)
+        run = backend.launch(turn, thinking=backend.thinking(body.thinking))
         return {"run": run.view(), "chat": backend.view(chat_id)}
 
     @api.post("/turns/{turn_id}/retry")
@@ -39,8 +39,7 @@ def register(api: Any, backend: Any) -> None:
         # Newest first: the version the user just rejected is the one most worth steering away from.
         previous = [answer_of(v["render"]) for v in earlier]
         run = backend.launch(new, thinking=backend.thinking(body.thinking if body else None),
-                           retry=RetryPlan(previous=[p for p in previous if p.strip()]),
-                           page=body.page if body else None)
+                           retry=RetryPlan(previous=[p for p in previous if p.strip()]))
         return {"run": run.view(), "chat": backend.view(turn["chat_id"])}
 
     @api.post("/turns/{turn_id}/edit")
@@ -53,7 +52,7 @@ def register(api: Any, backend: Any) -> None:
         files, refs = backend.chats.attachments(turn["chat_id"], files, refs)
         backend.ensure_run_slot()
         new = await backend.chats.edit(turn_id, body.text, files, refs)
-        run = backend.launch(new, thinking=backend.thinking(body.thinking), page=body.page)
+        run = backend.launch(new, thinking=backend.thinking(body.thinking))
         return {"run": run.view(), "chat": backend.view(new["chat_id"])}
 
     @api.post("/turns/{turn_id}/select")

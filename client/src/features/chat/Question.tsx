@@ -1,14 +1,11 @@
-import { useContext } from "react"
 import { Pencil, Quote } from "lucide-react"
 import { atlas, useAtlas } from "@/state/store"
 import { FileImage, FileLink } from "@/features/chat/FileLink"
 import type { ChatFile, Part, Ref, Turn, TurnStats } from "@/api/types"
-import { cn } from "@/lib/cn"
 import { Composer } from "@/features/composer/Composer"
 import { formatBytes } from "@/lib/format"
 import { fullTime, timeAgo, useNow } from "@/lib/time"
 import { Action, CopyButton } from "@/features/chat/MessageActions"
-import { PanelLayout, AppLayout } from "@/features/chat/layout"
 import { StatusPill } from "@/features/chat/StatusPill"
 
 // ------------------------------------------------------------------ user --
@@ -18,8 +15,6 @@ export function Question({ turn, chatId, editing, setEditing, laterCount, parts,
   parts: Part[]; stats: TurnStats | null
 }) {
   const busy = useAtlas((s) => s.run !== null || s.pending !== null)
-  const app = useContext(AppLayout)
-  const panel = useContext(PanelLayout)
 
   if (editing) {
     return (
@@ -48,60 +43,22 @@ export function Question({ turn, chatId, editing, setEditing, laterCount, parts,
     )
   }
 
-  if (panel) {
-    // The side panel: a compact bubble; copy and edit on hover, no time.
-    return (
-      <div className="group/request mt-5 flex flex-col items-end gap-1 first:mt-1">
-        {turn.files.length > 0 && <Attachments files={turn.files} chatId={chatId} />}
-        {turn.user_text && (
-          <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-[14px] rounded-br-[4px] bg-muted px-3 py-1.5 text-[13.5px] leading-relaxed">
-            <WithMentions text={turn.user_text} />
-          </div>
-        )}
-        <div className="flex h-5 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/request:opacity-100">
+  // The request as plain text under its state, not a bubble.
+  return (
+    <div className="group/request mt-12 grid gap-2.5">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <StatusPill turn={turn} parts={parts} stats={stats} />
+        <span>You asked, <SentAt at={turn.created_at} /></span>
+        <span className="ml-auto flex items-center gap-1 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover/request:opacity-100">
           <CopyButton text={turn.user_text} />
           <Action label="Edit" onClick={() => setEditing(true)} disabled={busy}><Pencil className="h-3 w-3" /></Action>
-        </div>
+        </span>
       </div>
-    )
-  }
-
-  if (app) {
-    // The app view: the request as plain text under its state, not a bubble.
-    return (
-      <div className="group/request mt-12 grid gap-2.5">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <StatusPill turn={turn} parts={parts} stats={stats} />
-          <span>You asked, <SentAt at={turn.created_at} /></span>
-          <span className="ml-auto flex items-center gap-1 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover/request:opacity-100">
-            <CopyButton text={turn.user_text} />
-            <Action label="Edit" onClick={() => setEditing(true)} disabled={busy}><Pencil className="h-3 w-3" /></Action>
-          </span>
-        </div>
-        {turn.files.length > 0 && <Attachments files={turn.files} chatId={chatId} align="start" />}
-        {turn.refs?.length > 0 && <RefChips refs={turn.refs} />}
-        {turn.user_text && (
-          <p className="whitespace-pre-wrap break-words text-base leading-relaxed"><WithMentions text={turn.user_text} /></p>
-        )}
-      </div>
-    )
-  }
-
-  return (
-    <div className="mt-12 flex flex-col items-end gap-2">
       {turn.files.length > 0 && <Attachments files={turn.files} chatId={chatId} />}
       {turn.refs?.length > 0 && <RefChips refs={turn.refs} />}
       {turn.user_text && (
-        <div className={cn("max-w-[80%] whitespace-pre-wrap break-words rounded-[1.125rem] bg-primary/5 px-3.5 text-[15px] leading-7 dark:bg-primary/15",
-                           turn.user_text.includes("\n") ? "py-2.5" : "py-1.5")}>
-          <WithMentions text={turn.user_text} />
-        </div>
+        <p className="whitespace-pre-wrap break-words text-base leading-relaxed"><WithMentions text={turn.user_text} /></p>
       )}
-      <div className="flex h-6 items-center gap-2">
-        <SentAt at={turn.created_at} />
-        <CopyButton text={turn.user_text} />
-        <Action label="Edit" onClick={() => setEditing(true)} disabled={busy}><Pencil className="h-3 w-3" /></Action>
-      </div>
     </div>
   )
 }
@@ -141,9 +98,9 @@ function RefChips({ refs }: { refs: Ref[] }) {
   )
 }
 
-function Attachments({ files, chatId, align = "end" }: { files: ChatFile[]; chatId: string; align?: "start" | "end" }) {
+function Attachments({ files, chatId }: { files: ChatFile[]; chatId: string }) {
   return (
-    <div className={cn("flex max-w-[80%] flex-wrap gap-2", align === "end" ? "justify-end" : "justify-start")}>
+    <div className="flex max-w-[80%] flex-wrap gap-2">
       {files.map((f) => {
         const image = f.type.startsWith("image/")
         const ext = f.name.includes(".") ? f.name.split(".").pop()!.slice(0, 4).toUpperCase() : "FILE"

@@ -146,8 +146,6 @@ export function App() {
               <Route path="/settings/:section" element={<SettingsPage />} />
               <Route path="/skills" element={<SkillsPage />} />
               <Route path="/mcp" element={<McpPage />} />
-              {/* The extension's own Connect button opens /extension?connect=1. */}
-              <Route path="/extension" element={<ToExtensionSettings />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
@@ -161,9 +159,4 @@ export function App() {
       }} />
     </div>
   )
-}
-
-/** The old extension page's address, kept with its `?connect=1`. */
-function ToExtensionSettings() {
-  return <Navigate to={`/settings/extension${useLocation().search}`} replace />
 }

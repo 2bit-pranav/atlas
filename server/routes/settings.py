@@ -40,14 +40,13 @@ def register(api: Any, backend: Any) -> None:
             "modalities": backend.modalities(),
             # What the running model can do, from its files (thinking shows the composer's switch).
             "model": llama.effective(backend.boot),
-            # Whether a key is set, never the key: this view is open to the extension too.
+            # Whether a key is set, never the key.
             "web": {"exa_key_set": bool(read_key(dirs.data_dir(backend.settings)))},
         }
 
     @api.put("/settings/exa-key")
     async def set_exa_key(body: dict[str, Any]) -> dict[str, Any]:
-        """Set (or, empty, clear) the Exa key. The web UI's alone (not in EXTENSION_ROUTES);
-        kept in the data folder, which the agent can never read."""
+        """Set (or, empty, clear) the Exa key. Kept in the data folder, which the agent can never read."""
         key = body.get("key")
         if not isinstance(key, str) or len(key) > 200 or any(c.isspace() for c in key.strip()):
             raise HTTPException(422, "the key is one line of letters, digits and dashes")

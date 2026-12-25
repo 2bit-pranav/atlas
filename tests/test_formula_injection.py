@@ -13,10 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
 from openpyxl import load_workbook
 
-from agent.extension.table_export import write_table
 from agent.tools.writing.write import create
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,21 +37,6 @@ def test_create_document_writes_text(tmp_path) -> None:
     create(path, f"| name | note |\n|---|---|\n| a | {EVIL} |\n| b | =1+1 |")
     _no_formulas(path)
     assert {c.value: c.data_type for c in _cells(path)}["=1+1"] == "s"
-
-
-def test_saved_web_table_xlsx_writes_text(tmp_path) -> None:
-    path = write_table([["name", "link"], ["a", EVIL], ["b", "12"]], "t", "", "xlsx", str(tmp_path))
-    _no_formulas(path)
-
-
-@pytest.mark.parametrize("value", [EVIL, "+cmd|' /C calc'!A0", "@SUM(1)", "-2+3"])
-def test_saved_web_table_csv_is_neutralised(tmp_path, value) -> None:
-    """A spreadsheet opening a CSV treats `=`, `+`, `-` and `@` as a formula."""
-    path = write_table([["v"], [value], ["-5"]], "t", "", "csv", str(tmp_path))
-    with path.open(encoding="utf-8-sig", newline="") as fh:
-        rows = list(csv.reader(fh))
-    assert rows[1] == ["'" + value]
-    assert rows[2] == ["-5"]                           # a negative number stays a number
 
 
 def test_combine_xlsx_writes_text(tmp_path) -> None:

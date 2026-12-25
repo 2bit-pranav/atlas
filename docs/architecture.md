@@ -4,10 +4,9 @@ How Atlas works today. Why it works this way is in [docs/decisions.md](decisions
 module-by-module detail is in each folder's `AGENTS.md`.
 
 ```
- browser (web UI)  ─┐
- Edge side panel   ─┴─► FastAPI backend (server/) ──► agent library (agent/) ──► llama-server (llama.cpp)
-                          runs, chat tree, SSE          Strands harness, tools,      Gemma E2B, one slot,
-                          approvals, traces             guardrails, ingest store     per-launch API key
+ browser (web UI) ──► FastAPI backend (server/) ──► agent library (agent/) ──► llama-server (llama.cpp)
+                        runs, chat tree, SSE          Strands harness, tools,      Gemma E2B, one slot,
+                        approvals, traces             guardrails, ingest store     per-launch API key
 ```
 
 Three processes, all on 127.0.0.1, started and supervised by `atlas start`
@@ -110,8 +109,7 @@ limits and the trace), and code checks every value against its source:
 | `read_file(path, fields=[...])` | one file | each value appears in that file; money totals added with `Decimal`; saved as a CSV that `create_file` references |
 | `read_file(path, against=earlier)` | one change (difflib, no model) | both sides quoted from the files; properties (pages, author, sheets, dimensions) compared too |
 
-Fill (web forms) and Key moments (videos) in the extension use the same
-`ModelCall`. Skill scripts (merge, split, convert) run through `run_skill`: an
+Skill scripts (merge, split, convert) run through `run_skill`: an
 argv list with the venv's Python, no shell, outputs never over an existing file.
 
 ## The guardrail pipeline
@@ -152,22 +150,11 @@ code adds the list of links to the end of the answer, and of a Word, PDF or Mark
 document. A trimmed result keeps its numbers and addresses.
 
 **Taint** (`agent/safety/taint.py`) is one object per run, set by a web tool, an
-untrusted MCP tool, a page or instructions found in a source; the grid
+untrusted MCP tool, a PDF read from a link or instructions found in a source; the grid
 and the fence read it, and the chat stays tainted (its history holds the text).
 
-Outside the agent: the extension's token opens only its routes and only as a
-header; llama-server needs the per-launch key; images in answers are never
+Outside the agent: the backend answers only the web UI and local programs, never another
+site or a browser extension; llama-server needs the per-launch key; images in answers are never
 loaded; Exa fetches web pages, never this machine. The one check on what goes out is
 on addresses (`web.carried`, for `read_url` and PDF links): no file path, long number
 or overlong link. Searches, skill links and MCP arguments are not checked.
-
-## The browser extension
-
-A WXT Edge extension (`extension/`). The side panel sends the open page with
-each message: Google Docs, Sheets and Slides through their exports, articles
-through Readability, anything else as an accessibility tree with element refs.
-Page tools (`page_read`, `page_find`, `page_show`) run in the tab through the
-run (`client_call`, like an approval). Answers point at the page by quote or
-ref, highlighted by code. Fill suggests form values from the user's details
-(never submits), offers local files as drag-in cards for upload fields, and Key
-moments turns a video's chapters or transcript into play-from-here rows.

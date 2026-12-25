@@ -262,8 +262,5 @@ def test_replay_sends_the_saved_request_again(tmp_path, monkeypatch) -> None:
         assert sent[0]["stream"] is False and sent[0]["messages"][0]["content"] == "What is 2+2?"
         assert r.json()["then"]["text"] == "It is 4." and r.json()["now"]["text"] == "It is four."
         assert client.post("/api/runs/abcdef/replay", params={"call": 9}).status_code == 404
-        token = (tmp_path / "data" / "pairing-token").read_text(encoding="utf-8").strip()
-        ext = {"Origin": "chrome-extension://abc", "Authorization": f"Bearer {token}"}
-        assert client.post("/api/runs/abcdef/replay", headers=ext).status_code == 403   # a whole conversation
     finally:
         app.state.backend.close()

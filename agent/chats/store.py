@@ -59,9 +59,6 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS chats (
     id            TEXT PRIMARY KEY,
     title         TEXT NOT NULL DEFAULT '',
-    source        TEXT NOT NULL DEFAULT 'web',
-    page_url      TEXT NOT NULL DEFAULT '',
-    page_title    TEXT NOT NULL DEFAULT '',
     selected_root TEXT,
     created_at    INTEGER NOT NULL,
     updated_at    INTEGER NOT NULL
@@ -167,15 +164,11 @@ class ChatStore:
             have = {r["name"] for r in self._conn.execute("PRAGMA table_info(turns)")}
             if "refs_json" not in have:
                 self._conn.execute("ALTER TABLE turns ADD COLUMN refs_json TEXT NOT NULL DEFAULT '[]'")
-            # Where a chat started (`web` or `extension`) and, from the
-            # extension, the page it was about.
             have = {r["name"] for r in self._conn.execute("PRAGMA table_info(chats)")}
             # `tainted`: outside content (a web page, a fetch) has entered the
             # chat, so risky tools ask for the rest of it (policy.py, taint).
-            for column in ("source TEXT NOT NULL DEFAULT 'web'", "page_url TEXT NOT NULL DEFAULT ''",
-                           "page_title TEXT NOT NULL DEFAULT ''", "tainted INTEGER NOT NULL DEFAULT 0"):
-                if column.split()[0] not in have:
-                    self._conn.execute(f"ALTER TABLE chats ADD COLUMN {column}")
+            if "tainted" not in have:
+                self._conn.execute("ALTER TABLE chats ADD COLUMN tainted INTEGER NOT NULL DEFAULT 0")
             self._conn.commit()
 
     def close(self) -> None:
@@ -201,11 +194,9 @@ class ChatStore:
 
     # ------------------------------------------------------------- chats --
 
-    def create_chat(self, title: str = "", *, source: str = "web", page_url: str = "",
-                    page_title: str = "") -> dict[str, Any]:
+    def create_chat(self, title: str = "") -> dict[str, Any]:
         cid, now = new_id(), _now()
-        self._write(("INSERT INTO chats(id, title, source, page_url, page_title, created_at, updated_at) "
-                     "VALUES(?,?,?,?,?,?,?)", (cid, title, source, page_url, page_title, now, now)))
+        self._write(("INSERT INTO chats(id, title, created_at, updated_at) VALUES(?,?,?,?)", (cid, title, now, now)))
         return self.get_chat(cid)  # type: ignore[return-value]
 
     def list_chats(self) -> list[dict[str, Any]]:
@@ -445,10 +436,9 @@ class ChatStore:
         ids = {t["id"]: new_id() for t in turns}
         now = _now()
         statements: list[tuple[str, tuple]] = [(
-            """INSERT INTO chats(id, title, selected_root, source, page_url, page_title, tainted,
-                                 created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?)""",
+            """INSERT INTO chats(id, title, selected_root, tainted, created_at, updated_at)
+               VALUES(?,?,?,?,?,?)""",
             (new_chat, chat.get("title") or "Imported chat", ids.get(chat.get("selected_root")),
-             chat.get("source") or "web", chat.get("page_url") or "", chat.get("page_title") or "",
              int(bool(chat.get("tainted"))), chat.get("created_at") or now, now))]
         for t in turns:  # created_at order, so a parent is always inserted first
             statements.append((

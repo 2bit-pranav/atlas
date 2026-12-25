@@ -17,7 +17,6 @@ agent/
                 gguf.py          what a model can do, from its GGUF headers (capped reads)
   prompt/       system.py        the system prompt: date, folders, tool sources, the fence's meaning
                 notes.py         notes for the model only: the clock, a retry's hint
-                page.py          the page sent from the extension, fenced
   harness/      build.py         build_agent(): the one place that calls create_harness; hook order;
                                  MEMORY_OFF; restoring a snapshot
                 trim.py          ContextTrimmer: earlier tool results stubbed near the window
@@ -44,7 +43,6 @@ agent/
                 find.py          find_files (name, folder, content via the store), list_folder
                 web.py           web_search, read_url through Exa (WEB_TOOLS)
                 citations.py     the links of the web sources a text cites as [3], added by code
-                page.py          page tools for the extension, through page calls
                 maths/           calculate, dates: an allow-list evaluator, Decimal
                 result.py        the one shape of a tool failure
   chats/        chats.py         Chats: send, retry, edit, switch, delete, export, import (ChatError)
@@ -58,8 +56,6 @@ agent/
                 folders.py       FolderIndex: the allowed folders kept in the store, text layer only
   mcp/          pool.py          McpPool: connections, per-tool switches, trust; registry.py, secrets.py
   skills/       catalog.py       SkillCatalog; installer.py, requirements.py (installed from the Skills page)
-  extension/    form_fill.py     Fill: one ModelCall; profile.md; basket.py: files for upload fields
-                moments.py       Key moments: chapters, else one ModelCall; table_export.py: no model
   windows/      paths.py         path forms: C:/... for the model and Python, /c/... still accepted
   cli/          main.py, commands.py (atlas start|stop|status|logs|settings), tracing.py (trace, replay),
                 launcher/ (supervisor, services, logs), procs.py, ports.py, launched.py, views/

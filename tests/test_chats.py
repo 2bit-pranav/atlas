@@ -145,15 +145,13 @@ def test_a_file_read_then_edited_is_listed_as_made(store) -> None:
     assert [f["name"] for f in store.recent_files()] == ["system.xml"]
 
 
-def test_an_imported_chat_keeps_its_taint_and_page(store) -> None:
-    chat = store.create_chat("from a page", source="extension", page_url="https://x.test/a", page_title="A")["id"]
+def test_an_imported_chat_keeps_its_taint(store) -> None:
+    chat = store.create_chat("from the web")["id"]
     _turn(store, chat, "a", None)
     store.mark_tainted(chat)
     rows = store.export_rows(chat)
     copy = store.import_rows(rows["chat"], rows["turns"])
     assert store.is_tainted(copy) and _texts(store, copy) == ["a"]
-    got = store.get_chat(copy)
-    assert (got["source"], got["page_url"], got["page_title"]) == ("extension", "https://x.test/a", "A")
 
 
 def test_chat_operations_say_why_they_cannot_be_done(tmp_path, store) -> None:

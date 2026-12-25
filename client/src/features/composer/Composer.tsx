@@ -29,10 +29,8 @@ interface EditProps {
 /** The app view's card: a squarer box with a soft shadow (`home` is the new chat page's, taller, with Start). */
 const CARD = "border bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/0.04),0_8px_24px_oklch(0_0_0/0.04)] focus-within:border-foreground/25"
 
-export const Composer = memo(function Composer({ edit, placeholder, look = "chat", extra }: {
-  edit?: EditProps; placeholder?: string; look?: "chat" | "home" | "follow" | "panel"
-  /** Buttons beside + (the side panel's screenshot). */
-  extra?: React.ReactNode
+export const Composer = memo(function Composer({ edit, placeholder, look = "chat" }: {
+  edit?: EditProps; placeholder?: string; look?: "chat" | "home" | "follow"
 }) {
   const card = look === "home" || look === "follow"
   const prefs = usePrefs()
@@ -45,7 +43,6 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
   const focusTick = useAtlas((s) => s.focusTick)
   // From the running model's files; the setting can only switch it off (agent/model/server.py).
   const supportsThinking = useAtlas((s) => s.settings?.model?.thinking ?? s.settings?.values["model.supports_thinking"] !== false)
-  const modelName = useAtlas((s) => String(s.settings?.values["model.name"] ?? ""))
   const hearsAudio = useAtlas((s) => Boolean(s.settings?.modalities?.audio))
   const chatId = useAtlas((s) => s.chat?.id ?? s.stagedChat)
 
@@ -171,7 +168,6 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
     if (!(await atlas.send(sent))) setText(sent)
   }
 
-  const panel = look === "panel"
   const textArea = (
     <textarea
       ref={area}
@@ -185,8 +181,7 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
       onBlur={() => setMention(null)}
       placeholder={edit ? "Edit your message..." : placeholder ?? "Type a message, or @ to point at a file, skill or tool..."}
       className={cn("block w-full resize-none border-0 bg-transparent p-0 outline-none placeholder:text-muted-foreground",
-                    panel ? "min-h-5 text-[13.5px] leading-5" : "text-[15px] leading-6",
-                    look === "home" ? "min-h-[4.5rem]" : panel ? "" : "min-h-6")}
+                    "text-[15px] leading-6", look === "home" ? "min-h-[4.5rem]" : "min-h-6")}
       onKeyDown={(e) => {
         if (mention) {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -238,8 +233,7 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
           <Dropdown.Trigger asChild>
             <button type="button" aria-label="Add files"
                     className={cn("flex h-8 w-8 shrink-0 items-center justify-center hover:bg-accent",
-                                  panel ? "rounded-lg text-muted-foreground hover:text-foreground"
-                                    : card ? "rounded-lg border bg-card" : "rounded-full bg-background shadow-sm dark:bg-muted-foreground/15")}>
+                                  card ? "rounded-lg border bg-card" : "rounded-full bg-background shadow-sm dark:bg-muted-foreground/15")}>
               <Plus className="h-4 w-4" />
             </button>
           </Dropdown.Trigger>
@@ -262,7 +256,7 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
     </>
   )
 
-  const thinkButton = !supportsThinking ? null : card && !panel ? (
+  const thinkButton = !supportsThinking ? null : card ? (
     <Tip label="Slower, but better at tasks with several steps">
       <button type="button" onClick={() => atlas.setThinking(!thinking)} aria-pressed={thinking}
               className={cn("flex h-8 items-center rounded-lg border bg-card px-2.5 text-xs font-medium transition-colors hover:bg-accent",
@@ -275,10 +269,9 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
       <button type="button" onClick={() => atlas.setThinking(!thinking)} aria-pressed={thinking}
               aria-label={thinking ? "Think first: on" : "Think first: off"}
               className={cn("flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-xs hover:bg-muted-foreground/10",
-                            panel && "w-8 justify-center rounded-lg px-0",
-                            thinking ? (panel ? "text-run" : "text-foreground") : "text-muted-foreground")}>
+                            thinking ? "text-foreground" : "text-muted-foreground")}>
         {thinking ? <Lightbulb className="h-4 w-4" /> : <LightbulbOff className="h-4 w-4" />}
-        {thinking && !panel && <span className="hidden sm:inline">Think</span>}
+        {thinking && <span className="hidden sm:inline">Think</span>}
       </button>
     </Tip>
   )
@@ -304,8 +297,7 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
       {!recording && hearsAudio && !text.trim() && typeof MediaRecorder !== "undefined" && (
         <Tip label="Record audio">
           <button type="button" onClick={() => void startRecording()} aria-label="Record audio"
-                  className={cn("flex shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted-foreground/10 hover:text-foreground",
-                                panel ? "h-8 w-8" : "h-9 w-9 md:h-8 md:w-8")}>
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted-foreground/10 hover:text-foreground md:h-8 md:w-8">
             <Mic className="h-4 w-4" />
           </button>
         </Tip>
@@ -313,10 +305,8 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
       {recording ? null : busy && !edit && !text.trim() ? (
         <Tip label="Stop">
           <button type="button" onClick={() => void atlas.cancel()} aria-label="Stop"
-                  className={cn("group flex shrink-0 items-center justify-center", panel ? "h-8 w-8" : "h-9 w-9 md:h-8 md:w-8",
-                                panel ? "rounded-lg bg-primary text-primary-foreground"
-                                  : "rounded-full border border-muted bg-muted/30 shadow-sm hover:bg-muted dark:bg-muted-foreground/15")}>
-            <Square className={cn("h-3 w-3", panel ? "fill-current" : "fill-muted-foreground text-muted-foreground group-hover:fill-destructive group-hover:text-destructive")} />
+                  className="group flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-muted bg-muted/30 shadow-sm hover:bg-muted dark:bg-muted-foreground/15 md:h-8 md:w-8">
+            <Square className="h-3 w-3 fill-muted-foreground text-muted-foreground group-hover:fill-destructive group-hover:text-destructive" />
           </button>
         </Tip>
       ) : (
@@ -327,9 +317,8 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
           </button>
         ) : (
           <button type="submit" disabled={!canSend} aria-label="Send"
-                  className={cn("flex shrink-0 items-center justify-center bg-primary text-primary-foreground transition-opacity disabled:opacity-40",
-                                panel ? "h-8 w-8" : "h-9 w-9 md:h-8 md:w-8",
-                                card || panel ? "rounded-lg" : "rounded-full")}>
+                  className={cn("flex h-9 w-9 shrink-0 items-center justify-center bg-primary text-primary-foreground transition-opacity disabled:opacity-40 md:h-8 md:w-8",
+                                card ? "rounded-lg" : "rounded-full")}>
             {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
           </button>
         )
@@ -338,7 +327,7 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
   )
 
   const chips = files.length > 0 && (
-    <div className={cn("flex gap-2 overflow-x-auto", panel ? "px-2 pt-2" : "px-3 pt-3")}>
+    <div className="flex gap-2 overflow-x-auto px-3 pt-3">
       {files.map((f) => (
         <AttachmentChip key={f.key} file={f} uploading={f.uploading} ingest={ingest[f.name]}
                   onRemove={() => edit ? setEditFiles((x) => x.filter((y) => y.path !== f.path)) : atlas.unstage(f.key)} />
@@ -347,7 +336,7 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
   )
 
   const recordingLine = recording && (
-    <div className={cn("flex items-center gap-3 py-1.5 text-sm", panel ? "min-w-0 flex-1 px-1" : "px-5")}>
+    <div className="flex items-center gap-3 px-5 py-1.5 text-sm">
       <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
       <span className="font-mono tabular-nums">
         {Math.floor(elapsed / 60000)}:{String(Math.floor(elapsed / 1000) % 60).padStart(2, "0")}
@@ -365,42 +354,19 @@ export const Composer = memo(function Composer({ edit, placeholder, look = "chat
         <MentionMenu items={matches} query={mention.query} index={mentionIndex}
                      onPick={pickMention} onHover={setMentionIndex} />
       )}
-      {panel ? (
-        // The side panel: one row that grows, everything inside it (no meter, no model name).
-        <div className="overflow-hidden rounded-[14px] border bg-card focus-within:border-foreground/25">
-          {chips}
-          <div className="flex items-end gap-0.5 p-1">
+      <div className={cn("overflow-hidden", card ? cn(CARD, "rounded-[14px]") : cn(INPUT_CLASSES, "rounded-4xl backdrop-blur-md md:rounded-3xl"))}>
+        {chips}
+        <div className={cn("relative min-h-12", card ? "py-2.5" : "py-2 md:py-3")}>
+          {recordingLine}
+          <div className={cn(card ? "px-4 py-1.5" : "px-5 py-1.5", recording && "hidden")}>{textArea}</div>
+          <div className={cn("flex items-center px-3 pt-1", card ? "gap-2" : "gap-3")}>
             {plusMenu}
-            {extra}
-            {recordingLine}
-            <div className={cn("min-w-0 flex-1 px-1 py-1.5", recording && "hidden")}>{textArea}</div>
             {thinkButton}
+            <div className="ml-auto">{!edit && prefs.showContextMeter && <ContextGauge />}</div>
             {endButtons}
           </div>
         </div>
-      ) : (
-        <div className={cn("overflow-hidden", card ? cn(CARD, "rounded-[14px]") : cn(INPUT_CLASSES, "rounded-4xl backdrop-blur-md md:rounded-3xl"))}>
-          {chips}
-          <div className={cn("relative min-h-12", card ? "py-2.5" : "py-2 md:py-3")}>
-            {recordingLine}
-            <div className={cn(card ? "px-4 py-1.5" : "px-5 py-1.5", recording && "hidden")}>{textArea}</div>
-            <div className={cn("flex items-center px-3 pt-1", card ? "gap-2" : "gap-3")}>
-              {plusMenu}
-              {extra}
-              {thinkButton}
-              <div className="ml-auto flex items-center gap-1.5">
-                {!edit && prefs.showContextMeter && <ContextGauge />}
-                {!edit && !card && modelName && (
-                  <span className="hidden max-w-40 truncate rounded-sm bg-background px-1.5 py-1 text-xs shadow-sm dark:bg-muted-foreground/15 sm:inline" title={modelName}>
-                    {modelName}
-                  </span>
-                )}
-              </div>
-              {endButtons}
-            </div>
-          </div>
-        </div>
-      )}
+      </div>
     </form>
   )
 })

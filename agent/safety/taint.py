@@ -14,8 +14,7 @@ from agent.tools.web import WEB_TOOLS
 
 class Taint(HookProvider):
     """Set by a result from the web tools or an untrusted MCP server (this hook), a PDF read from a
-    link, instructions found in a result (fence.py) and page content (server/backend.py). Once set,
-    the grid asks before changes, deletes and creates outside the workspace.
+    link, and instructions found in a result (fence.py). Once set, the grid asks before changes, deletes and creates outside the workspace.
     """
 
     def __init__(self, tainted: bool = False, on_set: Callable[[], None] | None = None,

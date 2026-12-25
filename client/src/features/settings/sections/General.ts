@@ -1,7 +1,7 @@
 import { type Section, pref } from "@/features/settings/controls"
-import { Theme, Details } from "@/features/settings/rows/General"
+import { Theme } from "@/features/settings/rows/General"
 
-/** The General page of Settings: appearance, input and your details. */
+/** The General page of Settings: appearance and input. */
 export const general: Section = {
   id: "general",
   title: "General",
@@ -32,13 +32,6 @@ export const general: Section = {
       fields: [
         { key: "pref.sendOnEnter", label: "Enter sends", control: pref("sendOnEnter"),
           help: "When off, Enter adds a new line and Ctrl+Enter sends." },
-      ],
-    },
-    {
-      title: "Your details",
-      fields: [
-        { key: "profile", label: "Personal details", control: { type: "custom", component: Details, wide: true },
-          help: "Used to fill forms in your browser. One per line. They stay on this computer." },
       ],
     },
     {

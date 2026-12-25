@@ -1,4 +1,4 @@
-"""A chat's files: uploads, PDFs imported by link, the workspace, downloads."""
+"""A chat's files: uploads, the workspace, downloads."""
 
 from __future__ import annotations
 
@@ -8,21 +8,13 @@ import mimetypes
 import zipfile
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
-from urllib.request import url2pathname
 
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, Response
 
 from agent.config import dirs
 from agent.ingest.store import PENDING, store_for
-from agent.safety.floor import AtlasFiles
-from server.schemas import (
-    ImportFile,
-)
-from server.security import EXTENSION_SCHEMES
 from server.workspace import _scan, safe_name, unique_path
-from skills._shared import LinkError, save_link  # the one document-link resolver
 
 #: The largest file one upload may hold.
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
@@ -76,43 +68,8 @@ def register(api: Any, backend: Any) -> None:
         if not await asyncio.to_thread(_save):
             raise HTTPException(413, f"the file is larger than {MAX_UPLOAD_BYTES >> 20} MB")
         await asyncio.to_thread(store_for(dirs.data_dir(backend.settings)).submit, target, chat_id)
-        # From the side panel it is a screenshot of a page or a file the browser fetched:
-        # outside content, whichever route it took. A file the user picked in the web UI is theirs.
-        if request.headers.get("origin", "").startswith(EXTENSION_SCHEMES):
-            backend.store.mark_tainted(chat_id)
         return {"name": name, "path": str(target), "size": target.stat().st_size,
                 "type": mimetypes.guess_type(name)[0] or "application/octet-stream"}
-
-    @api.post("/chats/{chat_id}/files/import")
-    async def import_file(chat_id: str, body: ImportFile) -> dict[str, Any]:
-        """A PDF the extension's tab shows, as an attachment.
-
-        The browser's PDF viewer runs no content script, so the page tools
-        cannot read it; the file goes to the workspace for the pdf skill. A
-        `file://` PDF is copied from disk (so no "allow access to file URLs"
-        switch is needed); a web one is downloaded, for when the extension could
-        not fetch it itself.
-        """
-        backend.require_chat(chat_id)
-        local = urlparse(body.url).scheme == "file"
-        if local:
-            # Any PDF on this computer the user has open in a tab, but never Atlas's own
-            # data or another chat's files: the same floor every tool has.
-            source = Path(url2pathname(urlparse(body.url).netloc + urlparse(body.url).path))
-            floor = AtlasFiles(root=dirs.ROOT, data=dirs.data_dir(backend.settings),
-                              mcp_config=dirs.mcp_config(backend.settings), workspace=backend.workspace(chat_id))
-            if floor.refuses(source, write=False):
-                raise HTTPException(422, "that file is Atlas's own data and is not attached")
-        try:
-            target, _ = await asyncio.to_thread(save_link, body.url, ".pdf", b"%PDF", "PDF",
-                                                backend.workspace(chat_id), copy_local=True)
-        except LinkError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        if not local:
-            backend.store.mark_tainted(chat_id)   # downloaded from the web: outside content
-        await asyncio.to_thread(store_for(dirs.data_dir(backend.settings)).submit, target, chat_id)
-        return {"name": target.name, "path": str(target), "size": target.stat().st_size,
-                "type": "application/pdf"}
 
     def workspace_file(chat_id: str, name: str) -> Path:
         backend.require_chat(chat_id)

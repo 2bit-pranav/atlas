@@ -2,7 +2,7 @@
 
 The agent can never change Atlas itself (its code, settings.json, mcp.json,
 the venv, the skills), never read the data folder (the chat database,
-snapshots, the pairing token, the user's details) except the chats folder,
+snapshots, the web search key) except the chats folder,
 and never read mcp.json (it holds keys). Refused outright, with no card,
 even when the folder is allowed.
 """
@@ -59,7 +59,7 @@ def test_atlas_itself_is_never_written(layout, name, rel, content) -> None:
     assert asked.calls == []                                # refused outright, never asked
 
 
-@pytest.mark.parametrize("rel", [".data/pairing-token", ".data/profile.md", ".data/atlas.db",
+@pytest.mark.parametrize("rel", [".data/secrets/exa.key", ".data/atlas.db",
                                  ".data/sessions/s/x.json", "mcp.json"])
 def test_secrets_are_never_read(layout, rel) -> None:
     event = _run(layout.scope, "read_file", {"path": (layout.root / rel).as_posix()})
@@ -67,8 +67,8 @@ def test_secrets_are_never_read(layout, rel) -> None:
 
 
 def test_relative_paths_are_caught_too(layout) -> None:
-    # From the workspace (.data/chats/c1), ../../pairing-token is the token.
-    assert _run(layout.scope, "read_file", {"path": "../../pairing-token"}).cancel_tool
+    # From the workspace (.data/chats/c1), ../../secrets/exa.key is the key.
+    assert _run(layout.scope, "read_file", {"path": "../../secrets/exa.key"}).cancel_tool
 
 
 def test_the_workspace_and_atlas_code_reads_still_work(layout) -> None:
@@ -93,8 +93,8 @@ def test_listing_the_folder_above_the_workspace_is_refused(layout) -> None:
 
 
 def test_an_image_line_cannot_embed_atlas_files(layout) -> None:
-    token = (layout.data / "pairing-token").as_posix()
-    event = _run(layout.scope, "create_file", {"path": "x.docx", "content": f"![t]({token})"})
+    key = (layout.data / "secrets" / "exa.key").as_posix()
+    event = _run(layout.scope, "create_file", {"path": "x.docx", "content": f"![t]({key})"})
     assert event.cancel_tool and "Atlas's own" in event.cancel_tool
 
 

@@ -3,7 +3,7 @@
 An agent that can change Atlas can change what it is allowed to do: edit the
 policy's code, add an MCP server (a command of its choosing) to `mcp.json`,
 raise its own limits in `settings.json`. And the data folder holds what other
-chats said, the extension's pairing token and the user's details. So:
+chats said and the web search key. So:
 
 - nothing in Atlas's folder, its venv or its data folder is ever **written**;
 - nothing in the data folder is ever **read**, except this chat's workspace;
