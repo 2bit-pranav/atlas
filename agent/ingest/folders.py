@@ -3,14 +3,15 @@
 `find_files` searched a document's words only if a chat had attached or read
 it. Here a background thread keeps every PDF, Word and Excel file in the
 allowed folders in the store, so "which contract mentions late fees?" finds it
-by what it says:
+by what it says, and offers the pictures and text files for search by meaning
+(meaning.py):
 
 - at start, every `INTERVAL` seconds, and at once when the folders change;
 - the text layer only: a scanned page stays pending until a chat reads that file
   (`IngestStore.submit(text_only=True)`), so indexing never means OCR-ing every scan;
 - files the store already has, unchanged, cost a `stat` (it keys them by size and time);
 - the folders `find_files` skips (dot folders, node_modules, ...), at most
-  `MAX_FILES` files and none over `MAX_BYTES`.
+  `MAX_FILES` documents, as many pictures and text files, and none over `MAX_BYTES`.
 
 Only the folders the user allowed (Settings > Access) are read, and the index
 stays in Atlas's data folder; `find_files` still shows only paths in the folders.
@@ -27,6 +28,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from agent.ingest.meaning import NOTES, PICTURES
 from agent.ingest.store import kind_of
 
 logger = logging.getLogger(__name__)
@@ -74,7 +76,7 @@ class FolderIndex:
         """Submit every document in the folders; returns how many were seen."""
         from agent.tools.find import _skipped
 
-        seen = 0
+        seen, loose = 0, []
         for base in self.folders():
             for top, dirs, files in os.walk(base):
                 if self._stop.is_set():
@@ -82,17 +84,20 @@ class FolderIndex:
                 dirs[:] = [d for d in dirs if not _skipped(d)]
                 for name in files:
                     p = Path(top) / name
-                    if kind_of(p) is None or name.startswith(("~$", ".")):
+                    other = p.suffix.lower() in PICTURES | NOTES
+                    if (kind_of(p) is None and not other) or name.startswith(("~$", ".")):
                         continue
                     try:
                         if p.stat().st_size > MAX_BYTES:
                             continue
                     except OSError:
                         continue
-                    self.store.submit(p, OWNER, text_only=True)
-                    seen += 1
-                    if seen >= MAX_FILES:
-                        return seen
+                    if other:
+                        loose.append(p)
+                    elif seen < MAX_FILES:
+                        self.store.submit(p, OWNER, text_only=True)
+                        seen += 1
+        self.store.meaning.offer(loose[:MAX_FILES])
         return seen
 
 

@@ -66,6 +66,9 @@ def test_finds_an_ingested_document_by_what_it_says(tree, tmp_path) -> None:
         def find_text(self, query):
             return [(str(pdf.resolve()), "Skills: Python, SQL and React.")]
 
+        class meaning:
+            files = staticmethod(lambda query: {})
+
     assert "Resume - Pranav.pdf" in _find(ws, docs, IngestStore())[0](query="react sql")
 
 

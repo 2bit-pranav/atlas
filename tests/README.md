@@ -29,8 +29,9 @@ failures are listed on the run's summary page), and so should you before a commi
 | `test_reading.py` | the text and image readers behind `read_file`: caps, footers, errors |
 | `test_web.py` | `web_search` / `read_url` against a fake Exa: shaping, labels, refused queries and addresses, errors, asking and taint |
 | `test_finding.py` | `find_files` and `list_folder`: ranking, junk folders, content; copy and move never overwrite |
-| `test_ingest.py` | the ingest store and the PDF, Word and Excel readers: OCR, search, ownership, cleanup |
+| `test_ingest.py` | the ingest store and the PDF, Word and Excel readers: OCR, PDF tables, search, ownership, cleanup |
 | `test_indexer.py` | the folder index: documents found by what they say, junk and big files skipped, text only |
+| `test_meaning.py` | search by meaning with a stand-in model: found without the words, exact words first, pictures and notes by content; the real model if it is in `llm/` |
 | `test_create_file.py` | `create_file`: never replaces a file, may make the turn's own draft again; what it makes of what a small model writes |
 | `test_formula_injection.py`, `test_combine_xlsx.py` | spreadsheets: `=` text stays text; the combine script |
 | `test_maths.py` | `calculate` and `dates`: results, the forms people write, what is refused |

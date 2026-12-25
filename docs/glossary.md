@@ -27,4 +27,5 @@ gets a name, add it here.
 | **recovery** | what Atlas does by itself when a model call or tool fails | resilience (`retry` is the user's button) |
 | **document** | a PDF, Word or Excel file | (`file` is anything) |
 | **ingest** | parsing an attachment or folder file into searchable blocks | |
+| **search by meaning** | finding a passage or picture close to the question though it shares no word with it; beside search by words | semantic search, embedding search, RAG |
 | **skill** | a bundled or installed folder with SKILL.md and scripts, run by `run_skill` | |

@@ -20,9 +20,10 @@ from pathlib import Path
 from typing import Any
 
 from agent.ingest import ocr
+from agent.ingest.pdf_tables import page_parts
 
-#: Bumped when blocks change shape, so stored entries are parsed again.
-PARSER = 1
+#: Bumped for a type when its blocks change shape, so its stored entries are parsed again.
+PARSER = {"pdf": 2, "docx": 1, "xlsx": 1}
 #: A paragraph longer than this is split at line ends.
 MAX_BLOCK = 1200
 #: Images smaller than this on both sides are icons and rules, not figures.
@@ -48,6 +49,17 @@ def _split(text: str) -> list[str]:
         if para:
             out.append(para)
     return out
+
+
+def _table_blocks(rows: list[list[str]]) -> list[str]:
+    """A table as blocks a search can show: a long one by rows, each piece under the header."""
+    out, start, size = [], 1, 0
+    for i, row in enumerate(rows[1:], 1):
+        size += sum(len(c) + 3 for c in row)
+        if size > MAX_BLOCK and i > start:
+            out.append(table_markdown([rows[0], *rows[start:i]]))
+            start, size = i, sum(len(c) + 3 for c in row)
+    return [*out, table_markdown([rows[0], *rows[start:]])]
 
 
 def image_line(sha: str, name: str, caption: str) -> str:
@@ -85,8 +97,11 @@ def pdf_page(doc: Any, index: int, sha: str, assets: Path, budget: list[int]) ->
     n = index + 1
     if ocr.is_scanned(page, text):
         return "scan", []
-    blocks = [{"id": f"p{n}.{i}", "kind": "para", "text": t, "page": n}
-              for i, t in enumerate(_split(text), 1)]
+    blocks: list[Block] = []
+    for part in page_parts(page):
+        found = ([{"kind": "para", "text": t} for t in _split(part)] if isinstance(part, str)
+                 else [{"kind": "table", "text": t, "more": k > 0} for k, t in enumerate(_table_blocks(part))])
+        blocks += [{"id": f"p{n}.{i}", "page": n, **b} for i, b in enumerate(found, len(blocks) + 1)]
     blocks += _pdf_images(page, n, sha, assets, budget, len(blocks))
     big = any(share >= ocr.PICTURE_MIN_AREA for _, _, share in ocr.pictures(page))
     if not blocks:

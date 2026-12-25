@@ -79,6 +79,15 @@ to one store: a worker parses it into addressable blocks in SQLite with FTS5
 text layer is published first, scanned pages as RapidOCR finishes them (pages a
 read waits for first). A background index keeps the documents in the allowed
 folders in the store, text layer only, so `find_files` finds them by content.
+A PDF table with drawn lines is rebuilt from them, empty cells included
+(`agent/ingest/pdf_tables.py`); one without stays text.
+
+**Search** is by words (FTS5) and by meaning, added up (`agent/ingest/meaning.py`).
+A background thread gives every block, and every picture and text file in the allowed
+folders, a vector from EmbeddingGemma 2 (`embed.py`: one CPU core, optional). A search
+adds at most five passages or files that are only close in meaning, and says so. Used by
+`read_file(search=...)` on PDF, Word and Excel files and by `find_files`; a text file is
+searched inside by its words only.
 
 **Reading** is one tool, `read_file`, which routes by type to the PDF, Word,
 Excel, text and image readers (`agent/tools/reading/`). It returns capped,

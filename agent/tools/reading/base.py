@@ -112,9 +112,22 @@ def contents(items: list[tuple[int, str]], budget: int = MAP_CHARS, sep: str = "
     return sep.join(shown) + left_out
 
 
+def rows_only(b: dict[str, Any]) -> str:
+    """A table block that goes on from the one before, without the header it repeats."""
+    return b["text"].split("\n", 2)[-1] if b.get("more") else b["text"]
+
+
+def found(hits: list[dict[str, Any]], where: str, what: str, search: str) -> str:
+    """How a search's passages were found: one that only means something close may not be the answer."""
+    near = sum(bool(b.get("near")) for b in hits)
+    if near == len(hits):
+        return f"{where}: the words \"{search}\" are not in it; what is closest in meaning ({near} {what}) may not answer it"
+    return f"{where}: {len(hits)} {what} match \"{search}\"" + (f" ({near} by meaning, without the words)" if near else "")
+
+
 def first_line(text: str, width: int = 60) -> str:
     line = next((ln.strip() for ln in str(text).splitlines() if ln.strip()), "")
     return line if len(line) <= width else line[:width - 3].rstrip() + "..."
 
 
-__all__ = ["MAP_CHARS", "MAP_MARK", "contents", "copy_hint", "decode", "first_line", "listing", "open_document", "size_text"]
+__all__ = ["MAP_CHARS", "MAP_MARK", "contents", "copy_hint", "decode", "first_line", "found", "listing", "open_document", "rows_only", "size_text"]

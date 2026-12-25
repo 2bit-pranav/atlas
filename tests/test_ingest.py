@@ -275,3 +275,96 @@ def test_find_text_names_the_documents_holding_the_words(store, ws) -> None:
     found = store.find_text("brightline suppliers")
     assert found and Path(found[0][0]) == doc.resolve() and "Brightline" in found[0][1]
     assert store.find_text("nothing-like-this") == []
+
+
+# ---------------------------------------------------------------- PDF tables --
+
+PRICES = [["Item", "Q1", "Q2"], ["Steel bolt", "4.00", ""], ["Copper pipe", "", "7.25"]]
+GRID = ("GRID", (0, 0), (-1, -1), 1, "black")
+
+
+def _table_pdf(path: Path, rows: list, style: list, widths: float | None = None, turned: bool = False) -> Path:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen.canvas import Canvas
+    from reportlab.platypus import Table
+
+    c = Canvas(str(path), pagesize=A4)
+    c.drawString(72, 800, "Before the table.")
+    if turned:
+        c.setPageRotation(90)
+        c.rotate(90)
+    table = Table(rows, style=style, colWidths=widths)
+    foot = (-100 if turned else 780) - table.wrapOn(c, 500, 700)[1]
+    table.drawOn(c, 72, foot)
+    c.drawString(72, foot - 20, "After it.")
+    c.save()
+    return path
+
+
+def _parts(path: Path) -> list:
+    from agent.ingest.parse import pdf_open
+    from agent.ingest.pdf_tables import page_parts
+
+    doc = pdf_open(path)
+    try:
+        return page_parts(doc[0])
+    finally:
+        doc.close()
+
+
+@pytest.mark.parametrize("style, turned", [
+    ([GRID], False),
+    ([GRID], True),                                                            # a page turned by 90 degrees
+    ([("INNERGRID", (0, 0), (-1, -1), 0.5, "grey")], False),                   # no line around it
+    ([GRID, ("BACKGROUND", (0, 0), (-1, 0), "lightblue")], False),
+    ([("BOX", (0, 0), (-1, -1), 1, "black"), ("LINEAFTER", (0, 0), (-2, -1), 1, "black"),
+      ("LINEBELOW", (0, 0), (-1, 0), 1, "black")], False),                     # no lines between the rows
+])
+def test_a_ruled_pdf_table_keeps_its_empty_cells(tmp_path, style, turned) -> None:
+    """As text, "Copper pipe 7.25" does not say whether 7.25 is Q1 or Q2."""
+    before, table, after = _parts(_table_pdf(tmp_path / "t.pdf", PRICES, style, 90, turned))
+    assert table == PRICES and "Before the table." in before and "After it." in after
+
+
+def test_a_merged_header_is_said_over_every_column_it_covers(tmp_path) -> None:
+    rows = [["Region", "2025", "", "2026", ""], ["", "H1", "H2", "H1", "H2"], ["North", "1", "2", "", "4"]]
+    spans = [("SPAN", (0, 0), (0, 1)), ("SPAN", (1, 0), (2, 0)), ("SPAN", (3, 0), (4, 0))]
+    table = _parts(_table_pdf(tmp_path / "t.pdf", rows, [GRID, *spans]))[1]
+    assert table == [["Region", "2025", "2025", "2026", "2026"], ["Region", "H1", "H2", "H1", "H2"], ["North", "1", "2", "", "4"]]
+
+
+def test_drawings_that_are_not_tables_stay_text(tmp_path) -> None:
+    from reportlab.pdfgen.canvas import Canvas
+
+    across = _parts(_table_pdf(tmp_path / "a.pdf", PRICES, [("LINEBELOW", (0, 0), (-1, 0), 1, "black")]))
+    assert len(across) == 1 and "Copper pipe 7.25" in across[0]
+    c = Canvas(str(tmp_path / "chart.pdf"))
+    c.grid(range(100, 400, 40), range(100, 400, 40))
+    for i, what in enumerate(["throughput", "measurements", "calibration", "temperature"]):
+        c.drawString(110, 110 + i * 75, f"{what} readings over the whole of the year")   # lines run through it
+    c.save()
+    chart = _parts(tmp_path / "chart.pdf")
+    assert len(chart) == 1 and "calibration readings over the whole of the year" in chart[0]
+
+
+def test_a_long_pdf_table_is_searchable_by_row_and_read_without_its_header_repeated(store, ws) -> None:
+    rows = [["Part", "Name", "Price"], *[[f"PX-{i}", f"bracket {i} for the outer frame", f"{i}.50" if i % 2 else ""] for i in range(1, 38)]]
+    sha = store.submit(_table_pdf(ws / "t.pdf", rows, [GRID]), "c1")
+    _ready(store, sha)
+    assert sum(b["kind"] == "table" for b in store.blocks(sha)) > 1
+    hit = store.search(sha, "bracket 33")[0]["text"]
+    assert hit.startswith("| Part | Name | Price |") and "| PX-33 | bracket 33 for the outer frame | 33.50 |" in hit
+    read_pdf, _, _ = _tools(store, ws)
+    out = read_pdf(path="t.pdf")
+    assert out.count("| Part | Name | Price |") == 1 and all(f"| PX-{i} |" in out for i in range(1, 38))
+
+
+def test_the_map_of_a_pdf_skips_a_running_header(store, ws) -> None:
+    from agent.tools.reading.pdf import outline
+
+    pages = [f"Northwind Trading Ltd<br/>Page {i} of 6<br/>{what}" for i, what in
+             enumerate(["Scope", "Prices", "Delivery", "Warranty", "Notice", "Signatures"], 1)]
+    sha = store.submit(_pdf(ws / "h.pdf", pages), "c1")
+    e = _ready(store, sha)
+    assert "Pages: p1 Scope · p2 Prices · p3 Delivery · p4 Warranty · p5 Notice · p6 Signatures" in outline(
+        "h.pdf", e, store.blocks(sha), 0)

@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any
 
 from agent.ingest.store import PENDING
 from agent.tools.context import ToolContext
-from agent.tools.reading.base import MAP_MARK, contents, first_line, open_document
+from agent.tools.reading.base import MAP_MARK, contents, first_line, found, open_document, rows_only
 from agent.tools.result import error
 
 #: A PDF this short is shown whole when no pages are asked for.
 SHORT_PAGES = 5
 #: A place inside a page: "p2.14", its 14th block (agent/ingest/parse.py).
 PLACE = re.compile(r"\[?p(\d+)\.(\d+)", re.I)
+#: How far down a page its map line is looked for, past a running header and a page number.
+TOP_LINES = 4
+PAGE_NUMBER = re.compile(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?", re.I)
 #: How long a read waits for pages being OCR'd.
 WAIT_PAGES = 15.0
 #: A search covers every page, so it waits longer for OCR to finish. Returning at
@@ -68,8 +72,8 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
         if not hits:
             return f"No passage in {name} ({total} pages) holds any of: {search}.{note}"
         parts, cut = ctx.fit([f"--- page {b['page']} ---\n{b['text']}" for b in hits])
-        found = sorted({b["page"] for b in hits})
-        return (f"{name}: {len(hits)} passages match \"{search}\", on pages {span(found)}; best first"
+        pages = sorted({b["page"] for b in hits})
+        return (found(hits, name, "passages", search) + f", on pages {span(pages)}; best first"
                 + (f", showing {len(parts)}" if cut else "") + f". Read a whole page with "
                 f"read_file(path=\"{name}\", at=\"N\").{note}\n\n" + "\n\n".join(parts))
 
@@ -97,7 +101,8 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
                  + (" (scanned, read by OCR)" if s == "ocr" else "") + " ---")
         if s in PENDING:
             return [f"{title}\n[still being read by OCR; read this page again shortly]"]
-        texts = [b["text"] for b in by_page.get(p, [])] or ["[no text on this page]"]
+        # The first block shown keeps its header: a read can go on from inside a table.
+        texts = [rows_only(b) if i else b["text"] for i, b in enumerate(by_page.get(p, []))] or ["[no text on this page]"]
         return [f"{title}\n{texts[0]}", *texts[1:]]
 
     shown, _ = ctx.fit(["\n\n".join(page(p)) for p in wanted])
@@ -141,13 +146,18 @@ def outline(name: str, e: dict[str, Any], blocks: list[dict[str, Any]], images: 
     marks = [o for o in e.get("outline") or [] if o.get("level", 1) <= 2]
     if marks:
         return head + "\nOutline: " + contents([(o.get("level", 1), f"{o['title']} (p{o['page']})") for o in marks])
-    first: dict[int, str] = {}
-    for b in blocks:
-        if b["kind"] == "para" and b.get("page") not in first and b.get("text"):
-            first[b["page"]] = first_line(b["text"])
     if e["pages"] <= 1:
         return head
-    return head + "\nPages: " + contents([(1, f"p{p} {t}") for p, t in sorted(first.items())])
+    tops: dict[int, list[str]] = {}   # each page's first lines
+    for b in blocks:
+        if b["kind"] in ("para", "table") and len(tops.setdefault(b["page"], [])) < TOP_LINES:
+            tops[b["page"]] += [ln.strip(" |") for ln in b["text"].splitlines() if ln.strip(" |-")]
+    often = Counter(ln for top in tops.values() for ln in set(top[:TOP_LINES]))
+    # A line at the top of page after page is a running header, a number alone a page number: neither says what is there.
+    lines = [(p, next((ln for ln in top[:TOP_LINES] if not PAGE_NUMBER.fullmatch(ln)
+                       and not (often[ln] >= 3 and often[ln] * 3 > len(tops))), top[0]))
+             for p, top in sorted(tops.items()) if top]
+    return head + "\nPages: " + contents([(1, f"p{p} {first_line(t)}") for p, t in lines])
 
 
 __all__ = ["outline", "parse_pages", "read", "span"]

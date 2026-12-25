@@ -22,6 +22,7 @@ from typing import Any
 
 from strands import tool
 
+from agent.ingest.meaning import CLOSE, fuse
 from agent.safety.scope import Scope
 from agent.tools.context import ToolContext
 from agent.tools.result import error
@@ -89,8 +90,9 @@ def search_roots(scope: Scope, resolve: Callable[[str], Path], path: str = "") -
 
 def rank(scope: Scope, bases: list[Path], query: str, kind: str = "",
          store: Any = None) -> list[tuple[Path, dict[str, Any]]]:
-    """Files under `bases` matching `query` (words in the name, folder or text) and `kind`, best
-    first: most words matched, then in the name, then newest. Atlas's own data is never searched."""
+    """Files under `bases` matching `query` (words in the name, folder or text, or its meaning) and
+    `kind`, best first: those with every word, then by words and meaning together, then in the name,
+    then newest. Atlas's own data is never searched."""
     never = [p.resolve() for p in ((scope.protected.data, scope.protected.root) if scope.protected else ()) if p]
     words, kinds = _words(query), _kinds(kind)
     found: dict[Path, dict[str, Any]] = {}
@@ -121,6 +123,19 @@ def rank(scope: Scope, bases: list[Path], query: str, kind: str = "",
             entry = found.setdefault(p, {"hits": set(), "name": 0, "mtime": p.stat().st_mtime,
                                          "size": p.stat().st_size})
             entry["hits"] = entry["hits"] | {w for w in words if w in text.lower()}
+    near = {}
+    if store is not None and words:
+        near = {p: c for doc, c in store.meaning.files(query).items() if (p := Path(doc)) in found or (
+            c >= CLOSE and (not kinds or p.suffix.lower() in kinds) and any(b in p.parents for b in bases)
+            and not any(n in p.parents for n in never) and p.is_file())}
+    if near:
+        order = fuse(near, {p: float(len(e["hits"])) for p, e in found.items()})
+        for p in order:
+            if p not in found:
+                st = p.stat()
+                found[p] = {"hits": set(), "name": 0, "mtime": st.st_mtime, "size": st.st_size}
+        place = {p: i for i, p in enumerate(order)}
+        return sorted(found.items(), key=lambda kv: (len(kv[1]["hits"]) < len(words), place[kv[0]]))
     return sorted(found.items(), key=lambda kv: (-len(kv[1]["hits"]), -kv[1]["name"], -kv[1]["mtime"]))
 
 
@@ -171,7 +186,7 @@ def finding_tools(ctx: ToolContext) -> list[Any]:
 
     @tool(name="find_files")
     def find_files(query: str, path: str = "", kind: str = "") -> Any:
-        """Find the user's files by words in their name, folder or contents, in every folder you may use.
+        """Find the user's files by their name, folder, contents or what a picture shows, in every folder you may use.
 
         Use it whenever they mention a file without its path ("my resume"), then read the result.
 
@@ -197,7 +212,7 @@ def finding_tools(ctx: ToolContext) -> list[Any]:
         lines = [f"{len(found)} file(s) found, best first:" if len(found) <= MAX_RESULTS
                  else f"{len(found)} files found; the best {MAX_RESULTS}:"]
         for p, e in ranked[:MAX_RESULTS]:
-            matched = f"matches: {', '.join(sorted(e['hits']))}" if words else ""
+            matched = "" if not words else f"matches: {', '.join(sorted(e['hits']))}" if e["hits"] else "close in meaning"
             when = datetime.fromtimestamp(e["mtime"]).strftime("%d %b %Y")
             lines.append(f"- {shown(p)}  ({_size(e['size'])}, {when}{'; ' + matched if matched else ''})")
         if words and len(ranked) > 1 and len(ranked[0][1]["hits"]) < len(words):

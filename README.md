@@ -35,6 +35,17 @@ Put a model in `llm/`, one folder each with its `.gguf` (and an `mmproj` file fo
 images and audio), e.g. `llm/gemma/`, and set `model.name` in `settings.json`
 to the folder's name (or pick it later under Settings > Model).
 
+Optional: search by meaning, so "photo of my dog" finds `IMG_2034.jpg` and "refund"
+finds "the deposit is returned". It needs a small second model (EmbeddingGemma 2,
+315 MB, on one CPU core); without it, search is by words:
+
+```
+.venv\Scripts\python -m agent.ingest.embed       # downloads it into llm/embeddinggemma-2/
+```
+
+The first time, the files in your folders are gone through in the background, which
+can take an hour or more for thousands of pages and pictures.
+
 ## Running it
 
 ```

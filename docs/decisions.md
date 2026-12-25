@@ -851,3 +851,68 @@ file that is one long line shows its first 400 characters.
 **Next, not built:** columns of ruled PDF tables (empty cells vanish today, so a value cannot be
 told Q1 from Q2), then search by meaning beside search by words ("refund" does not find "the
 deposit is returned").
+
+## PDF tables are rebuilt from their drawn lines (2026-12-25)
+
+**The fault.** A PDF has no tables, only words at places. Read as text, "Copper pipe 7.25" does
+not say whether 7.25 is Q1 or Q2 when one of them is empty.
+
+**Now** `agent/ingest/pdf_tables.py` takes the lines and shaded boxes on the page, makes the grid,
+and puts each word in its cell: merged headers are repeated over the columns they cover, a page
+turned by 90 degrees works, and a table with lines between its columns only gets its rows from the
+text. The result is a table block like Word's, split when long with its header repeated.
+
+**When unsure it stays text**, so it is never worse than before: a grid whose lines run through
+words (charts, forms), one mostly empty, one with a cell longer than 600 characters, or one where a
+column of numbers would be run together. A table with no lines, or only one under its header, is text.
+
+**Checked** on 14 real PDFs (tax forms and tables, a NIST standard, papers): no word lost, 2 to
+80 ms a page. Still read as text: the ruled tax tables of the 1040 instructions. pypdfium2 only;
+PyMuPDF finds tables too, but its licence (AGPL) would bind all of Atlas.
+
+**Only PDFs are read again** (the parser number is now per type), once, scans included. The map of a
+PDF also skips a running header and page numbers, which had been every page's "first line".
+
+## Search by words and by meaning, pictures included (2026-12-25)
+
+**The fault.** Search matched words. "When do I get my money back" did not find "the deposit is
+returned", and nothing could find a photo called `IMG_2034.jpg`.
+
+**Measured before choosing.** 34 everyday questions reworded on purpose over 50 passages, 150
+questions on personal finance (FiQA) and 150 on science claims (SciFact), 500 passages each, and 30
+exact lookups (invoice and order numbers). The right passage first / in the top five:
+
+| | everyday | finance | science | exact |
+|---|---|---|---|---|
+| words only, as it was | 3% / 18% | 63% / 80% | 67% / 81% | 67% / 100% |
+| meaning only, EmbeddingGemma 2 | 88% / 100% | 75% / 91% | not run | 23% / 57% |
+| **both, EmbeddingGemma 2** | 91% / 100% | 77% / 91% | not run | 100% / 100% |
+| both, EmbeddingGemma 1 | 94% / 100% | 82% / 93% | 83% / 94% | 100% / 100% |
+| both, Granite small English | 71% / 100% | 81% / 93% | 82% / 96% | 100% / 100% |
+
+(bge-small and multilingual-e5-small, scored alone, were no better than these.) The everyday questions
+were written by the same hand as the passages, so they show the kind of gain, not its size.
+
+**EmbeddingGemma 2, because it also sees.** A little behind version 1 on text, but one model of 283 MB
+puts pictures and text in the same space: 16 of 16 pictures and page images (photos, a receipt, a
+handwritten note, a tax form) came first for a plain question. Apache 2.0, 100+ languages.
+
+**Words and meaning are added up**, each on its own scale. The usual way, merging the two rankings,
+let a poor word match push the right passage down (everyday, version 1: first in 47% instead of 94%).
+Filler words ("the", "how") no longer count as matches: that alone took exact lookups from 67% to 100%.
+
+**No line separates an answer from none.** Right answers score above 0.65, but the best passage for a
+question the text does not answer reached 0.74. So the cut-off (0.62) only drops the clearly unrelated,
+at most five are added, and the result says which were found by meaning and may not answer.
+
+**Gentle on the machine.** Tests on several cores took this laptop to 60% CPU and 85 C. Atlas uses one
+core at the lowest priority and rests half the time for files nobody is waiting for: about 4% of the
+CPU. One core makes 1.6 long passages a second, four made 3.6. A question takes about 0.1 s, memory
+about 300 MB. A first pass over 1,600 blocks takes around half an hour; until then words still work.
+
+**No vector database, no new tool.** Vectors sit in the same SQLite file and are compared by plain
+arithmetic. One new dependency, `tokenizers`. The model is optional and downloaded by one command.
+
+**Left out:** meaning inside a text file (`find_files` finds the file, a search in it is by words),
+pictures inside documents, scanned pages in the folders nobody has read yet, HEIC photos.
+**Not checked:** the live suite was not run, so whether the 4B model answers better is not measured.

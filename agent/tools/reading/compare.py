@@ -12,7 +12,7 @@ from typing import Any
 
 from agent.ingest.store import kind_of
 from agent.tools.context import ToolContext
-from agent.tools.reading.base import decode, size_text
+from agent.tools.reading.base import decode, rows_only, size_text
 from agent.tools.reading.fields import PipelineError, read_blocks
 from agent.tools.reading.image import IMAGES
 from agent.tools.reading.text import LINES
@@ -117,7 +117,7 @@ def _units(blocks: list[dict[str, Any]]) -> list[tuple[str, str]]:
             where = b["text"]
         label = where or (f"page {b['page']}" if b.get("page") else f"line {b['line']}" if b.get("line") else
                           str(b.get("section") or ""))
-        lines = str(b.get("text") or "").splitlines() if b.get("kind") in ("table", "rows") else [str(b.get("text") or "")]
+        lines = rows_only({"text": "", **b}).splitlines() if b.get("kind") in ("table", "rows") else [str(b.get("text") or "")]
         out += [(label, " ".join(ln.split())) for ln in lines if ln.strip()]
     return out
 

@@ -97,7 +97,9 @@ class Backend:
         # "Allow for this chat" answers, per chat. In memory: a restart asks again.
         self.chat_grants: dict[str, list] = {}
         #: The allowed folders' documents, kept in the ingest store in the background.
-        self.index = FolderIndex(store_for(dirs.data_dir(self.settings)),
+        documents = store_for(dirs.data_dir(self.settings))
+        documents.meaning.use(dirs.models_dir(self.settings))
+        self.index = FolderIndex(documents,
                                  folders=lambda: [Path(f).expanduser() for f in self.settings.access.folders if f.strip()],
                                  enabled=lambda: self.settings.access.index_folders)
         self.index.start()

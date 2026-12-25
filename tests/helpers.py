@@ -50,6 +50,7 @@ def settings_file(tmp_path: Path) -> Path:
     """docs/settings.example.json with its data and MCP config inside `tmp_path`."""
     settings = json.loads((ROOT / "docs" / "settings.example.json").read_text(encoding="utf-8"))
     settings["paths"] = {"data_dir": str(tmp_path / "data")}
+    settings["model"]["dir"] = str(tmp_path / "llm")   # not this machine's models
     settings["mcp"]["config"] = str(tmp_path / "mcp.json")
     path = tmp_path / "settings.json"
     path.write_text(json.dumps(settings), encoding="utf-8")

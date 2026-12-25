@@ -12,6 +12,7 @@ from agent.tools.reading.base import (
     MAP_MARK,
     copy_hint,
     first_line,
+    found,
     listing,
     open_document,
 )
@@ -42,7 +43,7 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "", sql: str =
         if not hits:
             return f"No row in {name} holds any of: {search}."
         parts, cut = ctx.fit([f"--- {b['id']} ---\n{b['text']}" for b in hits])
-        return (f"{name}: {len(hits)} blocks of rows match \"{search}\", best first"
+        return (found(hits, name, "blocks of rows", search) + ", best first"
                 + (f", showing {len(parts)}" if cut else "") + ". For totals use sql.\n\n" + "\n\n".join(parts))
     if "!" in cells:
         sheet, cells = cells.split("!", 1)

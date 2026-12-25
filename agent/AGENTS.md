@@ -53,6 +53,9 @@ agent/
                                  the `remember` tool; shown with each message, never stored in history
   ingest/       store.py         IngestStore: SQLite + FTS5 blocks, one worker, per-chat ownership
                 parse.py         pdf/docx/xlsx into addressable blocks; ocr.py: RapidOCR
+                pdf_tables.py    a PDF page as text and its ruled tables, rebuilt from the drawn lines
+                meaning.py       Meaning: vectors of blocks, pictures and text files; `fuse` adds words
+                                 and meaning. embed.py: the model (optional, `python -m agent.ingest.embed`)
                 folders.py       FolderIndex: the allowed folders kept in the store, text layer only
   mcp/          pool.py          McpPool: connections, per-tool switches, trust; registry.py, secrets.py
   skills/       catalog.py       SkillCatalog; installer.py, requirements.py (installed from the Skills page)

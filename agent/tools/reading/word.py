@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from agent.tools.context import ToolContext
-from agent.tools.reading.base import MAP_MARK, contents, first_line, listing, open_document
+from agent.tools.reading.base import MAP_MARK, contents, first_line, found, listing, open_document
 from agent.tools.result import error
 from agent.tools.writing.references import TABLE_HINT
 
@@ -119,7 +119,7 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
         if not hits:
             return f"No paragraph or table in {name} holds any of: {search}."
         parts = _fit_hits(ctx, hits, name, search)
-        return (f"{name}: {len(hits)} blocks match \"{search}\", best first"
+        return (found(hits, name, "blocks", search) + ", best first"
                 + (f", showing {len(parts)}" if len(parts) < len(hits) else "") + ".\n\n" + "\n\n".join(parts))
     find = f"find something with read_file(path=\"{name}\", search=\"words\")"
     chosen, head, row = blocks, name, 1
