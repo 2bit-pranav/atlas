@@ -564,9 +564,8 @@ tree; running a turn as one module with the model, approvals and page calls
 plugged in from outside; taint as one per-chat object; `read_file` split by
 file kind); the built-in `shell` and everything only it used deleted (off by
 default; skills run through `run_skill`). Benchmark runs older than the model
-choice are deleted (numbers kept in BENCHMARKS.md), dependencies live in
-pyproject.toml, and `extension/` is frozen and out of CI until its scope is
-decided. Tagged `pre-streamline` at the start.
+choice are deleted (numbers kept in BENCHMARKS.md), and dependencies live in
+pyproject.toml. `extension/` was left alone, and removed on 2026-12-25. Tagged `pre-streamline` at the start.
 
 **Two planned deepenings dropped once the others were in (2026-12-20).** A gate
 module owning the hook order: with the shell gone the order is one list in
@@ -580,8 +579,7 @@ can be done when a second caller appears.
 **API routes use the glossary's words (2026-12-20).** `POST /chats/{id}/turns`
 (was `/messages`), `GET /chats/{id}/files` (`/workspace`), `POST
 /runs/{id}/replay` (`/traces/...`), `PUT /settings/exa-key` (`/secrets/exa`),
-`GET /files/recent` (`/outputs`). The extension's own routes keep their URLs;
-the frozen extension still calls the old ones and needs updating with its scope.
+`GET /files/recent` (`/outputs`).
 
 **Live tasks for removed features deleted (2026-12-20).** `docx-edit` and
 `xlsx-edit` (editing is gone; no tool or skill changes a file in place),
@@ -592,7 +590,7 @@ older benchmark numbers for these four stay in BENCHMARKS.md as history.
 **Streamline, measured (2026-12-20).** Python, TypeScript and CSS outside
 `extension/` and `benchmarks/`: 33,056 lines in 272 files at `pre-streamline`,
 30,881 in 263 after (-2,175, -7%); tests 7,488 -> 7,040, all behaviour tests
-kept. The plan's estimate was ~3,500: the extension's share is frozen, and the
+kept. The plan's estimate was ~3,500: the extension was left alone, and the
 comment pass was done only where files were touched anyway.
 
 ## Tests

@@ -5,7 +5,7 @@ module-by-module detail is in each folder's `AGENTS.md`.
 
 ```
  browser (web UI) ──► FastAPI backend (server/) ──► agent library (agent/) ──► llama-server (llama.cpp)
-                        runs, chat tree, SSE          Strands harness, tools,      Gemma E2B, one slot,
+                        runs, chat tree, SSE          Strands harness, tools,      Qwen3.5-4B, one slot,
                         approvals, traces             guardrails, ingest store     per-launch API key
 ```
 
