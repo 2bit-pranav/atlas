@@ -16,8 +16,12 @@ SHORT_PAGES = 5
 #: A place inside a page: "p2.14", its 14th block (agent/ingest/parse.py).
 PLACE = re.compile(r"\[?p(\d+)\.(\d+)", re.I)
 #: How far down a page its map line is looked for, past a running header and a page number.
-TOP_LINES = 4
-PAGE_NUMBER = re.compile(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?", re.I)
+TOP_LINES = 10
+PAGE_NUMBER = re.compile(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?|[ivxl]+", re.I)
+#: The page number inside a header: "Page 5 of 90" anywhere, or a number that starts or ends the line.
+NUMBERED = re.compile(r"\bpage\s*\d+(?:\s*(?:of|/)\s*\d+)?|^\d+\b|(?<![\w.,/-])\d+$", re.I)
+#: A document's own numbering can be this far from the count of pages: a cover, a table of contents.
+FRONT_PAGES = 30
 #: How long a read waits for pages being OCR'd.
 WAIT_PAGES = 15.0
 #: A search covers every page, so it waits longer for OCR to finish. Returning at
@@ -134,6 +138,14 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
             + "\n\n" + "\n\n".join(shown))
 
 
+def _header(line: str, page: int) -> str:
+    """The line without its page number, so that a running header is the same on every page.
+    "Invoice 104" on page 4 keeps its number: that is no page number."""
+    def number(m: re.Match[str]) -> str:
+        return "#" if not m[0].isdigit() or abs(int(m[0]) - page) <= FRONT_PAGES else m[0]
+    return NUMBERED.sub(number, line)
+
+
 def outline(name: str, e: dict[str, Any], blocks: list[dict[str, Any]], images: int) -> str:
     """The PDF's map: pages, scans, the outline or each page's first line."""
     status = e.get("page_status") or []
@@ -152,10 +164,10 @@ def outline(name: str, e: dict[str, Any], blocks: list[dict[str, Any]], images: 
     for b in blocks:
         if b["kind"] in ("para", "table") and len(tops.setdefault(b["page"], [])) < TOP_LINES:
             tops[b["page"]] += [ln.strip(" |") for ln in b["text"].splitlines() if ln.strip(" |-")]
-    often = Counter(ln for top in tops.values() for ln in set(top[:TOP_LINES]))
+    often = Counter(h for p, top in tops.items() for h in {_header(ln, p) for ln in top[:TOP_LINES]})
     # A line at the top of page after page is a running header, a number alone a page number: neither says what is there.
     lines = [(p, next((ln for ln in top[:TOP_LINES] if not PAGE_NUMBER.fullmatch(ln)
-                       and not (often[ln] >= 3 and often[ln] * 3 > len(tops))), top[0]))
+                       and not (often[_header(ln, p)] >= 3 and often[_header(ln, p)] * 3 > len(tops))), top[0]))
              for p, top in sorted(tops.items()) if top]
     return head + "\nPages: " + contents([(1, f"p{p} {first_line(t)}") for p, t in lines])
 

@@ -871,7 +871,9 @@ column of numbers would be run together. A table with no lines, or only one unde
 PyMuPDF finds tables too, but its licence (AGPL) would bind all of Atlas.
 
 **Only PDFs are read again** (the parser number is now per type), once, scans included. The map of a
-PDF also skips a running header and page numbers, which had been every page's "first line".
+PDF also skips a running header and page numbers, which had been every page's "first line". A header
+counts as the same line when only its page number changes ("Page 5 of 90"), and is looked for in the
+top ten lines: with four, a NIST standard's five-line header was still the map of all its 80 pages.
 
 ## Search by words and by meaning, pictures included (2026-12-25)
 
@@ -915,4 +917,23 @@ arithmetic. One new dependency, `tokenizers`. The model is optional and download
 
 **Left out:** meaning inside a text file (`find_files` finds the file, a search in it is by words),
 pictures inside documents, scanned pages in the folders nobody has read yet, HEIC photos.
-**Not checked:** the live suite was not run, so whether the 4B model answers better is not measured.
+**With the real model** (Qwen3.5-4B, not the full live suite): nine questions worded unlike the text,
+over an 80-page and a 90-page PDF, a Word file with a 400-row table, notes and photos. Eight were
+answered right in the first run, one of them that the answer is not there. The ninth, a password's
+minimum length where the text says "memorized secret", was wrong once and right in three repeats.
+
+## Large files with the real model: what is trimmed in the middle of a turn is lost (2026-12-25)
+
+**Finding things works.** The last page, a given page, the last section, row 347 of 400 and a table
+with empty cells were all answered right, in 6 to 25 s.
+
+**Collecting over many pages does not.** "Go through pages 1 to 60 and list every page where a person was
+hurt, with the date" (six are) was never fully right in four runs. The model writes "found one on page
+7" without the date, the page is then cut to its first 600 characters, and the answer says the date is
+not given, leaves the page out or invents a date. One run searched again and had all six, plus one that
+does not exist. More than half of those 600 characters are Atlas's own line about what else to read.
+
+**A long chat keeps what an answer said, right or wrong.** A figure from the first answer came back in
+four of four runs. So did a mistake: "fish pie" was given the wrong season in four of four, read from a
+table with empty cells among five full pages; found by search, the same row was right in four of four.
+The table was still whole when it was misread, so this is not the trimmer. Neither is fixed yet.

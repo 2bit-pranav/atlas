@@ -359,12 +359,17 @@ def test_a_long_pdf_table_is_searchable_by_row_and_read_without_its_header_repea
     assert out.count("| Part | Name | Price |") == 1 and all(f"| PX-{i} |" in out for i in range(1, 38))
 
 
-def test_the_map_of_a_pdf_skips_a_running_header(store, ws) -> None:
+@pytest.mark.parametrize("header", [
+    "Northwind Trading Ltd<br/>Page {i} of 6",
+    "Northwind Trading Ltd - Page {i} of 6",                                       # its number in the line
+    "Northwind Trading Ltd<br/>Terms of supply<br/>For internal use<br/>{i}<br/>Free of charge from our office",
+])
+def test_the_map_of_a_pdf_skips_a_running_header(store, ws, header) -> None:
     from agent.tools.reading.pdf import outline
 
-    pages = [f"Northwind Trading Ltd<br/>Page {i} of 6<br/>{what}" for i, what in
-             enumerate(["Scope", "Prices", "Delivery", "Warranty", "Notice", "Signatures"], 1)]
+    titles = ["Scope", "Invoice 104", "Invoice 105", "Warranty", "Notice", "Signatures"]
+    pages = [f"{header.format(i=i)}<br/>{what}<br/>text {what}" for i, what in enumerate(titles, 1)]
     sha = store.submit(_pdf(ws / "h.pdf", pages), "c1")
     e = _ready(store, sha)
-    assert "Pages: p1 Scope · p2 Prices · p3 Delivery · p4 Warranty · p5 Notice · p6 Signatures" in outline(
+    assert "Pages: " + " · ".join(f"p{i} {what}" for i, what in enumerate(titles, 1)) in outline(
         "h.pdf", e, store.blocks(sha), 0)
