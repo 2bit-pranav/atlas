@@ -85,8 +85,10 @@ Excel, text and image readers (`agent/tools/reading/`). It returns capped,
 searchable slices with block ids (`p3.2`, `b12`, `t1.r3.c2`, `Mar!A1:C41`); `at`
 picks the part in each type's terms. A file's first read in a turn starts with
 its map, built by code from the store (pages, sections, tables, sheets and their
-columns); each result says what it left out and the exact call that reads it,
-and the trimmer keeps the map when it stubs an old result. SQL over a sheet or
+columns), always of the whole file: too long, it keeps the upper headings, or lines
+evenly from first to last. Each result says what it left out and the exact call that
+reads on, from inside a page, a section or a table where needed (`p3.14`, `b157`,
+`t1.r298`), and the trimmer keeps the map when it stubs an old result. SQL over a sheet or
 CSV runs in DuckDB with file access sealed.
 
 **Writing** is `create_file`, always offered: Markdown into docx, pdf or xlsx, or
@@ -96,8 +98,10 @@ to a temp path, reopened to prove it parses, then moved, and never over an
 existing one.
 
 **Files that exist are not changed.** Atlas reads them and writes new ones; editing is
-the user's, in their own apps (docs/decisions.md, 2026-12-19). The readers still print block
-and cell ids (`b12`, `t1.r3.c2`), kept for later use.
+the user's, in their own apps (docs/decisions.md, 2026-12-19). The readers' Word and Excel
+ids (`b12`, `t1.r3.c2`, `Mar!B2`) are the file's own n-th paragraph, table row and cell, held
+by a test, so a tool that writes to those files can take what the model read. A PDF's are not:
+they number the text as read.
 
 **Reads across files** (`agent/tools/reading/fields.py`, `compare.py`), for work with a known shape.
 Code loops; where a model is needed it answers one schema-constrained question per

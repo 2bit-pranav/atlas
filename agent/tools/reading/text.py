@@ -16,6 +16,7 @@ from agent.tools.context import ToolContext
 from agent.tools.reading.base import (
     MAP_CHARS,
     MAP_MARK,
+    contents,
     copy_hint,
     decode,
     listing,
@@ -124,8 +125,8 @@ def outline(target: Path) -> str:
         return (f"{MAP_MARK}{name}: CSV, {len(lines) - 1:,} rows, {len(header)} columns: "
                 + listing(header, MAP_CHARS, ", ") + ".")
     out = f"{MAP_MARK}{name}: text, {len(lines):,} lines, {size_text(target.stat().st_size)}."
-    headings = [f"{ln.strip()} (line {n})" for n, ln in enumerate(lines, 1) if re.match(r"#{1,3} \S", ln)]
-    return out + ("\nHeadings: " + listing(headings, MAP_CHARS) if target.suffix.lower() == ".md" and headings else "")
+    headings = [(len(ln) - len(ln.lstrip("#")), f"{ln.strip()} (line {n})") for n, ln in enumerate(lines, 1) if re.match(r"#{1,3} \S", ln)]
+    return out + ("\nHeadings: " + contents(headings) if target.suffix.lower() == ".md" and headings else "")
 
 
 __all__ = ["LINES", "outline", "read"]

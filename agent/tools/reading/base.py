@@ -92,9 +92,29 @@ def listing(items: list[str], budget: int, sep: str = " · ") -> str:
     return sep.join(out)
 
 
+def contents(items: list[tuple[int, str]], budget: int = MAP_CHARS, sep: str = " · ") -> str:
+    """(level, line) pairs as a table of contents of the whole file. Too long, the deepest levels go
+    while five lines are left, then lines evenly from first to last: cut at the budget, the map of
+    a 300-page PDF ended at page 28."""
+    lines = [line for _, line in items]
+    for level in sorted({lv for lv, _ in items}, reverse=True):
+        upper = [line for lv, line in items if lv <= level]
+        if len(upper) < 5:
+            break
+        lines = upper
+        if len(sep.join(lines)) <= budget:
+            break
+    keep, shown = min(len(lines), budget // len(sep)), lines
+    while keep > 1 and len(sep.join(shown)) > budget:
+        shown = [lines[i * (len(lines) - 1) // (keep - 1)] for i in range(keep)]
+        keep -= 1
+    left_out = f" ({len(shown)} of {len(items)} shown, from the whole file)" if len(shown) < len(items) else ""
+    return sep.join(shown) + left_out
+
+
 def first_line(text: str, width: int = 60) -> str:
     line = next((ln.strip() for ln in str(text).splitlines() if ln.strip()), "")
     return line if len(line) <= width else line[:width - 3].rstrip() + "..."
 
 
-__all__ = ["MAP_CHARS", "MAP_MARK", "copy_hint", "decode", "first_line", "listing", "open_document", "size_text"]
+__all__ = ["MAP_CHARS", "MAP_MARK", "contents", "copy_hint", "decode", "first_line", "listing", "open_document", "size_text"]

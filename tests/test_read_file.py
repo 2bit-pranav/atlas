@@ -9,6 +9,7 @@ file is never kept and is never retyped; every change between versions is listed
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ import pytest
 from helpers import text_of, tool_context
 
 from agent.ingest.store import IngestStore
+from agent.tools.reading import word
 from agent.tools.reading.read_file import read_file_tool
 
 
@@ -109,6 +111,7 @@ def test_every_type_reaches_its_reader_and_the_map_comes_first_once(env) -> None
     pdf = read(path="p.pdf", at="2")
     assert pdf.startswith("Map of p.pdf: PDF, 3 pages.\nPages: p1 Cover page · p2 Second page text")
     assert "--- page 2 of 3 ---\nSecond page text" in pdf
+    assert "Third page text" in read(path="p.pdf", at="p3")              # as the map writes it
 
     from PIL import Image
 
@@ -201,3 +204,122 @@ def test_a_trimmed_read_keeps_its_map_and_the_call_that_made_it() -> None:
     stub = messages[2]["content"][0]["toolResult"]["content"][0]["text"]
     assert stub.startswith(the_map + "\n[Earlier result of read_file(")
     assert json.dumps("r.docx") in stub and 'at="2"' in stub and len(stub) < 400
+
+
+def _read_on(read, path: str, at: str = "") -> str:
+    """Every read of a file, each made with the call the one before it named."""
+    out, calls = [], []
+    while at not in calls:
+        calls.append(at)
+        result = read(path=path, at=at)
+        assert isinstance(result, str), text_of(result)
+        out.append(result)
+        named = re.search(r'[Rr]ead on(?::| with) read_file\(path="[^"]+", at="([^"]+)"\)', result)
+        if not named:
+            return "\n".join(out)
+        at = named[1]
+        assert len(calls) < 60
+    raise AssertionError(f"read on goes round: {calls[-3:]} -> {at}")
+
+
+def _long_docx(path: Path) -> Path:
+    from docx import Document
+
+    d = Document()
+    d.add_heading("Terms", 1)
+    for i in range(120):
+        d.add_paragraph(f"Clause number {i} " + "says a good deal about nothing. " * 9)
+        d.add_paragraph("")                                 # empty paragraphs count in the ids
+    d.add_heading("Prices", 1)
+    t = d.add_table(rows=400, cols=3)
+    for r, row in enumerate(t.rows):
+        for c, cell in enumerate(row.cells):
+            cell.text = f"head{c}" if r == 0 else f"item-{r} part number {c} of the list"
+    d.add_paragraph("The last word.")
+    d.save(str(path))
+    return path
+
+
+def test_a_long_word_file_is_read_to_its_end_by_the_calls_it_names(env) -> None:
+    """A table of 400 rows was never shown, and a long section ended at its 35th paragraph."""
+    ws, store, tool, _ = env
+    read = tool()
+    _ready(store, _long_docx(ws / "long.docx"))
+    first = read(path="long.docx")
+    assert "the start of section 1 of 2" in first and '(sections 2; open one with at="2")' in first
+    whole = _read_on(read, "long.docx")
+    assert all(f"Clause number {i} " in whole for i in range(120))
+    assert all(f"r{r + 1}: item-{r} part" in whole for r in range(1, 400)) and "The last word." in whole
+    assert "r1: head0 | head1 | head2\nr298: item-297" in read(path="long.docx", at="t1.r298")   # under its header
+    found = read(path="long.docx", search="item-389")
+    assert "r390: item-389 part" in found and "r1: head0" in found
+    for wrong in ("t9", "t1.r900", "b9999"):
+        assert f"no {wrong} in long.docx" in text_of(read(path="long.docx", at=wrong))
+
+
+def test_a_picture_is_read_on_from_by_its_own_id(env) -> None:
+    from docx import Document
+    from PIL import Image
+
+    ws, store, tool, _ = env
+    Image.new("RGB", (80, 80), "navy").save(ws / "dot.png")
+    d = Document()
+    d.add_paragraph("long " * 6000).add_run().add_picture(str(ws / "dot.png"))
+    d.add_paragraph("After the picture.")
+    d.save(str(ws / "pic.docx"))
+    _ready(store, ws / "pic.docx")
+    assert "After the picture." in _read_on(tool(), "pic.docx")
+
+
+def test_word_ids_are_the_places_in_the_file_itself(env) -> None:
+    """What the model reads is what a tool that writes would be told: the n-th paragraph and row."""
+    from docx import Document
+
+    ws, store, _, _ = env
+    path = _long_docx(ws / "long.docx")
+    _ready(store, path)
+    d = Document(str(path))
+    blocks = store.blocks(store.identify(path))
+    assert len(blocks) > 100
+    for b in blocks:
+        number = int(b["id"][1:]) - 1
+        if b["kind"] == "table":
+            rows = [ln.split(": ", 1)[1] for ln in word._rows(b)]
+            assert rows == [" | ".join(c.text for c in r.cells) for r in d.tables[number].rows]
+        else:
+            assert d.paragraphs[number].text.strip() == b["text"]
+
+
+def test_a_dense_pdf_page_is_read_to_its_end(env) -> None:
+    """The end of a page longer than a read was dropped, and the next call went to the next page."""
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate
+
+    ws, store, _, _ = env
+    small = getSampleStyleSheet()["BodyText"].clone("small", fontSize=4, leading=4.5)
+    SimpleDocTemplate(str(ws / "dense.pdf"), topMargin=20, bottomMargin=20).build(
+        [Paragraph(f"Rule {i} " + "is written in very small print indeed. " * 5, small) for i in range(110)])
+    _ready(store, ws / "dense.pdf")
+    read = read_file_tool(tool_context(ws, store, budget=6000))
+    first = read(path="dense.pdf", at="1")
+    assert "The rest of page 1" in first and 'at="p1.' in first
+    whole = _read_on(read, "dense.pdf")
+    assert all(f"Rule {i} " in whole for i in range(110))
+    assert "ends before" in text_of(read(path="dense.pdf", at="p1.900"))
+
+    _ready(store, _pdf(ws / "three.pdf", ["a" * 60, "b" * 60, "c" * 60, "d" * 60]))
+    some = read_file_tool(tool_context(ws, store, budget=200))(path="three.pdf", at="1-3")
+    assert "three.pdf: pages 1-2 of 4; page 3, also asked for, did not fit." in some and 'at="3-4"' in some
+
+
+def test_the_map_covers_the_whole_file_whatever_its_length() -> None:
+    from agent.tools.reading.base import MAP_CHARS, contents
+
+    pages = contents([(1, f"p{p} The heading of this very page") for p in range(1, 301)])
+    shown = [int(p) for p in re.findall(r"p(\d+) ", pages)]
+    assert shown[0] == 1 and shown[-1] == 300 and max(b - a for a, b in zip(shown, shown[1:], strict=False)) < 20
+    assert "of 300 shown, from the whole file" in pages and len(pages) < MAP_CHARS + 60
+    book = [(lv, t) for c in range(1, 13) for lv, t in [(1, f"Chapter {c}"), *[(2, f"{c}.{s} a section title") for s in range(9)]]]
+    chapters = contents(book)
+    assert all(f"Chapter {c}" in chapters for c in range(1, 13)) and "a section title" not in chapters
+    assert contents([(1, "One"), (2, "Two")]) == "One · Two"

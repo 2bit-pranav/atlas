@@ -93,7 +93,7 @@ def read_file_tool(ctx: ToolContext) -> Any:
             path: Its name in your workspace, its full path, or an https link to a PDF. With
                 fields: a folder, or a pattern like "invoices/*.pdf".
             at: The part to read: pages "3-5", a Word section "2", a sheet "Mar" or cells
-                "Mar!A1:D20", text lines "40-80".
+                "Mar!A1:D20", text lines "40-80", or the place a result says to read on from.
             search: A few words to find; returns the passages holding them.
             sql: One SELECT over a workbook, each sheet a table: SELECT SUM("revenue") FROM "Mar";
                 or a CSV, its file name the table: SELECT SUM(total) FROM orders WHERE region = 'North'.

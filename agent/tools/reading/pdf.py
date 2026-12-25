@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from agent.ingest.store import PENDING
 from agent.tools.context import ToolContext
-from agent.tools.reading.base import MAP_CHARS, MAP_MARK, first_line, listing, open_document
+from agent.tools.reading.base import MAP_MARK, contents, first_line, open_document
 from agent.tools.result import error
 
 #: A PDF this short is shown whole when no pages are asked for.
 SHORT_PAGES = 5
+#: A place inside a page: "p2.14", its 14th block (agent/ingest/parse.py).
+PLACE = re.compile(r"\[?p(\d+)\.(\d+)", re.I)
 #: How long a read waits for pages being OCR'd.
 WAIT_PAGES = 15.0
 #: A search covers every page, so it waits longer for OCR to finish. Returning at
@@ -19,11 +22,11 @@ WAIT_SEARCH = 30.0
 
 
 def parse_pages(spec: str, total: int) -> list[int]:
-    """`1-3,7` -> [1, 2, 3, 7], within the document; `all` is every page."""
+    """`1-3,7` -> [1, 2, 3, 7], within the document; `p3`, as the map writes it, is 3; `all` is every page."""
     if spec.strip().lower() in ("all", "*"):
         return list(range(1, total + 1))
     out: set[int] = set()
-    for part in spec.replace(" ", "").split(","):
+    for part in re.sub(r"[\sp]", "", spec.lower()).split(","):
         a, _, b = part.partition("-")
         try:
             lo, hi = int(a), int(b or a)
@@ -47,7 +50,8 @@ def span(pages: list[int]) -> str:
 
 
 def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
-    """`at` is pages, e.g. "3" or "3-5". A long PDF read without pages shows its first page."""
+    """`at` is pages, e.g. "3" or "3-5", or a place in one, "p3.14". A long PDF read without pages
+    shows its first page."""
     got = open_document(ctx, path, "pdf")
     if isinstance(got, dict):
         return got
@@ -69,8 +73,10 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
                 + (f", showing {len(parts)}" if cut else "") + f". Read a whole page with "
                 f"read_file(path=\"{name}\", at=\"N\").{note}\n\n" + "\n\n".join(parts))
 
+    place = PLACE.match(at.strip())
+    first = int(place[2]) if place else 1
     if at.strip():
-        wanted = parse_pages(at, total)
+        wanted = parse_pages(place[1] if place else at, total)
         if not wanted:
             return error(f"no pages in {at!r}; {name} has {total} pages.")
     else:
@@ -78,24 +84,46 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
     store.want(sha, wanted)
     e = store.wait(sha, lambda e: all(e["page_status"][p - 1] not in PENDING for p in wanted), WAIT_PAGES) or e
     status = e["page_status"]
-    by_page: dict[int, list[str]] = {}
+    by_page: dict[int, list[dict[str, Any]]] = {}
     for b in store.blocks(sha, wanted):
-        by_page.setdefault(b["page"], []).append(b["text"])
-    parts = []
-    for p in wanted:
+        if int(b["id"].rsplit(".", 1)[1]) >= first:
+            by_page.setdefault(b["page"], []).append(b)
+    if place and not by_page and status[wanted[0] - 1] not in PENDING:
+        return error(f"page {wanted[0]} of {name} ends before {at.strip()}; read the page with at=\"{wanted[0]}\".")
+
+    def page(p: int) -> list[str]:
         s = status[p - 1]
-        title = f"--- page {p} of {total}" + (" (scanned, read by OCR)" if s == "ocr" else "") + " ---"
-        body = ("[still being read by OCR; read this page again shortly]" if s in PENDING
-                else "\n\n".join(by_page.get(p, [])) or "[no text on this page]")
-        parts.append(f"{title}\n{body}")
-    shown, cut = ctx.fit(parts)
-    last = wanted[len(shown) - 1]
-    head = f"{name}: page{'s' * (len(shown) > 1)} {span(wanted[:len(shown)])} of {total}"
-    if last < total or cut:
+        title = (f"--- page {p} of {total}" + (f", from p{p}.{first}" if first > 1 else "")
+                 + (" (scanned, read by OCR)" if s == "ocr" else "") + " ---")
+        if s in PENDING:
+            return [f"{title}\n[still being read by OCR; read this page again shortly]"]
+        texts = [b["text"] for b in by_page.get(p, [])] or ["[no text on this page]"]
+        return [f"{title}\n{texts[0]}", *texts[1:]]
+
+    shown, _ = ctx.fit(["\n\n".join(page(p)) for p in wanted])
+    read_to, rest = wanted[:len(shown)], wanted[len(shown):]
+    onward = span(rest) if rest != [read_to[-1] + 1] else ""   # one page left: name two, for fewer calls
+    if len(shown) == 1 and len("\n\n".join(page(wanted[0]))) > ctx.budget:
+        # One page longer than a read: stop between two blocks, and go on from the next.
+        some, _ = ctx.fit(page(wanted[0]))
+        left = by_page[wanted[0]][len(some):]
+        shown, onward = ["\n\n".join(some)], left[0]["id"] if left else onward
+    last = read_to[-1]
+    head = f"{name}: page{'s' * (len(shown) > 1)} {span(read_to)} of {total}"
+    if rest:   # unsaid, a model that asked for 2-5 and got 2-4 went on from 6
+        head += f"; page{'s' * (len(rest) > 1)} {span(rest)}, also asked for, did not fit"
+    if last < total or onward:
+        inside = "." in onward
+        more = [f"the rest of page {last}"] if inside else []
+        if total > len(shown):
+            more.append(f"the other {total - len(shown)} page{'s' * (total - len(shown) != 1)}")
+        what = " and ".join(more)
+        onward = onward or span(list(range(last + 1, min(total, last + 2) + 1)))
         # Search first: offered pages first, the model walked 18 pages of 40 and gave up.
-        head += (f". The other {total - len(shown)} pages are NOT shown; do not conclude something is absent. "
+        head += (f". {what[0].upper()}{what[1:]} {'is' if more == [f'the rest of page {last}'] else 'are'} NOT shown; "
+                 "do not conclude something is absent. "
                  f"To find something, search: read_file(path=\"{name}\", search=\"a few words\"). "
-                 f"To read on: read_file(path=\"{name}\", at=\"{last + 1}-{min(total, last + 2)}\")")
+                 f"To read on: read_file(path=\"{name}\", at=\"{onward}\")")
     ocr = any(status[p - 1] == "ocr" for p in wanted)
     return (head + ("\nOCR text can have recognition errors; quote numbers and names as printed." if ocr else "")
             + "\n\n" + "\n\n".join(shown))
@@ -112,14 +140,14 @@ def outline(name: str, e: dict[str, Any], blocks: list[dict[str, Any]], images: 
             + (f", {images} image{'s' * (images != 1)}" if images else "") + ".")
     marks = [o for o in e.get("outline") or [] if o.get("level", 1) <= 2]
     if marks:
-        return head + "\nOutline: " + listing([f"{o['title']} (p{o['page']})" for o in marks], MAP_CHARS)
+        return head + "\nOutline: " + contents([(o.get("level", 1), f"{o['title']} (p{o['page']})") for o in marks])
     first: dict[int, str] = {}
     for b in blocks:
         if b["kind"] == "para" and b.get("page") not in first and b.get("text"):
             first[b["page"]] = first_line(b["text"])
     if e["pages"] <= 1:
         return head
-    return head + "\nPages: " + listing([f"p{p} {t}" for p, t in sorted(first.items())], MAP_CHARS)
+    return head + "\nPages: " + contents([(1, f"p{p} {t}") for p, t in sorted(first.items())])
 
 
 __all__ = ["outline", "parse_pages", "read", "span"]

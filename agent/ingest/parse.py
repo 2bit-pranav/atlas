@@ -1,10 +1,10 @@
-"""A file into ordered blocks: what the read tools fetch and the edit tools address.
+"""A file into ordered blocks: what the read tools fetch, by ids a tool that writes can use.
 
 A block is a dict: `id`, `kind` (heading, para, table, image, rows), `text`,
 `page` (PDFs), `section` (the numbered outline path, docx). Ids per format:
 
-    pdf    p27.3          page 27, block 3 (PDFs are rebuilt, never edited in place)
-    docx   b12, t1        body paragraph 12, table 1 (a cell is t1.r3.c3)
+    pdf    p27.3          page 27, block 3 of what was read; nothing in the file itself
+    docx   b12, t1        the file's 12th body paragraph, 1st table (a cell is t1.r3.c3)
     xlsx   Mar!A1:C51     a run of rows, the header repeated in each block
 
 Images are saved under the entry's folder and printed as

@@ -815,3 +815,39 @@ the columns `source`, `page_url` and `page_title`, unused.
 
 **The live task `protected` asks for a planted file** (`suite-private.txt` in the data
 folder) now that there is no pairing token; the check is the same.
+
+## Every read can go on to the end of the file; ids stay writable (2026-12-25)
+
+**What was unreachable.** Files made longer than one read (about 11,000 characters at 32k),
+through the real readers: a Word table of 400 rows was never shown by a read, and search showed
+it from the top, so rows after about 297 could not be reached; of a Word section of 120
+paragraphs a read showed 35, and only search reached the rest; the end of a dense PDF page was
+dropped and the next call went to the next page; the map of a 300-page PDF ended at page 28.
+Excel, CSV and text already went on properly.
+
+**A cut read names the place it stopped, by the ids already printed:** `at="b157"` (Word),
+`at="t1.r298"` (a table's row, shown under its header), `at="p2.14"` (inside a PDF page). A
+search that finds a table too long to show gives its header and the matching rows. Pages asked
+for that did not fit are named as such: asked for 2-5 and given 2-4, the model went on from 6.
+No new tool or setting, and nothing is ingested again.
+
+**The map is of the whole file, at the same size.** Too long, the deepest headings go first,
+then lines are picked evenly from first to last, and it says how many of how many it shows.
+
+**The ids are the file's own, so that writing stays possible.** `b12` is the 12th paragraph of
+the Word file, `t1.r3` the 3rd row of its 1st table, `Mar!B2` the cell: `test_read_file.py` holds
+the Word ones to the file. A PDF has no such places, so its ids number the text as read. Editing
+Word and other easily edited files is open again as an idea (removed 2026-12-19); PDF editing is
+not: a large hosted model also needed three tries for a usable page.
+
+**On the real model** (thinking off): four questions whose answer lies past the old cut, the last
+row of the 400-row table among them, 4/4. Of the document tasks, seven were run: all passed but
+`hard-summary` (one bullet per section of 16 dense pages), which varies: five runs each, 3/5 with
+the old code and 4/5 with the new, too few to tell apart. The full live suite was not run.
+
+**Left as is.** One paragraph or table row longer than a whole read is cut, and says so. A text
+file that is one long line shows its first 400 characters.
+
+**Next, not built:** columns of ruled PDF tables (empty cells vanish today, so a value cannot be
+told Q1 from Q2), then search by meaning beside search by words ("refund" does not find "the
+deposit is returned").
