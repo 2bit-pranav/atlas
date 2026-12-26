@@ -14,7 +14,7 @@ Parts:
         request is what is asked: "access" (a file outside the allowed places),
         "tool" (an MCP tool the user marked "ask") or "page" (after outside content)
     {"kind": "superseded", "text"}   an answer replaced after a resume
-    {"kind": "notice", "level", "text"}  a guardrail's note for the user (instructions found, figures unsourced)
+    {"kind": "notice", "level", "text"}  something wrong with the answer (a limit, instructions found, figures unsourced)
 
 Consecutive deltas of one kind merge into one part, otherwise a 400-token
 answer would be 400 parts.

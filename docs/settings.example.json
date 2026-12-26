@@ -26,14 +26,16 @@
   },
   "sampling": {
     "temperature": 0.7,
-    "top_p": 0.95,
-    "top_k": 40,
+    "top_p": 0.8,
+    "thinking_temperature": 1.0,
+    "thinking_top_p": 0.95,
+    "top_k": 20,
     "max_tokens": 8192,
-    "presence_penalty": 0.0,
+    "presence_penalty": 1.5,
     "frequency_penalty": 0.0,
     "repeat_penalty": 1.0,
     "thinking": false,
-    "min_p": 0.05
+    "min_p": 0.0
   },
   "skills": {
     "dir": "skills",

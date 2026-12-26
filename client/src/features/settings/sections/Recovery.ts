@@ -39,7 +39,8 @@ export const recovery: Section = {
         { key: "retry.instructions", label: "Retry instruction", control: { type: "textarea", rows: 3 } },
         { key: "retry.temperature_boost", label: "Temperature boost", control: slider(0, 1, 0.05),
           help: "Makes retried answers more varied." },
-        { key: "retry.presence_penalty", label: "Presence penalty on retry", control: slider(-2, 2, 0.05) },
+        { key: "retry.presence_penalty", label: "Presence penalty on retry", control: slider(-2, 2, 0.05),
+          help: "Used when it is higher than the normal presence penalty." },
         { key: "retry.new_seed", label: "New seed per retry", control: toggle },
       ],
     },
@@ -48,7 +49,7 @@ export const recovery: Section = {
       fields: [
         { key: "context.conversation_manager", label: "Conversation manager",
           control: { type: "select", options: ["trim", "null"] },
-          help: "Trim: shortens old file reads so long chats fit. Null: keeps everything." },
+          help: "Trim: cuts old file reads to the lines that matter so long chats fit. Null: keeps everything." },
         { key: "context.window", label: "Context window", control: num(512, 262144, 512) },
         { key: "context.prune_trigger_ratio", label: "Trim at", control: slider(0.1, 0.95, 0.05) },
         { key: "context.prune_target_ratio", label: "Trim down to", control: slider(0.05, 0.9, 0.05) },

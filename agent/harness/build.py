@@ -65,16 +65,21 @@ MEMORY_OFF: dict[str, Any] = {
 }
 
 
-def build_conversation_manager(settings: Settings) -> Any:
-    """Earlier tool results shortened near the window ("trim", agent/harness/trim.py), or nothing trimmed ("null")."""
+def build_conversation_manager(settings: Settings, observer: Callable[[dict[str, Any]], None] | None = None,
+                               cancelled: Callable[[], bool] | None = None) -> Any:
+    """Older tool results shortened near the window ("trim", agent/harness/trim.py), or nothing trimmed ("null")."""
     from strands.agent.conversation_manager import NullConversationManager
 
+    from agent.harness.pick import by_model
     from agent.harness.trim import ContextTrimmer
 
     c = settings.context
     if c.conversation_manager == "null":
         return NullConversationManager()
-    return ContextTrimmer(c.window or settings.model.context_size, c.prune_trigger_ratio, c.prune_target_ratio)
+    # Without the run's limits: these calls are few, and must not use up the turn's own.
+    ask = ModelCall(settings, observer=observer, cancelled=cancelled, timeout=60.0)
+    return ContextTrimmer(c.window or settings.model.context_size, c.prune_trigger_ratio, c.prune_target_ratio,
+                          pick=by_model(ask), observer=observer)
 
 
 def build_agent(
@@ -167,7 +172,7 @@ def build_agent(
         plugins=[memory.plugin()] if memory and "remember" in enabled else [],
         # The four off-switches, together. Any one of them alone is not enough.
         **MEMORY_OFF,
-        conversation_manager=build_conversation_manager(settings),
+        conversation_manager=build_conversation_manager(settings, observer, cancelled),
         caching=False,
         # Strands' default handler prints every streamed token to stdout. Under
         # `atlas start` that console is cp1252, so an emoji or an arrow in an

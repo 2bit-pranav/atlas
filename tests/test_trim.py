@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
+import re
 from types import SimpleNamespace
 
 import pytest
 
+from agent.harness.pick import by_model, by_words
 from agent.harness.trim import ContextTrimmer, trim
+from agent.model.call import ModelCallError
 
 
 def _turn(n: int, size: int) -> list[dict]:
@@ -42,10 +46,10 @@ def test_nothing_changes_under_the_trigger() -> None:
     manager = ContextTrimmer(32768, 0.75, 0.5)
     agent = _agent(_turn(0, 30_000) + _turn(1, 30_000))
     before = repr(agent.messages)
-    manager.apply_management(agent)
+    manager.make_room(agent)
     assert repr(agent.messages) == before            # llama.cpp's cached prefix survives
     agent.messages += _turn(2, 40_000)
-    manager.apply_management(agent)
+    manager.make_room(agent)
     assert _result(agent.messages, 0).startswith("[Earlier result")
 
 
@@ -55,20 +59,80 @@ def test_an_overflow_with_nothing_left_to_trim_is_raised() -> None:
         ContextTrimmer(32768, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
 
 
-def test_one_long_turn_keeps_the_opening_of_its_older_results_and_the_newest_whole() -> None:
+def test_one_long_turn_keeps_lines_of_its_older_results_and_the_newest_whole() -> None:
     """A research turn filled a 16k window with its own results: nothing could be trimmed, the
     model's document was cut off at the window five times (2026-12-20)."""
     messages = _turn(0, 20_000)[:3] + _turn(1, 20_000)[1:3] + _turn(2, 20_000)[1:3]   # one turn, three reads
-    agent = _agent(messages)
-    ContextTrimmer(16_000, 0.75, 0.5).apply_management(agent)
+    agent, seen = _agent(messages), []
+    ContextTrimmer(16_000, 0.75, 0.5, pick=lambda q, call, text: f"kept for {q}" + "k" * 900, observer=seen.append).make_room(agent)
     reads = [b["toolResult"]["content"][0]["text"] for m in messages for b in m["content"] if "toolResult" in b]
-    assert reads[0].startswith("x" * 600 + "\n[Earlier result of read_pdf() cut to its first 600")
+    assert reads[0].startswith("kept for question 0kkk") and "k\n[Earlier result of read_pdf(), shortened" in reads[0]
+    assert reads[1].startswith("kept for question 0kkk")
     assert reads[2] == "x" * 20_000
-    assert reads[1].startswith("x" * 600 + "\n[Earlier result")
-    ContextTrimmer(16_000, 0.75, 0.5).reduce_context(agent, ValueError("too long"))   # the openings go
+    assert [e["state"] for e in seen] == ["start", "done"] and seen[1]["after"] < seen[1]["before"]
+    ContextTrimmer(16_000, 0.75, 0.5).reduce_context(agent, ValueError("too long"))   # the kept lines go
     with pytest.raises(ValueError):                                   # nothing left: the overflow stands
         ContextTrimmer(16_000, 0.75, 0.5).reduce_context(agent, ValueError("too long"))
 
+
+PAGES = ("<untrusted source=\"read_file: a.pdf\">\na.pdf: pages 6-7 of 90.\n\n--- page 6 of 90 ---\n" + "Filler line.\n" * 200
+         + "--- page 7 of 90 ---\nMore filler.\nINCIDENT: on 3 February a person was hurt here.\n</untrusted>")
+
+
+def _read(text: str, question: str) -> list[dict]:
+    return [{"role": "user", "content": [{"text": question}]},
+            {"role": "assistant", "content": [{"toolUse": {"toolUseId": "r", "name": "read_file", "input": {"path": "a.pdf", "at": "6-90"}}}]},
+            {"role": "user", "content": [{"toolResult": {"toolUseId": "r", "status": "success", "content": [{"text": text}]}}]},
+            {"role": "assistant", "content": [{"text": "ok"}]}, {"role": "user", "content": [{"text": "next"}]}]
+
+
+def _picker(answer: object) -> tuple[object, list[str]]:
+    prompts: list[str] = []
+
+    def ask(prompt: str, schema: dict, **_: object) -> object:
+        prompts.append(prompt)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer(prompt) if callable(answer) else answer
+    return by_model(SimpleNamespace(ask=ask)), prompts      # type: ignore[arg-type]
+
+
+def test_the_model_gives_line_numbers_and_the_lines_are_copied_with_their_page() -> None:
+    line = lambda prompt: int(re.search(r"(\d+)\| INCIDENT", prompt)[1])  # type: ignore[index]  # noqa: E731
+    pick, prompts = _picker(lambda prompt: {"lines": [line(prompt), 9_999]})
+    messages = _read(PAGES, "list every page where a person was hurt")
+    trim(messages, 0, pick)
+    text = messages[2]["content"][0]["toolResult"]["content"][0]["text"]
+    assert text.startswith("<untrusted source=\"read_file: a.pdf\">\n--- page 7 of 90 ---\nINCIDENT: on 3 February a person was "
+                           "hurt here.\n</untrusted>\n[Earlier result of read_file(path=\"a.pdf\", at=\"6-90\"), shortened")
+    assert 'the lines for "list every page where a person was hurt" were kept' in text
+    assert "list every page where a person was hurt" in prompts[0]
+
+
+def test_when_the_model_picks_nothing_the_stub_says_which_part_it_was() -> None:
+    messages = _read(PAGES, "who is Bob?")
+    trim(messages, 0, _picker({"lines": []})[0])
+    text = messages[2]["content"][0]["toolResult"]["content"][0]["text"]
+    assert text.startswith("[Earlier result of") and "a.pdf: pages 6-7 of 90." in text and 'picked for "who is Bob?"' in text
+
+
+@pytest.mark.parametrize("answer", [ModelCallError("no server"), {}, {"lines": None}])
+def test_a_model_that_cannot_pick_leaves_it_to_the_words(answer: object) -> None:
+    messages = _read(PAGES, "where was a person hurt?")
+    trim(messages, 0, _picker(answer)[0])
+    assert "--- page 7 of 90 ---\nINCIDENT: on 3 February" in messages[2]["content"][0]["toolResult"]["content"][0]["text"]
+
+
+def test_a_table_row_is_kept_with_its_column_names() -> None:
+    table = "| Part | Price |\n|---|---|\n" + "\n".join(f"| p{i} | {i} |" for i in range(300))
+    assert by_words("price of p250", "read_file()", table) == "| Part | Price |\n|---|---|\n| p250 | 250 |"
+
+
+def test_a_short_follow_up_is_picked_for_with_the_question_before_it() -> None:
+    pick, prompts = _picker({"lines": []})
+    messages = [{"role": "user", "content": [{"text": "list the incidents\n\n[Context, not to repeat: sent now]"}]}, *_read(PAGES, "and after page 5?")]
+    trim(messages, 0, pick)
+    assert "and after page 5?\n(Asked just before: list the incidents)" in prompts[0]
 
 
 def _writing_turn(n: int) -> list[dict]:
@@ -115,8 +179,8 @@ def test_the_history_is_checked_before_every_model_call() -> None:
     manager.register_hooks(SimpleNamespace(add_callback=lambda event, callback: seen.append((event, callback))))
     agent = _agent(_turn(0, 60_000) + _turn(1, 60_000) + _turn(2, 100))
     for event, callback in seen:
-        if event is BeforeModelCallEvent and callback.__name__ == "<lambda>":
-            callback(SimpleNamespace(agent=agent))
+        if event is BeforeModelCallEvent and callback == manager._before_model:
+            asyncio.run(callback(SimpleNamespace(agent=agent)))
     assert _result(agent.messages, 0).startswith("[Earlier result")
 
 
@@ -125,12 +189,12 @@ def test_the_prompt_and_the_tools_count_towards_the_window() -> None:
     history = _turn(0, 30_000) + _turn(1, 30_000)
     without, with_prompt = _agent(history), _agent(copy.deepcopy(history), prompt="p" * 45_000)
     for agent in (without, with_prompt):
-        ContextTrimmer(32768, 0.75, 0.5).apply_management(agent)
+        ContextTrimmer(32768, 0.75, 0.5).make_room(agent)
     assert _result(without.messages, 0) == "x" * 30_000
     assert _result(with_prompt.messages, 0).startswith("[Earlier result")
 
 
-def test_openings_already_cut_go_when_one_turn_is_still_over() -> None:
+def test_lines_already_kept_go_when_one_turn_is_still_over() -> None:
     messages = _turn(0, 5_000)[:3]
     for i in range(1, 30):
         messages += _turn(i, 5_000)[1:3]
@@ -144,19 +208,19 @@ def test_openings_already_cut_go_when_one_turn_is_still_over() -> None:
 def test_the_size_the_server_counted_is_used_after_the_first_call() -> None:
     """Estimated at 3 characters a token, a 32k window was trimmed at 17k (2026-12-22)."""
     manager, agent = ContextTrimmer(32768, 0.75, 0.5), _agent(_turn(0, 40_000) + _turn(1, 40_000))
-    manager.apply_management(agent)
+    manager.make_room(agent)
     agent.model.prompt_tokens = 16_000
     agent.messages += _turn(2, 20_000)                       # 16,000 + 20,000 / 3: still under 24,576
-    manager.apply_management(agent)
+    manager.make_room(agent)
     assert _result(agent.messages, 0) == "x" * 40_000
     agent.model.prompt_tokens = 24_000
     agent.messages += _turn(3, 6_000)
-    manager.apply_management(agent)
+    manager.make_room(agent)
     assert _result(agent.messages, 0).startswith("[Earlier result")
 
 
 def test_a_picture_does_not_count_as_its_bytes() -> None:
     picture = {"role": "user", "content": [{"image": {"format": "png", "source": {"bytes": b"\x89" * 500_000}}}]}
     agent = _agent([*_turn(0, 30_000), picture])
-    ContextTrimmer(32768, 0.75, 0.5).apply_management(agent)
+    ContextTrimmer(32768, 0.75, 0.5).make_room(agent)
     assert _result(agent.messages, 0) == "x" * 30_000

@@ -29,8 +29,8 @@ src/
                              sources beside the answer)
   features/chat/             ChatScreen, TurnRow, Question, Answer, ApprovalCard (approvalQuestion.ts),
                              Reasoning, RunStats, StatusPill, MessageActions, Markdown, ToolCalls,
-                             OutputFiles, ContextGauge, GuardNote (instructions in a source, unsourced
-                             figures), MemoryNote (Memory saved / updated); steps.ts (tool calls as plain steps), groupParts.ts
+                             OutputFiles, ContextGauge, GuardNote (a limit reached, instructions in a
+                             source, unsourced figures; errors only), CompactionToast (until closed), MemoryNote (Memory saved / updated); steps.ts (tool calls as plain steps), groupParts.ts
   features/composer/         Composer, AttachmentChip, MentionMenu; recorder.ts (record the microphone,
                              re-encode as 16 kHz mono WAV)
   features/settings/         SettingsPage, FieldRow, layout; sections/: one .ts file per page, data

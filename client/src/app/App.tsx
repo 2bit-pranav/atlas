@@ -10,6 +10,7 @@ import { SettingsPage } from "@/features/settings/SettingsPage"
 import { SkillsPage } from "@/features/skills/SkillsPage"
 import { McpPage } from "@/features/mcp/McpPage"
 import { ChatRoute } from "@/app/ChatRoute"
+import { CompactionToast } from "@/features/chat/CompactionToast"
 import { DeleteDialog } from "@/app/DeleteChatDialog"
 import { useFavicon } from "@/app/favicon"
 
@@ -152,6 +153,7 @@ export function App() {
         )}
       </main>
 
+      <CompactionToast />
       <DeleteDialog chat={deleting} onClose={() => setDeleting(null)} onConfirm={async (chat) => {
         setDeleting(null)
         await atlas.deleteChat(chat.id)

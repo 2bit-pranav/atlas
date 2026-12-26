@@ -86,9 +86,9 @@ them). Shown through Strands' MemoryManager, folded into the message for that ca
 only: never in the history or a snapshot. The UI shows "Memory saved" / "Memory
 updated" in the answer; Settings > Memory lists and deletes them.
 
-**Old tool results become stubs, nothing is summarised.** Near the window,
-earlier turns' tool results are replaced by a one-line stub, oldest first; the
-answers stay. Strands' summarizing manager had the model rewrite history.
+**Old tool results are cut to the lines that matter, nothing is summarised.** Near the
+window, tool results are cut to a few of their own lines, oldest first; the model
+says which, code copies them (see "Compaction keeps lines", 2026-12-26). The answers stay. Strands' summarizing manager had the model rewrite history.
 History changes only when the trigger is crossed, so the cached prefix holds.
 
 **Near the window, finished calls' long arguments go too, and it is checked
@@ -632,9 +632,8 @@ retry (27 model calls) and the first try was stopped. From its two traces:
   could free nothing. The model began writing the document, ran out of window
   (`finish_reason: length`), and the cut-off tool call reached `create_file`
   as `{}`. That happened five times, at 50 to 70 s each: most of the time.
-  Now the trimmer also cuts this turn's older results to their first 600
-  characters (newest kept whole), so the model keeps what it found rather
-  than fetching it again. Its estimate was 3.5 characters a token; Qwen3.5
+  Now the trimmer also shortens this turn's older results (newest kept whole),
+  at first to their opening 600 characters, since 2026-12-26 to picked lines. Its estimate was 3.5 characters a token; Qwen3.5
   measured 3.24 on this history, so it is 3.0.
 - **The egress budget refused 25 calls in a row.** 600 characters could leave
   per turn once outside content was in the chat; five `read_url` calls spent
@@ -719,8 +718,8 @@ now an overflow: trim, and write it again.
 
 **The trimmer** counts the prompt and the tools, which it had left out, and uses
 llama-server's own token count after the first call. At a fixed 3 characters a token
-(really about 5) it trimmed a 32k window at 17k. Results already cut to their opening
-can now go entirely.
+(really about 5) it trimmed a 32k window at 17k. What was kept of a
+result can still go entirely when the turn is over the limit without it.
 
 **The figures check** looked for sources in a history the trimmer had shortened, and sent
 a finished PDF back for "71 lessons", which a page did say. It reads results as they arrive.
@@ -927,13 +926,44 @@ minimum length where the text says "memorized secret", was wrong once and right 
 **Finding things works.** The last page, a given page, the last section, row 347 of 400 and a table
 with empty cells were all answered right, in 6 to 25 s.
 
-**Collecting over many pages does not.** "Go through pages 1 to 60 and list every page where a person was
+**Collecting over many pages did not.** "Go through pages 1 to 60 and list every page where a person was
 hurt, with the date" (six are) was never fully right in four runs. The model writes "found one on page
-7" without the date, the page is then cut to its first 600 characters, and the answer says the date is
-not given, leaves the page out or invents a date. One run searched again and had all six, plus one that
-does not exist. More than half of those 600 characters are Atlas's own line about what else to read.
+7" without the date, the page was then cut to its first 600 characters, and the answer said the date is
+not given, left the page out or invented a date. Fixed the next day: see the entry below.
 
 **A long chat keeps what an answer said, right or wrong.** A figure from the first answer came back in
 four of four runs. So did a mistake: "fish pie" was given the wrong season in four of four, read from a
 table with empty cells among five full pages; found by search, the same row was right in four of four.
-The table was still whole when it was misread, so this is not the trimmer. Neither is fixed yet.
+The table was still whole when it was misread, so this is not the trimmer.
+
+## Compaction keeps lines: the model gives numbers, code copies them (2026-12-26)
+
+Code cannot know what matters in a result, and a model that rewrites it changes figures. So near the window
+the model is shown the user's question and the result with its lines numbered, and answers with up to 12
+numbers; code copies those lines, with their page or their table's header, in place of the rest. The stub
+says which question they were picked for, so a later, different question reads the file again.
+
+- **Per result, not a separate notes file.** The lines sit where the result was, are saved with the
+  snapshot and follow the chat's branches. No title is needed: each has its question and its call.
+- **Without the model** (Stop, an error, a result too long, the overflow path) lines are picked by the
+  question's rarest words.
+- **These calls do not count against the turn's 40.**
+- **Measured** on the task above: right in 4 of 4 without thinking and 2 of 2 with it, against 0 of 4. 75 to
+  101 s and 12 to 19 tool calls without thinking (before: 55 to 132 s, 11 to 21); 101 and 191 s with it.
+  About 2.3 s a result, 20 s a run. Sampling changed the same day, so the gain is not proven to be all of
+  this; that the needed lines were kept is seen in the traces.
+- **It can pick wrong.** From a page with a menu, asked about fish pie, it kept the lentil soup row.
+- **It does not fix what was misread.** The long chat was right in 1 of 3 (before: 0 of 3): fish pie's season was
+  misread in the first answer in two, and once "page 12" was answered from another file without reading it.
+- **Not from this:** "what is the last row" of a 401-row table was right in 4 of 6; twice the model took the
+  last row it was shown for the last one. Nothing was compacted there. One earlier run was right, too few to
+  say whether the sampling matters.
+
+**Compaction is a toast, not a line in the answer.** It stays until closed. Notices in the answer are for what
+is wrong with it: a limit that ended the turn (red; it was plain answer text), a source that spoke to the
+assistant, figures without a source.
+
+**Sampling is Qwen3.5's own.** Its card gives temperature 0.7 and top_p 0.8 for direct answers, 1.0 and 0.95
+for thinking, and for both top_k 20, min_p 0, presence penalty 1.5. Atlas had one set (0.7, 0.95, 40, 0.05, 0),
+so thinking has its own two settings now. A retry's presence penalty applies only when higher. The card warns
+that a high presence penalty can mix languages; lower it first if that is seen.

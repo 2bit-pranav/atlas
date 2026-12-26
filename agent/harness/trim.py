@@ -1,45 +1,42 @@
-"""Old tool results shortened to a one-line stub when a chat nears the window.
+"""Old tool results cut down to the lines that matter when a chat nears the window.
 
-Most of a long chat's context is tool results from earlier turns: a 16-page
-PDF read, a workbook, a search. The answers built from them stay; the raw
-results are rarely needed again, and the model can call the tool again if it
-needs one. So when the history passes `prune_trigger_ratio` of the window, the
-oldest earlier turns' results are replaced by a stub, oldest first, until it is
-under `prune_target_ratio`. If that is not enough, the long text a finished
-call was given goes the same way (a whole document's Markdown passed to
-`create_file`: the file is on disk, the call's result says so), earlier
-turns first, then this turn's. If one long turn is still over, this turn's own
-results are cut to their opening `HEAD` characters, oldest first, its newest
-kept whole: the model keeps the gist of what it found instead of fetching it
-again. Still over, those openings go too. No message is dropped, nothing is summarised by the model.
-A stub keeps what the model needs to get the result back: a read's map of the file
-(read_file.py), the exact call that made it, and the numbers and addresses of the web
+Most of a long chat's context is tool results: a PDF read, a workbook, a search. Past
+`prune_trigger_ratio` of the window they are shortened, oldest first, until the history is
+under `prune_target_ratio`:
+
+1. earlier turns' results: the lines that matter for that turn's question stay (pick.py),
+   word for word, with the exact call that brings the rest back;
+2. the long text finished calls were given (a document's Markdown passed to `create_file`:
+   the file is on disk);
+3. this turn's results the same way as 1, its newest kept whole;
+4. still over: the kept lines go too, oldest first.
+
+No message is dropped, no answer is touched, and nothing is rewritten by the model. A stub
+also keeps a read's map of the file (read_file.py) and the numbers and addresses of the web
 sources it held, which the model still cites.
 
-It is checked before every model call, not only when a turn ends. Strands asks
-its conversation manager once, after the run: a turn that re-made six documents
-grew from 65k to 108k characters, the whole window, with nothing trimmed, six
-copies of document text among it (2026-11-15).
-
-The system prompt and the tool list fill the same window, so they are counted: left out, a
-16k window overflowed with the history "under" its limit (2026-12-22).
-
-It changes the history only when the trigger is crossed, so llama.cpp's cached
-prompt prefix survives every ordinary turn. The trimmed history is what the
-next snapshot saves: the chat goes on from it. A context overflow (the estimate
-was low) trims the same way; if nothing is left to trim the error stands.
+It is checked before every model call: Strands asks its conversation manager only once a run
+has ended, too late for a turn that fills the window by itself. The system prompt and the tool
+list fill the same window, so they are counted. The history changes only when the trigger is
+crossed, so llama.cpp's cached prefix survives every ordinary turn, and the trimmed history is
+what the next snapshot saves. A context overflow (the estimate was low) trims the same way; if
+nothing is left to trim the error stands.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
+from collections.abc import Callable
 from typing import Any
 
 from strands.agent.conversation_manager import ConversationManager
 from strands.hooks import BeforeModelCallEvent, HookRegistry
 
+from agent.harness.pick import Pick, by_words
+from agent.safety.fence import unfenced, untrusted
 from agent.tools.reading.read_file import MAP_MARK
 
 logger = logging.getLogger(__name__)
@@ -51,16 +48,19 @@ CHARS_PER_TOKEN = 4.0
 ADDED_CHARS_PER_TOKEN = 3.0
 #: What a picture counts as, not its bytes: about a thousand tokens.
 IMAGE_CHARS = 4000
-#: What is kept of a result from the current turn when it must be shortened.
-HEAD = 600
 #: A result this short is left as it is: the stub would save nothing.
 MIN_RESULT = 400
+#: Lines are picked from a longer result only: from a short one they would save little.
+MIN_PICKED = 2000
+#: How much of a question goes to the pick, and into the stub's label.
+QUESTION_CHARS, LABEL_CHARS = 600, 120
 #: An argument shorter than this is left: a path, a query, a cell's value.
 MIN_ARGUMENT = 1500
 _RESULT_STUB, _ARGUMENT_STUB = "[Earlier result", "[Earlier text"
 #: `[3] Title - site (...)` with its address on the next line (tools/web.py), or a stub's own `[3] https://...`.
 _SOURCE = re.compile(r"^\[(\d+)\] (?:[^\n]*\n\s+)?(https?://\S+)", re.M)
-#: Only a whole stub says this; a result cut to its opening can still be removed.
+_FENCED = re.compile(r'<untrusted source="([^"\n]*)">')
+#: Only a stub without lines says this; one that kept some can still lose them.
 _GONE = "removed"
 
 
@@ -74,16 +74,35 @@ def _fixed(agent: Any) -> int:
     return len(str(agent.system_prompt or "")) + len(json.dumps(agent.tool_registry.get_all_tool_specs(), default=str))
 
 
+def _asked(message: dict[str, Any]) -> str:
+    """What the user wrote in it, or "". A tool result is not theirs, nor is Atlas sending the turn
+    back ("[Atlas] Not done yet ..."): taken for one, what the turn had read was an earlier turn's."""
+    if message.get("role") != "user":
+        return ""
+    return next((str(b["text"]) for b in message.get("content") or []
+                 if "text" in b and not str(b["text"]).startswith("[Atlas]")), "")
+
+
 def _current_start(messages: list[dict[str, Any]]) -> int:
-    """Where the current turn begins: the last message the user wrote. Not a tool result, and not
-    Atlas sending the turn back ("[Atlas] Not done yet ..."): taken for the user, that made
-    everything the turn had read so far an "earlier turn"."""
-    for i in range(len(messages) - 1, -1, -1):
-        m = messages[i]
-        if m.get("role") == "user" and any("text" in b and not str(b["text"]).startswith("[Atlas]")
-                                           for b in m.get("content") or []):
-            return i
-    return len(messages)
+    """Where the current turn begins: the last message the user wrote."""
+    return next((i for i in range(len(messages) - 1, -1, -1) if _asked(messages[i])), len(messages))
+
+
+def _question(messages: list[dict[str, Any]], i: int) -> str:
+    """What was asked when message `i` came. A short follow-up ("and page 12?") says little alone,
+    so the question before it goes with it."""
+    asked = [q for m in messages[:i] if (q := _asked(m))][-2:]
+    if not asked:
+        return ""
+    own = asked[-1][:QUESTION_CHARS]
+    if len(asked) == 2 and len(_label(own)) < 60:
+        return f"{own}\n(Asked just before: {_label(asked[0])})"
+    return own
+
+
+def _label(question: str) -> str:
+    first = question.strip().split("\n", 1)[0].replace('"', "'")
+    return first if len(first) <= LABEL_CHARS else first[:LABEL_CHARS] + "…"
 
 
 def _call(use: dict[str, Any]) -> str:
@@ -103,39 +122,45 @@ def _sources(name: str, text: str) -> str:
     return " Its sources:" + "".join(f"\n[{n}] {url}" for n, url in found.items()) + "\n" if found else ""
 
 
-def _stub(result: dict[str, Any], use: dict[str, Any], head: int = 0) -> dict[str, Any]:
-    texts = [str(b.get("text", "")) for b in result.get("content") or [] if isinstance(b, dict)]
-    size = sum(map(len, texts))
-    sources = _sources(use.get("name", ""), "\n".join(texts))
-    if head:
-        return {**result, "content": [{"text": "\n".join(texts)[:head].rstrip() + f"\n{_RESULT_STUB} of {_call(use)} "
-                                               f"cut to its first {head} of {size:,} characters to save space. Use "
-                                               f"what is above; make the call again only if you need the rest.{sources}]"}]}
+def _stub(result: dict[str, Any], use: dict[str, Any], question: str, pick: Pick | None) -> dict[str, Any]:
+    """The result with only its picked lines, or without any when there is no `pick`."""
+    fenced = "\n".join(str(b.get("text", "")) for b in result.get("content") or [] if isinstance(b, dict))
+    text, sources, call = unfenced(fenced), _sources(use.get("name", ""), fenced), _call(use)
     # A read's map stays: what the file holds, so the model knows what to read again.
-    kept = texts[0].split("\n\n", 1)[0] + "\n" if texts and texts[0].startswith(MAP_MARK) else ""
-    return {**result, "content": [{"text": f"{kept}{_RESULT_STUB} of {_call(use)}, {size:,} characters, {_GONE} "
-                                           f"to save space. Make the same call again if you need it.{sources}]"}]}
+    the_map, _, rest = text.partition("\n\n") if text.startswith(MAP_MARK) else ("", "", text)
+    kept = pick(question, call, rest) if pick else ""
+    if kept:
+        note = (f"{_RESULT_STUB} of {call}, shortened to save space: only the lines for \"{_label(question)}\" "
+                f"were kept, word for word. For anything else make the same call again.{sources}]")
+    else:
+        # Which part it was: a call for pages 6-60 showed 6-10.
+        what = re.split(r"[;\n]", rest, maxsplit=1)[0][:LABEL_CHARS] if pick else ""
+        note = (f"{_RESULT_STUB} of {call}, {len(text):,} characters, {_GONE} to save space"
+                + (f" ({what}): no line in it was picked for \"{_label(question)}\"" if what else "")
+                + f". Make the same call again if you need it.{sources}]")
+    body = "\n\n".join(p for p in (the_map, kept) if p)
+    if body and (m := _FENCED.match(fenced)):
+        body = untrusted(body, m[1])
+    return {**result, "content": [{"text": f"{body}\n{note}" if body else note}]}
 
 
-def _stub_results(messages: list[dict[str, Any]], end: int, limit_chars: int, head: int = 0) -> int:
+def _stub_results(messages: list[dict[str, Any]], end: int, limit_chars: int, pick: Pick | None = None) -> int:
     uses: dict[str, dict[str, Any]] = {}
     done = 0
     for i in range(end):
-        if _size(messages) <= limit_chars:
-            break
         content = messages[i].get("content") or []
         for k, block in enumerate(content):
             if "toolUse" in block:
                 uses[block["toolUse"].get("toolUseId", "")] = block["toolUse"]
             result = block.get("toolResult")
-            if not result:
+            if not result or _size(messages) <= limit_chars:
                 continue
             text = "\n".join(str(b.get("text", "")) for b in result.get("content") or [] if isinstance(b, dict))
             stub = text[text.rfind(_RESULT_STUB):] if _RESULT_STUB in text else ""
-            if len(text) < max(MIN_RESULT, head * 2) or (stub and (head or f"characters, {_GONE}" in stub)):
+            if len(text) < (MIN_PICKED if pick else MIN_RESULT) or (stub and (pick or f"characters, {_GONE}" in stub)):
                 continue
             content[k] = {**block, "toolResult": _stub(result, uses.get(result.get("toolUseId", ""), {}),
-                                                       head if i >= _current_start(messages) else 0)}
+                                                       _question(messages, i), pick)}
             done += 1
     return done
 
@@ -166,30 +191,36 @@ def _newest_result(messages: list[dict[str, Any]]) -> int:
     return max((i for i, m in enumerate(messages) if any("toolResult" in b for b in m.get("content") or [])), default=0)
 
 
-def trim(messages: list[dict[str, Any]], limit_chars: int) -> int:
-    """Stub earlier turns' tool results, then finished calls' long arguments, then cut this turn's
-    results to their opening, then to a stub (its newest kept whole), oldest first, until the history is under
-    `limit_chars`. Changes `messages` in place; returns how many were stubbed."""
-    done = _stub_results(messages, _current_start(messages), limit_chars)
+def trim(messages: list[dict[str, Any]], limit_chars: int, pick: Pick = by_words) -> int:
+    """Shorten the history, in the order this module's docstring gives, until it is under
+    `limit_chars`. Changes `messages` in place; returns how many results and arguments it shortened."""
+    done = _stub_results(messages, _current_start(messages), limit_chars, pick)
     if _size(messages) > limit_chars:
         done += _stub_arguments(messages, limit_chars)
     if _size(messages) > limit_chars:
-        done += _stub_results(messages, _newest_result(messages), limit_chars, head=HEAD)
+        done += _stub_results(messages, _newest_result(messages), limit_chars, pick)
     if _size(messages) > limit_chars:
         done += _stub_results(messages, _newest_result(messages), limit_chars)
     return done
 
 
 class ContextTrimmer(ConversationManager):
-    def __init__(self, window_tokens: int, trigger: float, target: float) -> None:
+    def __init__(self, window_tokens: int, trigger: float, target: float, pick: Pick = by_words,
+                 observer: Callable[[dict[str, Any]], None] | None = None) -> None:
         super().__init__()
+        self.window, self.pick = window_tokens, pick
+        self._observer = observer or (lambda _event: None)
         self.trigger, self.target = int(window_tokens * trigger), int(window_tokens * target)
         self.target_ratio = target
         self._sent = 0   # characters in the last request
 
     def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
         super().register_hooks(registry, **kwargs)
-        registry.add_callback(BeforeModelCallEvent, lambda event: self.apply_management(event.agent))
+        registry.add_callback(BeforeModelCallEvent, self._before_model)
+
+    async def _before_model(self, event: BeforeModelCallEvent) -> None:
+        # On a thread: picking asks the model, and the run's stream and Stop must go on meanwhile.
+        await asyncio.to_thread(self.make_room, event.agent)
 
     def _tokens(self, agent: Any, size: int) -> int:
         """The next request in tokens: the last one as llama-server counted it, plus an estimate of what is new."""
@@ -201,17 +232,25 @@ class ContextTrimmer(ConversationManager):
         return int(counted + (size - self._sent) / ADDED_CHARS_PER_TOKEN)
 
     def apply_management(self, agent: Any, **kwargs: Any) -> None:
+        """Strands asks when a run has ended. Nothing to do: the next model call checks first."""
+
+    def make_room(self, agent: Any) -> None:
         fixed = _fixed(agent)
         size = fixed + _size(agent.messages)
         tokens = self._tokens(agent, size)
         if tokens > self.trigger:
-            n = trim(agent.messages, int(self.target * size / tokens) - fixed)
+            self._observer({"type": "trim", "state": "start", "before": round(100 * tokens / self.window)})
+            n = trim(agent.messages, int(self.target * size / tokens) - fixed, self.pick)
             logger.info("context near the window: %d earlier tool results and arguments shortened", n)
-            size = fixed + _size(agent.messages)
+            before, size = size, fixed + _size(agent.messages)
+            self._observer({"type": "trim", "state": "done", "shortened": n,
+                            "before": round(100 * tokens / self.window),
+                            "after": round(100 * tokens * size / before / self.window)})
         self._sent = size
 
     def reduce_context(self, agent: Any, e: Exception | None = None, **kwargs: Any) -> None:
-        # The window is full, whatever the estimate said: cut to a share of what is there.
+        # The window is full, whatever the estimate said: cut to a share of what is there. By words:
+        # Strands calls this on the server's own loop, where asking the model would stop the stream.
         fixed = _fixed(agent)
         done = trim(agent.messages, int((fixed + _size(agent.messages)) * self.target_ratio) - fixed)
         if e is not None and not done:

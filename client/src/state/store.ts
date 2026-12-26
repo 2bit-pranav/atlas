@@ -63,6 +63,8 @@ export interface AtlasState {
    */
   pending: Turn | null
   error: string | null
+  /** The latest shortening of a chat's older tool results; `after` is null while it goes on. In % of the window. */
+  compaction: { chatId: string; key: string; before: number; after: number | null } | null
   connected: boolean
   /** Bumps when something asks the composer to take focus. */
   focusTick: number
@@ -89,6 +91,7 @@ class Store {
     stagedChat: null,
     pending: null,
     error: null,
+    compaction: null,
     connected: true,
     focusTick: 0,
     prefill: null,
@@ -119,6 +122,24 @@ class Store {
   }
 
   clearError = () => this.set({ error: null })
+
+  /** The compaction closed last: reopening a running chat replays its events. */
+  private dismissed = ""
+
+  dismissCompaction = () => {
+    this.dismissed = this.state.compaction?.key ?? ""
+    this.set({ compaction: null })
+  }
+
+  private compacted(run: RunRef, event: Extract<RunEvent, { type: "trim" }>) {
+    if (event.state === "start") {
+      const key = `${run.id}:${event.seq}`
+      if (key !== this.dismissed)
+        this.set({ compaction: { chatId: run.chat_id, key, before: event.before, after: null } })
+    } else if (this.state.compaction && this.state.compaction.after === null) {
+      this.set({ compaction: { ...this.state.compaction, before: event.before, after: event.after } })
+    }
+  }
 
   /**
    * Restart llama-server and the backend with the saved settings: how a new
@@ -471,6 +492,7 @@ class Store {
       if (event.type === "done") finished = { error: null }
       else if (event.type === "error") finished = { error: event.message }
       else if (event.type === "tainted") tainted = true
+      else if (event.type === "trim") { if (this.state.run) this.compacted(this.state.run, event) }
       else fold(live, event)
     }
     const chat = this.state.chat

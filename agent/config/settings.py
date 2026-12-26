@@ -66,14 +66,17 @@ class PortSettings(StrictModel):
 
 
 class SamplingSettings(StrictModel):
-    """Sent to the model on every request."""
+    """Sent to the model on every request. The defaults are Qwen3.5's own (its model card), which
+    gives one temperature and top_p for answering directly and another for thinking."""
 
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
-    top_p: float = Field(default=0.95, ge=0.0, le=1.0)
-    top_k: int = Field(default=40, ge=0)
-    min_p: float = Field(default=0.05, ge=0.0, le=1.0)
+    top_p: float = Field(default=0.8, ge=0.0, le=1.0)
+    thinking_temperature: float = Field(default=1.0, ge=0.0, le=2.0)
+    thinking_top_p: float = Field(default=0.95, ge=0.0, le=1.0)
+    top_k: int = Field(default=20, ge=0)
+    min_p: float = Field(default=0.0, ge=0.0, le=1.0)
     max_tokens: int = Field(default=8192, gt=0)
-    presence_penalty: float = Field(default=0.0, ge=-2.0, le=2.0)
+    presence_penalty: float = Field(default=1.5, ge=-2.0, le=2.0)
     frequency_penalty: float = Field(default=0.0, ge=-2.0, le=2.0)
     repeat_penalty: float = Field(default=1.0, gt=0.0)
     thinking: bool = False
@@ -214,8 +217,8 @@ class ContextSettings(StrictModel):
 
     The harness's own `context_manager` is disabled because its `agentic` mode
     adds a `retrieve_context` tool and offloads tool results to a stash, the
-    same family of cross-branch leak as memory. "trim" shortens earlier turns'
-    tool results to a stub past `prune_trigger_ratio` of the window, down to
+    same family of cross-branch leak as memory. "trim" cuts older tool results
+    to the lines that matter past `prune_trigger_ratio` of the window, down to
     `prune_target_ratio`; "null" keeps everything, and a long chat will hit the window.
     """
     RESTART = frozenset({"window"})

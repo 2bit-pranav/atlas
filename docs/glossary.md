@@ -25,6 +25,7 @@ gets a name, add it here.
 | **memory** | something the user asked Atlas to remember, saved by a turn and seen where that turn stands | |
 | **snapshot** | the saved Strands agent state after a turn, used to resume or branch | session |
 | **recovery** | what Atlas does by itself when a model call or tool fails | resilience (`retry` is the user's button) |
+| **compaction** | older tool results cut to the lines that matter when the window is nearly full (`trim` in code and settings) | summarising |
 | **document** | a PDF, Word or Excel file | (`file` is anything) |
 | **ingest** | parsing an attachment or folder file into searchable blocks | |
 | **search by meaning** | finding a passage or picture close to the question though it shares no word with it; beside search by words | semantic search, embedding search, RAG |

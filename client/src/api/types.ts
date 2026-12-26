@@ -45,7 +45,7 @@ export type Part =
   /** An answer the model gave before it was sent back to work after a failure. */
   | { kind: "superseded"; text: string }
   /** A guardrail's note for the user (instructions found in a source, figures with no source). */
-  | { kind: "notice"; level?: "info" | "warning"; text: string }
+  | { kind: "notice"; level?: "info" | "warning" | "error"; text: string }
   | {
       kind: "tool"
       id: string
@@ -160,7 +160,9 @@ export type RunEvent = { seq: number } & (
   | { type: "call_start" }
   | { type: "model_retry"; reason: string; attempt: number; of: number }
   | { type: "resumed"; reason: string }
-  | { type: "notice"; level: "info" | "warning"; text: string }
+  | { type: "notice"; level: "info" | "warning" | "error"; text: string }
+  | { type: "trim"; state: "start"; before: number }
+  | { type: "trim"; state: "done"; before: number; after: number; shortened: number }
   | { type: "thinking_delta"; text: string }
   | { type: "text_delta"; text: string }
   | { type: "tool_start"; id: string; name: string; args: unknown; at?: number }

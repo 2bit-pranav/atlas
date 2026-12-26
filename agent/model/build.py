@@ -33,10 +33,11 @@ def build_model(
     `RetrySettings`): higher temperature, a presence penalty, a fresh seed.
     """
     s = settings.sampling
+    temperature, top_p = (s.thinking_temperature, s.thinking_top_p) if thinking else (s.temperature, s.top_p)
     params: dict[str, Any] = {
         "cache_prompt": True,
-        "temperature": s.temperature,
-        "top_p": s.top_p,
+        "temperature": temperature,
+        "top_p": top_p,
         "top_k": s.top_k,
         "min_p": s.min_p,
         "repeat_penalty": s.repeat_penalty,
@@ -49,8 +50,8 @@ def build_model(
 
     if retry is not None:
         r = settings.retry
-        params["temperature"] = min(2.0, s.temperature + r.temperature_boost)
-        if r.presence_penalty:
+        params["temperature"] = min(2.0, temperature + r.temperature_boost)
+        if r.presence_penalty > s.presence_penalty:   # a retry widens, never narrows
             params["presence_penalty"] = r.presence_penalty
         if r.new_seed:
             params["seed"] = random.randrange(1, 2**31 - 1)

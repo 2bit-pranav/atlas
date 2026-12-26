@@ -60,7 +60,8 @@ Server-sent events, each `{"seq": n, "type": ...}`:
 | `model_retry` | `reason`, `attempt`, `of` | the last model call is discarded and repeated |
 | `resumed` | `reason` | the done check, the provenance rail or failure recovery sent the turn back once |
 | `tainted` | | outside content entered the chat: from now on risky actions ask |
-| `notice` | `level`, `text` | a guardrail's note for the user (instructions found in a source, figures with no source) |
+| `notice` | `level`, `text` | something wrong with the answer: `error` when a limit ended the turn, `warning` for instructions found in a source or figures with no source |
+| `trim` | `state` (`start`, `done`), `before`, `after`, `shortened` | older tool results are being cut to make room; in % of the window. A toast, never a part of the answer |
 | `thinking_delta` | `text` | reasoning |
 | `text_delta` | `text` | answer text |
 | `tool_start` | `id`, `name`, `args`, `at` (epoch ms) | a tool call |

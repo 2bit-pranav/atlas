@@ -62,9 +62,12 @@ rows and snapshots, never files. The chat tree is `turns` in `.data/atlas.db`.
   reads just what is new. Questions asked by code (below) go through the same
   slot, and llama.cpp keeps the chat's prompt cached across them.
 - **Context.** Before every model call, past 75% of the window, earlier turns'
-  tool results are replaced by a one-line stub, oldest first, down to 50%; if one
-  long turn is still over, its own older results are cut to their first 600
-  characters, then to a stub, its newest kept whole (`agent/harness/trim.py`). The
+  tool results are cut to the lines that matter for the question they answered, oldest
+  first, down to 50%; then this turn's older ones, its newest kept whole
+  (`agent/harness/trim.py`). The model is shown each result with numbered lines and
+  answers with numbers; code copies those lines with their page (`agent/harness/pick.py`),
+  or picks by words if it cannot be asked. Still over, the kept lines go too. The UI shows
+  a toast until it is closed. The
   prompt and tool list count, in tokens as llama-server reported them. A tool call the
   window cut off is written again after trimming, never run half-written. Answers are never
   touched; nothing is summarised.

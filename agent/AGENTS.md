@@ -19,7 +19,8 @@ agent/
                 notes.py         notes for the model only: the clock, a retry's hint
   harness/      build.py         build_agent(): the one place that calls create_harness; hook order;
                                  MEMORY_OFF; restoring a snapshot
-                trim.py          ContextTrimmer: earlier tool results stubbed near the window
+                trim.py          ContextTrimmer: older tool results cut to their picked lines near the window
+                pick.py          which lines stay: the model gives numbers, code copies; by words without it
   safety/       policy.py        ToolPolicy: every check before a tool runs, in one order; Approver
                 effects.py       what a call touches (path, action, attached?): read by floor and grid
                 permissions.py   PERMISSIONS: (mode, zone, action) -> run / ask / refuse

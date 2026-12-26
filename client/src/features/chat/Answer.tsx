@@ -67,7 +67,7 @@ export function Answer({ turn, chatId, parts, stats, running, isLast }: {
         if (part.kind === "superseded")
           return <Superseded key={i} text={part.text} />
         if (part.kind === "notice")
-          return <GuardNote key={i} text={part.text} />   // always in the answer: the work panel does not show notices
+          return <GuardNote key={i} text={part.text} level={part.level} />   // always in the answer: the work panel does not show notices
         return <Markdown key={i} text={part.text} />
       })}
 

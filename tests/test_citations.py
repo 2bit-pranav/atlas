@@ -52,7 +52,7 @@ def test_a_trimmed_result_keeps_its_numbers_and_addresses() -> None:
     messages = [{"role": "user", "content": [{"text": "go"}]}, *search(0), *search(1), *search(2)]
     first = lambda: messages[2]["content"][0]["toolResult"]["content"][0]["text"]  # noqa: E731
     trim(messages, 12_000)
-    assert "cut to its first" in first() and first().endswith("Its sources:\n[1] https://a.org/0,x\n[2] https://b.org/0\n]")
+    assert "[Earlier result of web_search" in first() and first().endswith("Its sources:\n[1] https://a.org/0,x\n[2] https://b.org/0\n]")
     trim(messages, 0)
     assert "removed" in first() and first().endswith("Its sources:\n[1] https://a.org/0,x\n[2] https://b.org/0\n]")
 
