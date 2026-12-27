@@ -15,7 +15,6 @@ file and no `.data` path is shown to the model.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +22,7 @@ from agent.ingest import ocr
 from agent.ingest.pdf_tables import page_parts
 
 #: Bumped for a type when its blocks change shape, so its stored entries are parsed again.
-PARSER = {"pdf": 2, "docx": 1, "xlsx": 1}
+PARSER = {"pdf": 2, "docx": 2, "xlsx": 1}
 #: A paragraph longer than this is split at line ends.
 MAX_BLOCK = 1200
 #: Images smaller than this on both sides are icons and rules, not figures.
@@ -148,91 +147,12 @@ def _pdf_images(page: Any, n: int, sha: str, assets: Path, budget: list[int], st
     return out
 
 
-# ------------------------------------------------------------------- docx --
-
-
-BLIP = "{http://schemas.openxmlformats.org/drawingml/2006/main}blip"
-EMBED = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
-
-
-def _body(document: Any) -> Iterator[tuple[str, Any]]:
-    """Paragraphs and tables in document order (python-docx lists them apart)."""
-    from docx.table import Table
-    from docx.text.paragraph import Paragraph
-
-    for child in document.element.body.iterchildren():
-        if child.tag.endswith("}p"):
-            yield "p", Paragraph(child, document)
-        elif child.tag.endswith("}tbl"):
-            yield "t", Table(child, document)
-
-
-def _level(paragraph: Any) -> int:
-    """A heading's level (Heading 2 is 2), or 0. A Title is the document's name, not a section."""
-    name = (paragraph.style.name or "") if paragraph.style is not None else ""
-    if name.startswith("Heading "):
-        try:
-            return max(1, int(name.split()[1]))
-        except ValueError:
-            return 0
-    return 0
-
-
 def table_markdown(rows: list[list[str]]) -> str:
     width = max((len(r) for r in rows), default=0)
     rows = [r + [""] * (width - len(r)) for r in rows]
     head, *rest = rows
     lines = ["| " + " | ".join(head) + " |", "|" + "|".join(["---"] * width) + "|"]
     return "\n".join(lines + ["| " + " | ".join(r) + " |" for r in rest])
-
-
-def docx_blocks(path: Path, sha: str, assets: Path) -> tuple[list[Block], list[dict[str, Any]]]:
-    """(blocks, outline). Paragraph ids count every body paragraph, empty ones
-    too, so `b12` is the 12th `w:p` in the body: what an in-place edit finds."""
-    import docx
-
-    document = docx.Document(str(path))
-    blocks: list[Block] = []
-    outline: list[dict[str, Any]] = []
-    counters: list[int] = []
-    section = ""
-    p_no = t_no = images = 0
-    for kind, item in _body(document):
-        if kind == "t":
-            t_no += 1
-            rows = [[c.text.strip().replace("\n", " ") for c in row.cells] for row in item.rows]
-            if rows:
-                blocks.append({"id": f"t{t_no}", "kind": "table", "section": section,
-                               "text": table_markdown(rows), "rows": len(rows), "cols": max(map(len, rows))})
-            continue
-        p_no += 1
-        text = item.text.strip()
-        level = _level(item) if text else 0
-        if text and item.style is not None and item.style.name == "Title":
-            blocks.append({"id": f"b{p_no}", "kind": "heading", "level": 1, "section": "", "text": text})
-        elif level:
-            counters = (counters + [0] * level)[:level]
-            counters[-1] += 1
-            section = ".".join(map(str, counters))
-            outline.append({"section": section, "title": text, "block": f"b{p_no}"})
-            blocks.append({"id": f"b{p_no}", "kind": "heading", "level": level, "section": section, "text": text})
-        elif text:
-            blocks.append({"id": f"b{p_no}", "kind": "para", "section": section, "text": text})
-        for blip in item._p.iter(BLIP):
-            if images >= MAX_IMAGES:
-                break
-            rid = blip.get(EMBED)
-            part = document.part.related_parts.get(rid) if rid else None
-            ext = Path(getattr(part, "partname", "x.png")).suffix.lower() if part is not None else ""
-            if part is None or ext not in (".png", ".jpg", ".jpeg", ".gif", ".bmp") or not part.blob:
-                continue  # EMF/WMF: a rewritten document may not draw them
-            images += 1
-            name = f"image{images}{ext}"
-            assets.mkdir(parents=True, exist_ok=True)
-            (assets / name).write_bytes(part.blob)
-            blocks.append({"id": f"b{p_no}.img{images}", "kind": "image", "section": section,
-                           "text": image_line(sha, name, f"image {images}")})
-    return blocks, outline
 
 
 # ------------------------------------------------------------------- xlsx --

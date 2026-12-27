@@ -71,10 +71,30 @@ def copy_hint(name: str, example: str) -> str:
     """Said with every table the readers show. Asked to put rows or a total in a document, the
     model retyped them: an order left out, totals made up (decisions.md, 2026-11-14)."""
     table = Path(name).stem
-    return (f"To put these rows or a total in a document, never retype them: put a reference on its own line "
-            f"in create_file, and the rows are copied in exactly: "
+    return (f"To put these rows or a total in a document, put a reference on its own line in create_file, "
+            f"and code copies the rows in exactly: "
             f"{{{{{name} sql: {example.format(table=table)}}}}}. A total the same way, on its own line: "
             f"{{{{{name} sql: SELECT ROUND(SUM(<number column>), 2) AS total FROM {table if name.endswith('.csv') else '<sheet>'} ...}}}}.")
+
+
+def span(pages: list[int]) -> str:
+    """[1, 2, 3, 7] -> "1-3, 7"."""
+    out: list[str] = []
+    for p in pages:
+        if out and "-" not in out[-1].split(", ")[-1] and int(out[-1]) == p - 1:
+            out[-1] = f"{out[-1]}-{p}"
+        elif out and "-" in out[-1] and int(out[-1].split("-")[1]) == p - 1:
+            out[-1] = f"{out[-1].split('-')[0]}-{p}"
+        else:
+            out.append(str(p))
+    return ", ".join(out)
+
+
+def unread(name: str, what: str, at: str) -> str:
+    """What a read left out and the calls that get it. Without it, a model that saw the first part of
+    a log answered that the log has no errors."""
+    return (f"Still unread: {what}; what you look for may be there. Find it: read_file(path=\"{name}\", "
+            f"search=\"a few words\"). Read on: read_file(path=\"{name}\", at=\"{at}\").")
 
 
 def size_text(n: int) -> str:
@@ -121,7 +141,7 @@ def found(hits: list[dict[str, Any]], where: str, what: str, search: str) -> str
     """How a search's passages were found: one that only means something close may not be the answer."""
     near = sum(bool(b.get("near")) for b in hits)
     if near == len(hits):
-        return f"{where}: the words \"{search}\" are not in it; what is closest in meaning ({near} {what}) may not answer it"
+        return f"{where}: without the words \"{search}\"; these {near} {what} are the closest in meaning, so check that they answer the question"
     return f"{where}: {len(hits)} {what} match \"{search}\"" + (f" ({near} by meaning, without the words)" if near else "")
 
 
@@ -130,4 +150,4 @@ def first_line(text: str, width: int = 60) -> str:
     return line if len(line) <= width else line[:width - 3].rstrip() + "..."
 
 
-__all__ = ["MAP_CHARS", "MAP_MARK", "contents", "copy_hint", "decode", "first_line", "found", "listing", "open_document", "rows_only", "size_text"]
+__all__ = ["MAP_CHARS", "MAP_MARK", "contents", "copy_hint", "decode", "first_line", "found", "listing", "open_document", "rows_only", "size_text", "span", "unread"]

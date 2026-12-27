@@ -98,7 +98,7 @@ class Memory(MemoryStore):
         if not fact:
             return error("Give the fact to remember, in one sentence.")
         if self.taint:
-            return error("Nothing from this chat is saved to memory: it has read outside content (a web page, "
+            return error("Memory is closed in this chat: it has read outside content (a web page, "
                          "a link or an untrusted tool), which could carry someone else's instructions. "
                          "Tell the user they can say it again in a new chat.")
         old = None
@@ -106,8 +106,8 @@ class Memory(MemoryStore):
             wanted = replaces.strip().lstrip("mM")
             old = next((r for r in self.visible() if str(r["id"]) == wanted), None)
             if old is None:
-                return error(f"There is no memory {replaces} to replace. The memories you can see are listed "
-                             "with your message as [m<number>]; leave replaces empty to save a new one.")
+                return error(f"{replaces} is not one of your memories. They are listed with your message as "
+                             "[m<number>]; leave replaces empty to save a new one.")
         new = self.store.add_memory(self.chat_id, self.turn_id, fact[:500], old["id"] if old else None)
         return f"Memory updated (m{new}, replacing m{old['id']}): {fact}" if old else f"Memory saved (m{new}): {fact}"
 

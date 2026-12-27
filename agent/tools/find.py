@@ -168,7 +168,7 @@ def where_are(scope: Scope, shown: Callable[[Path], str], args: dict[str, Any]) 
     for _, p, _st in _walk([f for f in scope.folders if f.is_dir()], never):
         if p.name.lower() in wanted and len(hits.setdefault(p.name.lower(), [])) < 3:
             hits[p.name.lower()].append(shown(p))
-    return "\n".join(f"[Atlas] There is no {wanted[k]} where you named it; it is at {' or '.join(v)}. "
+    return "\n".join(f"[Atlas] {wanted[k]} is at {' or '.join(v)}. "
                      "Call again with that full path." for k, v in hits.items() if v)
 
 
@@ -207,8 +207,7 @@ def finding_tools(ctx: ToolContext) -> list[Any]:
         if not found:
             places = ", ".join(shown(b) for b in bases)
             return (f"No file matching {query!r}{f' of type {kind}' if kind else ''} in {places}. Try fewer or "
-                    "other words, or list_folder() to look around. If it is not there, tell the user; do not "
-                    "search the web for it.")
+                    "other words, or list_folder() to look around. After that, tell the user where you looked.")
         lines = [f"{len(found)} file(s) found, best first:" if len(found) <= MAX_RESULTS
                  else f"{len(found)} files found; the best {MAX_RESULTS}:"]
         for p, e in ranked[:MAX_RESULTS]:
@@ -216,7 +215,7 @@ def finding_tools(ctx: ToolContext) -> list[Any]:
             when = datetime.fromtimestamp(e["mtime"]).strftime("%d %b %Y")
             lines.append(f"- {shown(p)}  ({_size(e['size'])}, {when}{'; ' + matched if matched else ''})")
         if words and len(ranked) > 1 and len(ranked[0][1]["hits"]) < len(words):
-            lines.append("No file matches every word; check the best one is the right file before using it.")
+            lines.append("Each file matches only some of the words: confirm the best one is the right file before using it.")
         return "\n".join(lines)
 
     @tool(name="list_folder")

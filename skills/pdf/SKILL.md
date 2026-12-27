@@ -1,12 +1,12 @@
 ---
 name: pdf
-description: "Merge, split or rotate PDFs, take chosen pages out of them, or turn a PDF into a Word document. Do NOT use it to read or summarise one: use read_file."
+description: "Merge, split or rotate PDFs, take chosen pages out of them, or turn a PDF into a Word document. Reading one is read_file's job."
 ---
 
 # PDFs
 
-Run these with `run_skill`. Do not read the file first and do not write PDF code
-yourself: each script does the whole job in one call and never replaces a file.
+Run these with `run_skill`. Each script does the whole job in one call, from the file
+itself, and saves its result as a new file.
 
 Combine files, or chosen pages of them, in the order given (`5-` runs to the last page):
 

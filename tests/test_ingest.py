@@ -193,8 +193,8 @@ def test_read_pdf_long_document_shows_page_one_and_says_what_is_left(store, ws) 
     _pdf(ws / "manual.pdf", pages)
     read_pdf, _, _ = _tools(store, ws)
     out = read_pdf(path="manual.pdf")
-    assert out.startswith("manual.pdf: page 1 of 40") and "NOT shown" in out and len(out) < MAX_CHARS + 800
-    assert out.index('search=') < out.index('To read on')                 # search is offered first
+    assert out.startswith("manual.pdf: page 1 of 40") and "Still unread: the other 39 pages" in out and len(out) < MAX_CHARS + 800
+    assert out.index('search=') < out.index('Read on')                 # search is offered first
     hit = read_pdf(path="manual.pdf", search="sensor K7 calibration")
     assert "page 27" in hit and "4.183" in hit
     assert "--- page 27 of 40 ---" in read_pdf(path="manual.pdf", pages="27")
@@ -211,7 +211,7 @@ def test_read_docx_sections_and_ids(store, ws) -> None:
     _docx(ws / "r.docx")
     _, read_docx, _ = _tools(store, ws)
     whole = read_docx(path="r.docx")
-    assert "[t1: table, 2 rows x 2 cols. A cell is t1.rROW.cCOL" in whole and "r2: Brightline | 23 days" in whole
+    assert "[t1: table, 2 rows x 2 cols. {{r.docx#t1}} on a line" in whole and "| Brightline | 23 days | [r2]" in whole
     assert "## Prices [b" in whole and ", section 2.1]" in whole   # the number in the mark, not the title
     part = read_docx(path="r.docx", section="2")
     assert "Prices" in part and "We reviewed" not in part
@@ -265,7 +265,7 @@ def test_sql_expression_alone_is_completed_and_errors_name_the_columns(store, ws
     assert "7950.75" in read_xlsx(path="sales.xlsx", sheet="Mar", sql='SUM("revenue")')
     assert "7950.75" in read_xlsx(path="sales.xlsx", sheet="Mar", sql="SUM(B)")      # a letter: its header name
     bad = text_of(read_xlsx(path="sales.xlsx", sheet="Mar", sql="SUM(revenu)"))
-    assert "\"Mar\" columns: \"region\", \"revenue\"" in bad and "not by letter" in bad
+    assert "\"Mar\" columns: \"region\", \"revenue\"" in bad and "by its header" in bad
 
 
 def test_find_text_names_the_documents_holding_the_words(store, ws) -> None:

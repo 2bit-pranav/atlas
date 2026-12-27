@@ -69,8 +69,8 @@ class RunLimits(HookProvider):
         self._calls[key] += 1
         if self._calls[key] > self.settings.repeat_limit:
             event.cancel_tool = (f"Refused: this exact call has already run {self.settings.repeat_limit} "
-                                 "time(s) in this message. Use the result you already have, or try "
-                                 "something different; repeating it will not change the answer.")
+                                 "time(s) in this message. Its result is above: use that, or make "
+                                 "a different call.")
             self._observer({"type": "policy", "step": "limits", "tool": use.get("name"), "verdict": "refuse",
                           "reason": "repeated call", "args": use.get("input")})
 

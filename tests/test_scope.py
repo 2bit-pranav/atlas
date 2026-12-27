@@ -76,7 +76,7 @@ def test_a_failed_call_is_told_where_its_file_is(tmp_path) -> None:
                             result={"status": "error", "content": [{"text": "Error: no file sales.xlsx"}]})
     recovery._after_tool(event)
     texts = [b["text"] for b in event.result["content"]]
-    assert any("it is at" in t and "demo/sales.xlsx" in t for t in texts) and "allowed failures" in texts[-1]
+    assert any("sales.xlsx is at" in t and "demo/sales.xlsx" in t for t in texts) and "allowed failures" in texts[-1]
 
 
 def test_one_mistake_made_in_parallel_counts_once() -> None:

@@ -53,7 +53,8 @@ agent/
                 memory.py        Memory: what the user asked to remember, seen where its turn stands;
                                  the `remember` tool; shown with each message, never stored in history
   ingest/       store.py         IngestStore: SQLite + FTS5 blocks, one worker, per-chat ownership
-                parse.py         pdf/docx/xlsx into addressable blocks; ocr.py: RapidOCR
+                parse.py         pdf/xlsx into addressable blocks; ocr.py: RapidOCR
+                word_blocks.py   Word into blocks: plain `text`, and `md` with what Markdown can say of its looks
                 pdf_tables.py    a PDF page as text and its ruled tables, rebuilt from the drawn lines
                 meaning.py       Meaning: vectors of blocks, pictures and text files; `fuse` adds words
                                  and meaning. embed.py: the model (optional, `python -m agent.ingest.embed`)
@@ -132,7 +133,13 @@ through `run_skill`, never a shell. Each tool gets the turn's `ToolContext`, not
   tool that already does that verb, or a tool whose name says its one scope.
 - **Every read result says what the file holds and what it did not show.** `read_file`
   puts the file's map first (once a turn; the trimmer keeps it in a stub), and each
-  reader's head names what is NOT shown and the exact `read_file(...)` call that reads it.
+  reader's head says what is still unread and the exact `read_file(...)` call for it (`base.unread`).
+- **A result says what happened, then one next step, as statements.** A success holds no way to redo it
+  and no word of an error: read as a failure, finished work is done twice. "Do not" is for safety only
+  (orders inside a file, a call the user declined).
+- **What a reader prints can be copied into a new document as it is.** It is Markdown, with addresses at
+  the end of a line; `writing/markdown.tidy` takes them out. A new kind of block needs a case in
+  `tests/test_converter.py`.
 
 **Hooks**
 - **Order matters, and after-hooks run in reverse.** `InputFence` is registered

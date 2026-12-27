@@ -56,7 +56,7 @@ def test_outside_asks_once_per_folder(tmp_path) -> None:
 def test_outside_denied_or_not_askable_is_refused(tmp_path) -> None:
     target = {"path": (tmp_path / "x.txt").as_posix()}
     denied = _run(_policy(tmp_path, approver=Asked("denied")), _event("read_file", dict(target)))
-    assert "did not allow" in denied.cancel_tool
+    assert "The user declined" in denied.cancel_tool
     off = _run(_policy(tmp_path, approver=Asked(), ask_outside=False), _event("read_file", dict(target)))
     assert "Settings > Access" in off.cancel_tool
 
@@ -89,7 +89,7 @@ def test_sensitive_mcp_tool_asks(tmp_path) -> None:
     policy = _policy(tmp_path, approver=asked, sensitive=lambda name: name == "send_mail")
     assert _run(policy, _event("search", {"q": "x"}, mcp_tool("search"))).cancel_tool is False
     event = _run(policy, _event("send_mail", {"to": "a"}, mcp_tool("send_mail")))
-    assert asked.calls[0][0] == "tool" and "did not allow" in event.cancel_tool
+    assert asked.calls[0][0] == "tool" and "The user declined" in event.cancel_tool
 
 
 # ------------------------------------------------------------ normalise --
@@ -136,7 +136,7 @@ def test_relative_escape_from_the_workspace_asks(tmp_path) -> None:
         asked = Asked("denied")
         event = _run(_policy(tmp_path, approver=asked), _event(name, args))
         assert asked.calls and asked.calls[0][0] == "access", name
-        assert "did not allow" in event.cancel_tool, name
+        assert "The user declined" in event.cancel_tool, name
 
 
 def test_relative_paths_inside_scope_still_run_without_asking(tmp_path) -> None:
@@ -206,7 +206,7 @@ def test_create_document_images_are_reads_like_any_other(tmp_path) -> None:
     asked = Asked("denied")
     content = f"# Doc\n\n![x]({(outside / 'photo.png').as_posix()})\n"
     event = _run(_policy(tmp_path, approver=asked), _event("create_file", {"path": "out.docx", "content": content}))
-    assert asked.calls and asked.calls[0][1]["access"] == "read" and "did not allow" in event.cancel_tool
+    assert asked.calls and asked.calls[0][1]["access"] == "read" and "The user declined" in event.cancel_tool
     fine = "# Doc\n\n![a](chart.png)\n\n![b](asset:0123456789ab/p1-1.png)\n"
     assert _run(_policy(tmp_path, approver=Asked()),
                 _event("create_file", {"path": "out.docx", "content": fine})).cancel_tool is False

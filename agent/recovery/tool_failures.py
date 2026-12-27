@@ -85,8 +85,8 @@ class ToolFailures(HookProvider):
         limit = self.settings.tool_failure_limit
         if self._failures < limit:
             note = (f"[Atlas] This call failed ({self._failures} of {limit} allowed failures "
-                    "this turn). Read the error above, fix the arguments or try a "
-                    "different tool, and call a tool again. Do not guess why it failed.")
+                    "this turn). The error above gives the cause: fix the arguments or "
+                    "try a different tool, and call again.")
         else:
             note = (f"[Atlas] {limit} tool calls have failed this turn. Stop calling tools. "
                     "Tell the user what you tried, the exact error, and what they could do.")

@@ -1,19 +1,45 @@
-"""Word: writing a document from blocks, checking it, and replacing text in it."""
+"""Word: writing a document from blocks, and checking it."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from agent.tools.writing.images import _image_size
-from agent.tools.writing.markdown import Block, Run, plain
+from agent.tools.writing.markdown import Block, Run, plain, runs_on
+
+
+def _link(paragraph: Any, run: Any, url: str) -> None:
+    """The run as a link to `url`."""
+    from docx.opc.constants import RELATIONSHIP_TYPE as RT
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import RGBColor
+
+    link = OxmlElement("w:hyperlink")
+    link.set(qn("r:id"), paragraph.part.relate_to(url, RT.HYPERLINK, is_external=True))
+    run.font.color.rgb, run.font.underline = RGBColor(0x05, 0x63, 0xC1), True
+    link.append(run._r)
+    paragraph._p.append(link)
+
+
+def _numbering(doc: Any, style: Any, start: int) -> int:
+    """A new list in `style`'s look that counts from `start`: Word goes on counting in the old one."""
+    root = doc.part.numbering_part.element
+    look = root.num_having_numId(style.element.pPr.numPr.numId.val).abstractNumId.val
+    num = root.add_num(look)
+    num.add_lvlOverride(ilvl=0).add_startOverride(start)
+    return num.numId
 
 
 def _write_docx(blocks: list[Block], path: Path, title: str | None) -> dict[str, Any]:
     from docx import Document
-    from docx.shared import Pt
+    from docx.shared import Inches, Mm, Pt
 
     doc = Document()
+    page = doc.sections[0]
+    page.page_width, page.page_height = Mm(210), Mm(297)
     if title:
         doc.core_properties.title = title
 
@@ -22,14 +48,16 @@ def _write_docx(blocks: list[Block], path: Path, title: str | None) -> dict[str,
             run = paragraph.add_run(r.text)
             run.bold = r.bold or None
             run.italic = r.italic or None
+            run.font.strike = r.strike or None
             if r.code:
                 run.font.name = "Consolas"
                 run.font.size = Pt(10)
+            if r.link:
+                _link(paragraph, run, r.link)
 
-    from docx.shared import Inches
-
+    numbered: dict[int, int] = {}      # each list -> its numbering in Word
     counts = {"headings": 0, "paragraphs": 0, "list_items": 0, "tables": 0, "images": 0}
-    for b in blocks:
+    for b, after in zip(blocks, [*blocks[1:], None], strict=True):
         if b.kind == "image":
             w, _ = _image_size(Path(b.text))
             doc.add_picture(b.text, width=Inches(min(6.3, w / 96)))
@@ -39,7 +67,9 @@ def _write_docx(blocks: list[Block], path: Path, title: str | None) -> dict[str,
                 cap.add_run(plain(b.runs)).italic = True
             counts["images"] += 1
         elif b.kind == "heading":
-            add_runs(doc.add_heading("", level=min(b.level, 9)), b.runs)
+            p = doc.add_heading("", level=b.level)
+            p.paragraph_format.keep_with_next = runs_on(b, after)
+            add_runs(p, b.runs)
             counts["headings"] += 1
         elif b.kind in ("para", "quote"):
             p = doc.add_paragraph(style="Quote" if b.kind == "quote" else None)
@@ -48,7 +78,12 @@ def _write_docx(blocks: list[Block], path: Path, title: str | None) -> dict[str,
         elif b.kind == "item":
             base = "List Number" if b.ordered else "List Bullet"
             style = base if b.level == 0 else f"{base} {min(b.level + 1, 3)}"
-            add_runs(doc.add_paragraph(style=style), b.runs)
+            p = doc.add_paragraph(style=style)
+            if b.ordered:
+                if b.list_id not in numbered:
+                    numbered[b.list_id] = _numbering(doc, p.style, b.number)
+                p._p.get_or_add_pPr().get_or_add_numPr().get_or_add_numId().val = numbered[b.list_id]
+            add_runs(p, b.runs)
             counts["list_items"] += 1
         elif b.kind == "code":
             p = doc.add_paragraph()
@@ -66,7 +101,7 @@ def _write_docx(blocks: list[Block], path: Path, title: str | None) -> dict[str,
                     p = table.cell(ri, ci).paragraphs[0]
                     runs = cells[ci] if ci < len(cells) else []
                     if ri == 0:
-                        runs = [Run(r.text, True, r.italic, r.code) for r in runs]
+                        runs = [replace(r, bold=True) for r in runs]
                     add_runs(p, runs)
             counts["tables"] += 1
     doc.save(str(path))

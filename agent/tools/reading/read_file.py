@@ -65,7 +65,7 @@ def read_file_tool(ctx: ToolContext) -> Any:
         target = None if link else ctx.scope.place(path)
         kind = "pdf" if target is None else kind_of(target) or ("image" if target.suffix.lower() in image.IMAGES else "text")
         if search.strip() and kind == "image":
-            return error("an image cannot be searched; read it without search.")
+            return error("search works on text; read an image with path alone.")
         if sql.strip() and kind not in ("xlsx", "text"):
             return error("sql works on an Excel workbook or a CSV; use search or at here.")
         if kind == "pdf":

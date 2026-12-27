@@ -56,7 +56,7 @@ def test_rotate_turns_the_pages_asked_into_a_new_file(run_skill) -> None:
 
 def test_only_an_enabled_skills_own_scripts_run(run_skill) -> None:
     _, tool = run_skill
-    assert "no enabled skill" in str(tool(skill="docx", script="docx_to_pdf.py", args=["x.docx"]))
+    assert "not an enabled skill" in str(tool(skill="docx", script="docx_to_pdf.py", args=["x.docx"]))
     for script in ("../../agent/cli/main.py", "pdf_merge.py", "x.py", "../merge_pdf.py"):
         assert "has no script" in str(tool(skill="pdf", script=script, args=[])), script
 
@@ -72,7 +72,7 @@ def test_a_near_script_name_runs_the_one_it_means(run_skill) -> None:
     _pdf(ws / "a.pdf", 1)
     _pdf(ws / "b.pdf", 2)
     out = str(tool(skill="pdf", script="merge_pdfs.py", args=["both.pdf", "a.pdf", "b.pdf"]))
-    assert "ran merge_pdf.py" in out and (ws / "both.pdf").is_file()
+    assert "Ran merge_pdf.py" in out and (ws / "both.pdf").is_file()
 
 
 def test_the_output_may_come_last(run_skill) -> None:

@@ -19,14 +19,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 from agent.tools.writing.base import DocumentError
+from agent.tools.writing.markdown import TABLE_LABEL
 
 REFERENCE = re.compile(
     r"\{\{\s*(?P<file>[^{}#!\n]+?\.(?:docx|xlsx|xlsm|csv))\s*"
     r"(?:#t(?P<table>\d+)|!(?P<range>[^{}\n]+?)|sql:\s*(?P<sql>[^{}]+?))\s*\}\}", re.I)
-#: The reader's note under a Word table (doc_reading._docx_block). Copied with the rest, it
-#: put its own reference in the middle of a line (2026-11-14): such lines are dropped.
-TABLE_HINT = "[To keep this table in a new document"
-_HINT_LINE = re.compile(r"^\s*" + re.escape(TABLE_HINT) + r"[^\n]*\n?", re.M)
 #: Rows one reference may put in a document.
 MAX_ROWS = 5000
 
@@ -38,7 +35,8 @@ def referenced(content: str) -> list[str]:
 
 def expand(content: str, resolve: Callable[[str], Path]) -> str:
     """`content` with each reference replaced by its data as a Markdown table."""
-    content = _HINT_LINE.sub("", content)
+    content = TABLE_LABEL.sub("", content)      # it shows a reference of its own
+
     def one(m: re.Match[str]) -> str:
         line_start = content.rfind("\n", 0, m.start()) + 1
         line_end = content.find("\n", m.end())
@@ -87,11 +85,11 @@ def _markdown(rows: list[list[str]]) -> str:
 def _docx_table(path: Path, n: int, ref: str) -> str:
     import docx
 
-    from agent.ingest.parse import _body
+    from agent.ingest.word_blocks import body
 
     if path.suffix.lower() != ".docx":
         raise DocumentError(f"{ref}: #t{n} names a table of a Word document; {path.name} is not one.")
-    tables = [item for kind, item in _body(docx.Document(str(path))) if kind == "t"]
+    tables = [item for kind, item in body(docx.Document(str(path))) if kind == "t"]
     if not 1 <= n <= len(tables):
         raise DocumentError(f"{ref}: {path.name} has {len(tables)} table(s); there is no t{n}.")
     rows = [[c.text.strip() for c in row.cells] for row in tables[n - 1].rows]

@@ -14,7 +14,6 @@ from helpers import tool_context
 
 from agent.ingest.store import IngestStore
 from agent.tools.writing.create_file import document_tools
-from agent.tools.writing.markdown import without_reader_marks
 from agent.tools.writing.write import create
 
 
@@ -47,7 +46,7 @@ def test_create_document_never_replaces_a_file(env) -> None:
     path = _xlsx(env.ws / "sales.xlsx")
     before = path.read_bytes()
     out = env.create_file(path="sales.xlsx", content="## Mar\n| region | revenue |\n|---|---|\n| North | 1 |")
-    assert "left unchanged, so this is saved as sales-2.xlsx" in out
+    assert "Done: sales-2.xlsx is finished" in out
     assert path.read_bytes() == before
     assert load_workbook(str(env.ws / "sales-2.xlsx"))["Mar"]["B2"].value == 1
 
@@ -96,11 +95,6 @@ def test_reader_marks_copied_into_a_new_document_are_taken_out(tmp_path) -> None
     assert [c.text for c in table.rows[0].cells] == ["Name", "Role", "City", "Joined"]
     assert [c.text for c in table.rows[1].cells] == ["Asha Verma", "Engineer", "Pune", "2019"]
     assert len(table.rows) == 16
-
-
-def test_ordinary_markdown_is_left_alone() -> None:
-    text = "# Plan [draft]\n\nSee [b2 notes](x) and r2: not a row.\n\n| a | b |\n|---|---|\n| 1 | 2 |"
-    assert without_reader_marks(text) == text
 
 
 def test_a_csv_can_be_queried_and_sql_reads_no_other_file(tmp_path) -> None:
@@ -251,25 +245,6 @@ def test_a_reference_that_cannot_be_read_is_an_error_not_text(tmp_path) -> None:
     with pytest.raises(DocumentError, match="must give one value"):
         expand("| North | {{o.csv sql: SELECT * FROM o}} |", place)
     assert "6.5" in expand("Total:\n{{o.csv sql: SELECT SUM(amount) AS total FROM o}}\n", place)
-
-
-def test_a_table_mark_joined_to_its_first_row_keeps_the_row() -> None:
-    """The model dropped the mark's `]` and the line break: the header row went with the mark (2026-11-14)."""
-    from agent.tools.writing.markdown import without_reader_marks
-
-    out = without_reader_marks("[t1: table, 3 rows x 2 cols. A cell is t1.rROW.cCOL, columns counted from the left: "
-                               "c1, c2, ... r1: Name | City\nr2: Asha | Pune\nr3: Liam | Leeds")
-    assert out.splitlines() == ["| Name | City |", "|---|---|", "| Asha | Pune |", "| Liam | Leeds |"]
-
-
-def test_a_table_copied_onto_one_line_is_a_table_again() -> None:
-    """The whole table as one line, `r1: ... r2: ... r3: ...` (2026-11-14)."""
-    from agent.tools.writing.markdown import without_reader_marks
-
-    want = ["| Name | City |", "|---|---|", "| Asha | Pune |", "| Liam | Leeds |"]
-    assert without_reader_marks("[t1: table, 3 rows x 2 cols. A cell ... c1, c2, ... r1: Name | City r2: Asha | Pune "
-                                "r3: Liam | Leeds").splitlines() == want
-    assert without_reader_marks("r1: Name | City r2: Asha | Pune r3: Liam | Leeds").splitlines() == want
 
 
 def test_a_sheet_name_used_as_a_value_is_refused_with_the_right_form(tmp_path) -> None:

@@ -85,7 +85,7 @@ def test_a_reworded_question_finds_the_passage_and_says_how(store, home) -> None
     hits = store.search(sha, "how do I get my refund")
     assert hits[0]["text"] == LEASE[1] and hits[0]["near"]
     out = text_of(word.read(tool_context(home, store=store), "lease.docx", search="refund"))
-    assert 'the words "refund" are not in it' in out and "may not answer it" in out and LEASE[1] in out
+    assert 'without the words "refund"' in out and "check that they answer" in out and LEASE[1] in out
     assert store.search(sha, "swimming pool") == []                   # nothing close: nothing made up
 
 

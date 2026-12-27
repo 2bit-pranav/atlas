@@ -1,4 +1,8 @@
-"""The Markdown the model writes, parsed into blocks the writers render."""
+"""The Markdown the model writes, parsed into blocks the writers render.
+
+Whatever the model wrote ends up in the document: Markdown that is a little off is completed (`tidy`), and
+the rules of Markdown that would hide or join text are switched off (`HIDING`).
+"""
 
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ class Run:
     italic: bool = False
     code: bool = False
     link: str | None = None
+    strike: bool = False
 
 
 @dataclass
@@ -30,6 +35,7 @@ class Block:
     rows: list[list[list[Run]]] = field(default_factory=list)  # table: first row is the header
     text: str = ""                  # code; image: the path as written
     group: int = 0                  # list items: which top-level list they belong to
+    list_id: int = 0                # list items: which list, nested ones counted
 
 
 def _images(token: Any) -> list[Block]:
@@ -40,8 +46,10 @@ def _images(token: Any) -> list[Block]:
 
 def _inline(token: Any) -> list[Run]:
     runs: list[Run] = []
-    bold = italic = False
+    bold = italic = strike = False
     link: str | None = None
+    lines = token.content.split("\n")
+    softbreak = " " if all(len(ln) >= WRAPPED for ln in lines[:-1]) else "\n"
     for child in token.children or []:
         t = child.type
         if t == "strong_open":
@@ -52,78 +60,92 @@ def _inline(token: Any) -> list[Run]:
             italic = True
         elif t == "em_close":
             italic = False
+        elif t in ("s_open", "s_close"):
+            strike = t == "s_open"
         elif t == "link_open":
             link = child.attrGet("href")
         elif t == "link_close":
             link = None
         elif t == "code_inline":
-            runs.append(Run(child.content, bold, italic, True, link))
+            runs.append(Run(child.content, bold, italic, True, link, strike))
         elif t in ("softbreak", "hardbreak"):
-            runs.append(Run("\n" if t == "hardbreak" else " ", bold, italic, False, link))
+            runs.append(Run("\n" if t == "hardbreak" else softbreak, bold, italic, False, link, strike))
         elif t == "text" and child.content:
-            runs.append(Run(child.content, bold, italic, False, link))
+            runs.append(Run(_BREAK.sub("\n", child.content), bold, italic, False, link, strike))
     return runs
 
 
-_BLOCK_ID = re.compile(r"^\[b\d+\]\s*|\s*\[b\d+(?:, section [\d.]+)?\]\s*$", re.M)
-_TABLE_HEAD = re.compile(r"^\[t\d+:[^\n]*$")
-_TABLE_ROW = re.compile(r"^r\d+:\s?(.*)$")
-_RUN_ROWS = re.compile(r"(?:^|\s)r\d+:\s?")
-#: The Word reader's heading: `# 2.1 Title [b5]`. The outline number is the reader's, not the title's:
-#: copied, "3 Expenses" kept its old number after the sections were reordered (2026-11-14).
-#: shortcut: a Title of the form "10 Steps [b1]" loses its "10"; the reader would need to mark its numbers.
-_HEADING_NUMBER = re.compile(r"^(#{1,6}\s+)\d{1,2}(?:\.\d{1,2})*\s+(?=.*\[b\d+\]\s*$)")
+#: The readers' addresses, at the start or end of a line: `[b12]`, `[b12, section 3.1]`, `[r4]`, `r4: ` of a row.
+_MARK = re.compile(r"^\s{0,3}\[b\d+\]\s+|^\s*r\d+:\s+(?=[^|]*\|)|\s*\[(?:b\d+(?:\.\w+)?|r\d+)(?:, section [\d.]+)?\]\s*\|?\s*$")
+#: A heading's address with its block id left out.
+_SECTION = re.compile(r"^(\s{0,3}#{1,6} .*?)\s*\[section [\d.]+\]\s*$")
+#: The Word reader's line above a table, with or without its brackets. A row on the same line stays.
+TABLE_LABEL = re.compile(r"^\W*t\d+: table,[^|\n]*", re.M)
+_FENCE = re.compile(r"^\s*(?:```|~~~)")
+_BULLET = re.compile(r"^(\s*)[•●▪■◦○‣·]\s+(?=\S)")
+#: A line that has a job of its own in Markdown, so a `|` in it is text.
+_OTHER = re.compile(r"^\s*(?:[-*+>]\s|#{1,6}\s|\d+[.)]\s)")
+_BLANK = re.compile(r"_{4,}")
+_BREAK = re.compile(r"\s*<br\s*/?>\s*", re.I)
+#: A paragraph whose lines are all this long was wrapped to a width: its line breaks mean nothing.
+WRAPPED = 60
+#: Markdown's rules that make text vanish (HTML tags, `[name]: value`) or change what it is (indented
+#: text as code, a line over `---` as a heading). In a document "<Your name>" is text.
+HIDING = ["html_block", "html_inline", "reference", "code", "lheading"]
 
 
-def without_reader_marks(text: str) -> str:
-    """The reader's addresses taken back out of text copied from it.
+def _cells(line: str) -> list[str]:
+    s = line.strip().removeprefix("|")
+    s = s[:-1] if s.endswith("|") and not s.endswith("\\|") else s
+    return [c.strip() for c in re.split(r"(?<!\\)\|", s)]
 
-    The Word reader prints `[b2]` before a paragraph, `[b3]` after a heading, and a table
-    as a `[t1: table, ...]` line then `r1: a | b | c` rows, so an answer can name
-    them. Asked to rebuild a document, the model copied that output as it was: the
-    new file held the marks as text and the table as lines of prose (3 of 4 runs,
-    2026-11-12). Here the marks go, and the rows become a table again.
+
+def _table(lines: list[str]) -> list[str]:
+    """Lines with `|` in them as a whole Markdown table, or as they are when they are not one."""
+    cells = [_cells(ln) for ln in lines]
+    rows = [c for c in cells if not all(re.fullmatch(r":?-+:?", x) for x in c)]
+    ruled = len(rows) < len(cells)
+    if not rows or not (ruled or (len(rows) > 1 and len({len(r) for r in rows}) == 1)):
+        return lines
+    width = max(map(len, rows))
+    whole = ["| " + " | ".join(r + [""] * (width - len(r))) + " |" for r in rows]
+    return ["", whole[0], "|" + "---|" * width, *whole[1:], ""]
+
+
+def tidy(text: str) -> str:
+    """The text as Markdown a parser reads the way its writer meant it.
+
+    The readers' addresses are taken out, rows of `a | b` without the `|---|` line become a table (one with
+    uneven rows keeps every cell), typed bullets become list items, and a line to fill in (`____`) stays one.
     """
     out: list[str] = []
-    rows: list[str] = []
-
-    def flush() -> None:
-        if rows:
-            out.append("| " + rows[0] + " |")
-            out.append("|" + "---|" * (rows[0].count("|") + 1))
-            out.extend("| " + r + " |" for r in rows[1:])
-            rows.clear()
-
-    for line in text.split("\n"):
-        if _TABLE_HEAD.match(line):
-            flush()
-            # The model has joined the mark and its rows into one line, `]` dropped (2026-11-14):
-            # `[t1: ... r1: Name | City r2: Asha | Pune`.
-            if merged := re.search(r"\br1:\s?(.*)$", line):
-                rows.extend(r.strip() for r in _RUN_ROWS.split("r1: " + merged.group(1))[1:])
-            continue
-        if _TABLE_ROW.match(line) and len(_RUN_ROWS.findall(line)) > 1:   # several rows on one line
-            rows.extend(r.strip() for r in _RUN_ROWS.split(line)[1:])
-            continue
-        if (row := _TABLE_ROW.match(line)) and (rows or "|" in line):
-            rows.append(row.group(1).strip())
-            continue
-        flush()
-        out.append(_BLOCK_ID.sub("", _HEADING_NUMBER.sub(lambda m: m.group(1), line)))
-    flush()
-    return "\n".join(out)
+    table: list[str] = []
+    fenced = False
+    for line in [*TABLE_LABEL.sub("", text).split("\n"), ""]:
+        fence = bool(_FENCE.match(line))
+        if not fenced and not fence:
+            line = _BULLET.sub(r"\1- ", _SECTION.sub(r"\1", _MARK.sub("", line)))
+            if "|" in line and not _OTHER.match(line):
+                table.append(line)
+                continue
+            line = _BLANK.sub(lambda m: "\\_" * len(m[0]), line)
+        out += _table(table)
+        table.clear()
+        out.append(line)
+        fenced ^= fence
+    return "\n".join(out[:-1])
 
 
 def parse_markdown(text: str) -> list[Block]:
-    md = MarkdownIt("commonmark").enable("table").enable("strikethrough")
-    tokens = md.parse(without_reader_marks(text))
+    md = MarkdownIt("commonmark").enable("table").enable("strikethrough").disable(HIDING)
+    tokens = md.parse(tidy(text))
     blocks: list[Block] = []
     lists: list[dict[str, Any]] = []      # stack of {"ordered", "n"}
     quote = 0
     table: Block | None = None
     row: list[list[Run]] | None = None
     in_item_para = False
-    group = 0
+    group = made = 0
 
     i = 0
     while i < len(tokens):
@@ -137,7 +159,8 @@ def parse_markdown(text: str) -> list[Block]:
             start = int(tok.attrGet("start") or 1)
             if not lists:
                 group += 1
-            lists.append({"ordered": t == "ordered_list_open", "n": start - 1})
+            made += 1
+            lists.append({"ordered": t == "ordered_list_open", "n": start - 1, "id": made})
         elif t in ("bullet_list_close", "ordered_list_close"):
             lists.pop()
         elif t == "list_item_open":
@@ -153,7 +176,7 @@ def parse_markdown(text: str) -> list[Block]:
                 i += 3
                 continue
             if lists and in_item_para:
-                blocks.append(Block("item", runs, level=len(lists) - 1, group=group,
+                blocks.append(Block("item", runs, level=len(lists) - 1, group=group, list_id=lists[-1]["id"],
                                     ordered=lists[-1]["ordered"], number=lists[-1]["n"]))
                 in_item_para = False
             else:
@@ -191,4 +214,10 @@ def plain(runs: list[Run]) -> str:
     return "".join(r.text for r in runs)
 
 
-__all__ = ["Block", "Run", "parse_markdown", "plain"]
+def runs_on(block: Block, after: Block | None) -> bool:
+    """Whether a heading must stay on the page of what follows. Not with another of its level: kept
+    together one by one, a page of headings moves as a whole and leaves the page before it empty."""
+    return after is not None and not (after.kind == "heading" and after.level <= block.level)
+
+
+__all__ = ["TABLE_LABEL", "Block", "Run", "parse_markdown", "plain", "runs_on", "tidy"]

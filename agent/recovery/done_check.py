@@ -46,8 +46,8 @@ _INTENT = re.compile(r"(?:^|[.!:\n]\s*)(?:ok(?:ay)?[,.!]?\s*|sure[,.!]?\s*|now,?
 _PAGE = re.compile(r"^--- page (\d+) of (\d+)", re.M)
 #: A summary of a PDF longer than this is not expected to read every page.
 SUMMARY_PAGES = 40
-#: Files a tool reports making: "Created report.docx (...)", a skill's "created: merged.pdf".
-_CREATED = re.compile(r"\b[Cc]reated:?\s+(\S+?\.\w{2,5})\b")
+#: Files a tool reports making: "Done: report.docx is finished", a skill's "created: merged.pdf".
+_CREATED = re.compile(r"\b(?:Done|created):\s+(.+?\.\w{2,5})\b")
 
 
 def document_problem(path: Path) -> str | None:
@@ -132,8 +132,8 @@ class DoneCheck(HookProvider):
         changed = [n for n, v in after.items() if self._before.get(n) != v]
         for name in changed:
             if (problem := document_problem(self.workspace / name)) is not None:
-                return (f"{name} does not open as a {Path(name).suffix.lower()} file ({problem}); it is "
-                        "broken. Make it again with create_file, from Markdown, and check it was created.")
+                return (f"{name} does not open as a {Path(name).suffix.lower()} file ({problem}); the file "
+                        "is broken. Make it again with create_file, from Markdown.")
         made = {Path(n).name.lower() for n in after}
         had = {Path(n).name.lower() for n in self._before}
         inputs = re.compile(r"\b(?:of|from|in|on|about|with|using)\s+$", re.I)   # "a summary of review.pdf"

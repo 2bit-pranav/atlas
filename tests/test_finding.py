@@ -72,9 +72,9 @@ def test_finds_an_ingested_document_by_what_it_says(tree, tmp_path) -> None:
     assert "Resume - Pranav.pdf" in _find(ws, docs, IngestStore())[0](query="react sql")
 
 
-def test_nothing_found_says_where_it_looked_and_not_the_web(tree) -> None:
+def test_nothing_found_says_where_it_looked(tree) -> None:
     out = _find(*tree)[0](query="tax return 2025")
-    assert "No file matching" in out and "web" in out
+    assert "No file matching" in out and "tell the user where you looked" in out
 
 
 def test_a_missing_folder_is_an_error_result(tree) -> None:
@@ -101,8 +101,8 @@ def test_copy_and_move_never_replace_a_file(tmp_path) -> None:
     _, copy, move = file_tools(tool_context(tmp_path))
     (tmp_path / "a.txt").write_text("a")
     (tmp_path / "b.txt").write_text("b")
-    assert "already exists" in str(copy(path="a.txt", destination="b.txt"))
-    assert "already exists" in str(move(path="a.txt", destination="b.txt"))
+    assert "already in use" in str(copy(path="a.txt", destination="b.txt"))
+    assert "already in use" in str(move(path="a.txt", destination="b.txt"))
     assert (tmp_path / "b.txt").read_text() == "b"
     (tmp_path / "sub").mkdir()
     copy(path="a.txt", destination="sub")

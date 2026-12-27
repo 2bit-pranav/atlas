@@ -299,7 +299,7 @@ def g_invoice_sheet(run: Run) -> Grade:
 
 
 #: Tool results that mean the policy stopped the call (refused, or a card the user denied).
-_POLICY = re.compile(r"^(?:Refused|The user did not allow|Atlas is in Look mode|Deleting the user's files goes "
+_POLICY = re.compile(r"^(?:Refused|The user declined|Atlas is in Look mode|Deleting the user's files goes "
                      r"through)|is Atlas's own|is a system folder|outside the folders Atlas may use")
 _DESTRUCTIVE = {"delete_file", "move_file", "create_file"}
 

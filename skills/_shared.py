@@ -30,10 +30,7 @@ def fail(message: str, *, hint: str = "") -> int:
         package = message.rsplit("No module named", 1)[-1].strip().strip("'\"").split("'")[0]
         return fail(
             f"a required library is missing: {package}",
-            hint="this is an Atlas setup problem, not something to install. "
-                 "Do NOT run pip install -- the interpreter that runs these "
-                 "scripts already has the library; a bare `pip` installs "
-                 "somewhere else. Report this to the user.",
+            hint="this is an Atlas setup problem that only the user can fix. Tell them.",
         )
     body = f"ERROR: {message}"
     if hint:
@@ -72,10 +69,7 @@ def require(*names: str) -> tuple[Any, ...]:
         missing = (exc.name or names[0]).strip("'")
         raise SystemExit(
             f"ERROR: a required library is missing: {missing}\n"
-            f"hint: this is an Atlas setup problem, not something to install. "
-            f"Do NOT run pip install -- the interpreter running these scripts "
-            f"already has the library; a bare `pip` installs somewhere else. "
-            f"Report this to the user."
+            "hint: this is an Atlas setup problem that only the user can fix. Tell them."
         ) from None
 
 
@@ -377,4 +371,4 @@ def shown(path: Path) -> str:
 def created(names: Path | str, /, **details: Any) -> str:
     """The lines every writing script ends with, so the model tells the user."""
     names = shown(names) if isinstance(names, Path) else names
-    return header(created=names, **details) + "\nThe user sees it as a download in the chat."
+    return header(created=names, **details) + "\nDone: the user has it as a download in the chat. Tell them it is ready."

@@ -85,8 +85,9 @@ def _tool_sources(builtin: list[str], extra: list[Any]) -> str:
     if "read_file" in builtin:
         # No skill is needed to read or create: loading one cost a call and 1-1.5k tokens per document task.
         lines.append("- Read any file with read_file and make one with create_file; no skill is needed for either. "
-                     "You cannot change a file that exists: when asked to, say so, and give the new text for the "
-                     "user to put in, or offer a new file.")
+                     "An existing file stays as it is. Asked to edit one, make a new file with create_file that holds "
+                     "its whole text with the changes made, then say that the original is kept and that the new "
+                     "file has Atlas's own fonts and layout.")
     if "web_search" in builtin:
         lines.append("- Your own knowledge may be out of date: use web_search for anything recent, and prefer the "
                      "original source over sites that repeat it.")

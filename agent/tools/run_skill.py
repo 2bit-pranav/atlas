@@ -116,7 +116,7 @@ def skill_run_tools(ctx: ToolContext, skills_dir: Path, enabled: Callable[[], se
         """
         args = [str(a) for a in (args or [])][:60]
         if skill not in enabled():
-            return error(f"no enabled skill {skill!r}. Load a skill first with the skills tool.")
+            return error(f"{skill!r} is not an enabled skill. Load a skill first with the skills tool.")
         folder = skills_dir / skill / "scripts"
         asked = script
         if not _SCRIPT.match(script) or not (folder / script).is_file():
@@ -133,9 +133,9 @@ def skill_run_tools(ctx: ToolContext, skills_dir: Path, enabled: Callable[[], se
         code, output = run([sys.executable, str(folder / script), *args], workspace, cancelled)
         output = output.strip()
         if len(output) > MAX_OUTPUT:
-            output = output[:MAX_OUTPUT] + f"\n[... {len(output) - MAX_OUTPUT:,} more characters not shown]"
+            output = output[:MAX_OUTPUT] + f"\n[... {len(output) - MAX_OUTPUT:,} more characters left out]"
         if script != asked:
-            output = f"(There is no {asked}; ran {script}.)\n{output}"
+            output = f"(Ran {script}, the script closest to {asked}.)\n{output}"
         if code != 0:
             return error(f"{script} {'did not finish' if code is None else f'failed (exit {code})'}: {output or 'no output'}")
         return output or f"{script} finished."

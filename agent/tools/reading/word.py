@@ -6,9 +6,17 @@ import re
 from typing import Any
 
 from agent.tools.context import ToolContext
-from agent.tools.reading.base import MAP_MARK, contents, first_line, found, listing, open_document
+from agent.tools.reading.base import (
+    MAP_MARK,
+    contents,
+    first_line,
+    found,
+    listing,
+    open_document,
+    span,
+    unread,
+)
 from agent.tools.result import error
-from agent.tools.writing.references import TABLE_HINT
 
 #: A place in the document as this reader prints it: "b157", "t1", "t1.r298". The ids count the file's
 #: own paragraphs, tables and rows (agent/ingest/parse.py), so a tool that writes can take the same ones.
@@ -16,32 +24,39 @@ PLACE = re.compile(r"\[?([bt])(\d+)(?:\.r(\d+))?", re.I)
 
 
 def _rows(b: dict[str, Any]) -> list[str]:
-    """A table's rows, header first: row n is `_rows(b)[n - 1]`."""
-    lines = [ln for i, ln in enumerate(b["text"].split("\n")) if i != 1]   # drop |---|
-    return [f"r{n}: {ln.strip().strip('|').strip()}" for n, ln in enumerate(lines, 1)]
+    """A table's rows as Markdown, the header with its `|---|` line first: row n is `_rows(b)[n - 1]`."""
+    head, rule, *rest = b.get("md", b["text"]).split("\n")
+    return [f"{head}\n{rule}", *(f"{ln} [r{n}]" for n, ln in enumerate(rest, 2))]
 
 
 def block_text(b: dict[str, Any], name: str = "the document.docx", only: list[int] | None = None) -> str:
-    """A block as the model sees it; of a table, `only` these rows, under its header."""
+    """A block as the model sees it; of a table, `only` these rows, under its header.
+
+    It is Markdown the model can copy as it is into a new document. Addresses stand at the end of a line,
+    where a list, a heading and a table row stay what they are with one or without."""
+    text = b.get("md", b["text"])
     if b["kind"] == "heading":
-        # The number goes in the mark, not before the title: copied into a new document,
-        # "# 3 Expenses" kept its old number after the sections were reordered.
         number = f", section {b['section']}" if b["section"] else ""
-        return f"{'#' * min(6, b.get('level') or 1)} {b['text']} [{b['id']}{number}]"
+        return f"{'#' * min(6, b.get('level') or 1)} {text} [{b['id']}{number}]"
     if b["kind"] == "table":
-        # Rows numbered, so a cell's id is read off, not worked out.
-        rows, part = _rows(b), ""
+        rows, left = _rows(b), ""
         if only is not None:
-            part = f"; {len(only)} of its rows shown here, the rest are NOT"
-            rows = [rows[n - 1] for n in sorted({1, *only})]
-        # Retyped from these lines a table lost rows; the reference copies it exactly.
-        return (f"[{b['id']}: table, {b.get('rows')} rows x {b.get('cols')} cols{part}. A cell is "
-                f"{b['id']}.rROW.cCOL, columns counted from the left: c1, c2, ...]\n" + "\n".join(rows)
-                + f"\n{TABLE_HINT}, put {{{{{name}#{b['id']}}}}} on its own line in "
-                "create_file; never retype it.]")
-    if b["kind"] == "image":
-        return b["text"]
-    return f"[{b['id']}] {b['text']}"
+            chosen = sorted({1, *only})
+            if rest := [n for n in range(1, len(rows) + 1) if n not in chosen]:
+                left = (f" Here: rows {span(chosen)}. Still unread: rows {span(rest)}; "
+                        f"open one with read_file(path=\"{name}\", at=\"{b['id']}.r{rest[-1]}\").")
+            rows = [rows[n - 1] for n in chosen]
+        return (f"[{b['id']}: table, {b.get('rows')} rows x {b.get('cols')} cols.{left} {{{{{name}#{b['id']}}}}} on a line of its own "
+                "in create_file copies all of it.]\n" + "\n".join(rows))
+    return text if b["kind"] == "image" else f"{text} [{b['id']}]"
+
+
+#: Items of one list are one block of lines: a blank line between them only costs room.
+_LIST_GAP = re.compile(r"(?m)^(\s*(?:-|\d+\.) .*)\n\n(?=\s*(?:-|\d+\.) )")
+
+
+def _joined(parts: list[str]) -> str:
+    return _LIST_GAP.sub(r"\1\n", "\n\n".join(parts))
 
 
 def _some_rows(b: dict[str, Any], name: str, order: list[int], room: int) -> list[int]:
@@ -74,7 +89,7 @@ def _fit(ctx: ToolContext, blocks: list[dict[str, Any]], name: str, row: int = 1
             # shortcut: one paragraph or row longer than a whole read is cut, and its end has no
             # place of its own; give paragraphs parts when a real file needs it.
             text = block_text(b, name, rows[:1]) if rows else text
-            text = text[:room] + f" [... cut: {len(text) - room:,} more characters of {b['id']} are NOT shown]"
+            text = text[:room] + f" [... {len(text) - room:,} more characters of {b['id']} left out]"
             if len(rows) > 1:
                 return [text], f"{b['id']}.r{row + 1}"
         out.append(text)
@@ -84,21 +99,23 @@ def _fit(ctx: ToolContext, blocks: list[dict[str, Any]], name: str, row: int = 1
 
 
 def _fit_hits(ctx: ToolContext, hits: list[dict[str, Any]], name: str, search: str) -> list[str]:
-    """The search's blocks that fit; of a table that does not, the rows holding most of the words."""
+    """The search's blocks that fit; of a table that does not, the rows holding the most of the words:
+    a row with fewer (every row says "MR-") only hides them."""
     words = set(re.findall(r"\w+", search.lower()))
     out: list[str] = []
     room = ctx.budget
     for b in hits:
         text = block_text(b, name)
         if len(text) > room and b["kind"] == "table":
-            held = {n: len(words & set(re.findall(r"\w+", ln.split(": ", 1)[1].lower())))
+            held = {n: len(words & set(re.findall(r"\w+", ln.lower())))
                     for n, ln in enumerate(_rows(b), 1) if n > 1}
-            fits = _some_rows(b, name, sorted((n for n in held if held[n]), key=lambda n: -held[n]), room)
+            most = max(held.values(), default=0)
+            fits = _some_rows(b, name, [n for n in held if most and held[n] == most], room)
             text = block_text(b, name, fits) if fits else text
         if len(text) > room:
             if out:
                 break
-            text = text[:room] + " [... cut]"
+            text = text[:room] + f" [... {len(text) - room:,} more characters left out]"
         out.append(text)
         room -= len(text) + 2
     return out
@@ -120,8 +137,7 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
             return f"No paragraph or table in {name} holds any of: {search}."
         parts = _fit_hits(ctx, hits, name, search)
         return (found(hits, name, "blocks", search) + ", best first"
-                + (f", showing {len(parts)}" if len(parts) < len(hits) else "") + ".\n\n" + "\n\n".join(parts))
-    find = f"find something with read_file(path=\"{name}\", search=\"words\")"
+                + (f", showing {len(parts)}" if len(parts) < len(hits) else "") + ".\n\n" + _joined(parts))
     chosen, head, row = blocks, name, 1
     if place := PLACE.match(at.strip()):
         kind, number, row = place[1].lower(), int(place[2]), int(place[3] or 1)
@@ -132,7 +148,7 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
             start = next((i for i, b in enumerate(blocks) if b["id"][0] == kind
                           and int(b["id"][1:].split(".")[0]) >= number), None)
         if start is None or (kind == "t" and (blocks[start]["id"] != f"t{number}" or not 1 <= row <= blocks[start]["rows"])):
-            return error(f"no {at.strip()} in {name}; {find}.")
+            return error(f"no {at.strip()} in {name}. Find a place in it with read_file(path=\"{name}\", search=\"words\").")
         chosen, head, row = blocks[start:], f"{name}: from {at.strip()}", row if kind == "t" else 1
     elif at.strip():
         s = at.strip().rstrip(".")
@@ -148,14 +164,14 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
         body = [b for b in blocks if (b["section"] or "") in ("", first) or (b["section"] or "").startswith(first + ".")]
         if later:
             parts, onward = _fit(ctx, body, name)
-            head = (f"{name}: {'the start of ' * bool(onward)}section {first} of {len(later) + 1}; the others are NOT "
-                    f"shown (sections {', '.join(later[:12])}; open one with at=\"{later[0]}\")")
-            return (f"{head}. Read on with read_file(path=\"{name}\", at=\"{onward or later[0]}\"), or {find}.\n\n"
-                    + "\n\n".join(parts))
+            rest = ("the rest of it and " if onward else "") + f"sections {', '.join(later[:12])}"
+            head = f"{name}: section {first} of {len(later) + 1}. {unread(name, rest, onward or later[0])}"
+            return f"{head}\n\n{_joined(parts)}"
     if onward:
-        head += (f"; it goes on, and the rest is NOT shown. Read on with read_file(path=\"{name}\", at=\"{onward}\"), "
-                 f"or {find}")
-    return head + "\n\n" + "\n\n".join(parts)
+        head += f". {unread(name, 'what follows', onward)}"
+    elif not at.strip():
+        head += ": the whole document."
+    return f"{head}\n\n{_joined(parts)}"
 
 
 def outline(name: str, e: dict[str, Any], blocks: list[dict[str, Any]], images: int) -> str:

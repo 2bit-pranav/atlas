@@ -21,6 +21,7 @@ from agent.tools.reading.base import (
     decode,
     listing,
     size_text,
+    unread,
 )
 from agent.tools.result import error
 
@@ -54,10 +55,7 @@ def _window(ctx: ToolContext, name: str, lines: list[str], start: int, end: int 
     shown = start + len(out) - 1
     head = f"{name}: lines {start}-{shown} of {total}"
     if shown < total:
-        # Without this the model read the first window and answered "the log has no errors".
-        head += (f". {total - shown} more lines are NOT shown; do not conclude something is absent. "
-                 f"Next: read_file(path=\"{name}\", at=\"{shown + 1}-{min(total, shown + 200)}\"), or find a "
-                 f"line with read_file(path=\"{name}\", search=\"words\")")
+        head += f". {unread(name, f'the other {total - shown} lines', f'{shown + 1}-{min(total, shown + 200)}')}"
     return head + "\n" + "\n".join(out)
 
 
@@ -98,13 +96,13 @@ def read(ctx: ToolContext, target: Path, at: str = "", search: str = "", sql: st
         return ctx.missing(target)
     if sql.strip():
         if target.suffix.lower() != ".csv":
-            return error(f"sql works on a .csv; {target.name} is not one. Use search or at.")
+            return error(f"sql works on a .csv. For {target.name} use search or at.")
         from agent.tools.reading.excel import query_csv
 
         return query_csv(ctx, target, sql)
     text = decode(target.read_bytes())
     if text is None:
-        return error(f"{target.name} is a binary file, not text, and not a type Atlas reads.")
+        return error(f"{target.name} is a binary file of a type Atlas has no reader for.")
     lines = text.splitlines()
     if search.strip():
         return _search(ctx, target.name, lines, search)

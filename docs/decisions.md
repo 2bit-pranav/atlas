@@ -442,15 +442,9 @@ be found used to block the whole file, so a semester that was right waited
 behind a name that was not. Now each pair is applied or left out with its
 reason, and a file with nothing to change is not written.
 
-**A document the chat read is never retyped into a new one.** Given no way to
-fill an empty cell, the model typed the page out again with `create_document`:
-plain text, the logo and table gone (2026-11-16). `create_document` refuses
-content with 12 words in a row, or half its five-word phrases, from a document
-the chat has read, and names `replace_text`, the conversion scripts and
-references. The user asking to convert or export lets it through; Atlas's own
-note on an attachment ("to merge, split, combine or convert it") does not (it
-did, once). A `write` refused on a PDF that exists now names `replace_text`,
-not `create_document`.
+**An edited document is a new document (2026-12-26).** With no tool that changes a file, the model may write
+a document it read again with the changes in it, and says that the original is kept and the new file has
+Atlas's own fonts and layout. The guard that refused this went with the editing tools.
 
 **Adding text is a replacement that keeps the old words.** Given no way to add, the
 model asked for both additions it was given as a replacement that keeps the old
@@ -967,3 +961,60 @@ assistant, figures without a source.
 for thinking, and for both top_k 20, min_p 0, presence penalty 1.5. Atlas had one set (0.7, 0.95, 40, 0.05, 0),
 so thinking has its own two settings now. A retry's presence penalty applies only when higher. The card warns
 that a high presence penalty can mix languages; lower it first if that is seen.
+
+## A document read and written again says the same (2026-12-26)
+
+Asked to fill in three placeholders in a Word file, the model copied all 600 words right and the result still
+looked broken: two tables became lines of text, a reader's label stood in the document, a page and more was
+blank, and the work was done twice. All of it was Atlas's: what the readers print, what the converter
+assumes, and what a result says.
+
+**The reader prints Markdown, not a notation of its own.** Tables were `r2: a | b`, so a table survived only
+if the row marks were copied. Now a Word table is a Markdown table, and every address stands at the end of
+its line (`[b12]`, `[r4]`), where the line means the same with or without it. Bold, italic, strikethrough,
+links, bullets and numbers are read too; the plain text is kept beside it for search and checks. Also read
+now: text boxes, content controls, tracked insertions; a merged cell is said once. The read of that file is 3%
+longer.
+
+**A title is what looks like one.** People make titles with larger type, not heading styles. A short line at
+least 1.15 times the size of the body text is a heading; before the first real heading it is a cover line,
+with no section number. Bold alone is not enough: it stays bold text.
+
+**The converter never hides, joins or renumbers what the model wrote.** Markdown drops `<Your Name>` as a tag
+and `[Phone]: 98200` as a link definition, joins lines typed one under another, and Word counts a second list
+on from the first. Those rules are off or corrected (`markdown.py`, `HIDING` and `tidy`); rows of `a | b`
+are a table with or without its `|---|` line. The test is general: hand-made files read, copied in four ways
+(with addresses, table lines or brackets lost) and written again must hold the same words and tables.
+
+**Headings in a row are not kept together.** Each was told to stay with the next, so 37 of them moved to the
+next page as one block. A heading stays with text or with a smaller heading, not with its equal. In a PDF it
+starts a new page only when under 25 mm are left.
+
+**A result says what happened, then what to do.** "already exists and was left unchanged ... To fix it, call
+create_file again" was read as an error, and the finished document was made a second time. Every tool result
+was rewritten to this form: the outcome first, as a fact; then one next step; a way to redo it only when
+something is wrong. "Do not" is left where safety needs it: text that gives the model orders, and a call the
+user declined. What a read left out is still said every time ("Still unread: ..."): without it the model
+answers from the part it saw.
+
+**What the live runs changed.** Four edit requests on hand-made files (a proposal, a club report, a lab
+manual, a letter), thinking on. Four faults showed up and were fixed where they start:
+
+- "It" in a result pointed at the wrong file, and the model said the formatting was kept. When the name was
+  taken, the result now says what to tell the user: the fonts and layout are Atlas's own, the earlier file
+  is kept.
+- A table shown in part did not say which rows were missing, so the last row shown was taken for the last
+  row. It now names the unread rows and gives the whole call for one.
+- A search filled the read with rows that share one common word ("MR-") and hid the match. Of a table too
+  long to show, only the rows with the most of the words are shown.
+- A read that showed everything did not say so, and the model read the file eight more times. It now says
+  "the whole document".
+
+Three rounds of 12 edit runs, the last on the final code: 34 of 36 gave one complete file, made once, with
+its tables. The other two were the proposal, the longest: the model typed only the first page. Once it never
+got further; once it made a second file, short of one heading. In the runs that were complete it also made
+small slips: a changed character, a blank cell filled in, `<Asha Rao>` left in its brackets, a link's address
+written out. All of these come from typing a whole document again, and no message leads to them; copying
+unchanged parts by reference, as tables already can be, would remove them. It still says at times that the
+formatting was kept. The question about a long table: 1 of 3 wrong and up to 10 calls before the search
+change, 3 of 3 right in 4 or 5 calls after.

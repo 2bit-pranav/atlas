@@ -81,7 +81,8 @@ def test_every_type_reaches_its_reader_and_the_map_comes_first_once(env) -> None
     _ready(store, _docx(ws / "r.docx"))
     first = read(path="r.docx")
     assert first.startswith("Map of r.docx: Word document, ") and "in 2 sections" in first and "t1 2x2" in first
-    assert "Sections: 1 Review · 2 Terms" in first and "[b2] We reviewed the suppliers." in first
+    assert "r.docx: the whole document." in first
+    assert "Sections: 1 Review · 2 Terms" in first and "We reviewed the suppliers. [b2]" in first
     again = read(path="r.docx", at="2")
     assert not again.startswith("Map of") and "Payment is due in 30 days." in again and "We reviewed" not in again
 
@@ -131,7 +132,7 @@ def test_an_argument_that_does_not_fit_the_type_says_what_does(env) -> None:
     Image.new("RGB", (4, 4)).save(ws / "i.png")
     assert 'at="40-80"' in text_of(read(path="a.txt", at="page two"))
     assert "Excel workbook or a CSV" in text_of(read(path="p.pdf", sql="SELECT 1"))
-    assert "cannot be searched" in text_of(read(path="i.png", search="red"))
+    assert "search works on text" in text_of(read(path="i.png", search="red"))
 
 
 def test_fields_keeps_only_values_in_each_file_and_saves_a_table_to_reference(env) -> None:
@@ -246,13 +247,15 @@ def test_a_long_word_file_is_read_to_its_end_by_the_calls_it_names(env) -> None:
     read = tool()
     _ready(store, _long_docx(ws / "long.docx"))
     first = read(path="long.docx")
-    assert "the start of section 1 of 2" in first and '(sections 2; open one with at="2")' in first
+    assert "section 1 of 2. Still unread: the rest of it and sections 2;" in first
     whole = _read_on(read, "long.docx")
     assert all(f"Clause number {i} " in whole for i in range(120))
-    assert all(f"r{r + 1}: item-{r} part" in whole for r in range(1, 400)) and "The last word." in whole
-    assert "r1: head0 | head1 | head2\nr298: item-297" in read(path="long.docx", at="t1.r298")   # under its header
+    assert all(f"| item-{r} part" in whole and f"[r{r + 1}]" in whole for r in range(1, 400)) and "The last word." in whole
+    assert "| head0 | head1 | head2 |\n|---|---|---|\n| item-297" in read(path="long.docx", at="t1.r298")   # under its header
     found = read(path="long.docx", search="item-389")
-    assert "r390: item-389 part" in found and "r1: head0" in found
+    assert "| item-389 part" in found and "[r390]" in found and "| head0" in found
+    assert "[r391]" not in found                       # "item" is in every row: only the best rows are the answer
+    assert 'Still unread: rows 2-389, 391-400; open one with read_file(path="long.docx", at="t1.r400")' in found
     for wrong in ("t9", "t1.r900", "b9999"):
         assert f"no {wrong} in long.docx" in text_of(read(path="long.docx", at=wrong))
 
@@ -284,8 +287,8 @@ def test_word_ids_are_the_places_in_the_file_itself(env) -> None:
     for b in blocks:
         number = int(b["id"][1:]) - 1
         if b["kind"] == "table":
-            rows = [ln.split(": ", 1)[1] for ln in word._rows(b)]
-            assert rows == [" | ".join(c.text for c in r.cells) for r in d.tables[number].rows]
+            rows = [ln.split("\n")[0].split(" |")[:-1] for ln in word._rows(b)]
+            assert rows == [[f"{'|' * (n == 0)} {c.text}" for n, c in enumerate(r.cells)] for r in d.tables[number].rows]
         else:
             assert d.paragraphs[number].text.strip() == b["text"]
 
@@ -302,14 +305,14 @@ def test_a_dense_pdf_page_is_read_to_its_end(env) -> None:
     _ready(store, ws / "dense.pdf")
     read = read_file_tool(tool_context(ws, store, budget=6000))
     first = read(path="dense.pdf", at="1")
-    assert "The rest of page 1" in first and 'at="p1.' in first
+    assert "Still unread: the rest of page 1" in first and 'at="p1.' in first
     whole = _read_on(read, "dense.pdf")
     assert all(f"Rule {i} " in whole for i in range(110))
     assert "ends before" in text_of(read(path="dense.pdf", at="p1.900"))
 
     _ready(store, _pdf(ws / "three.pdf", ["a" * 60, "b" * 60, "c" * 60, "d" * 60]))
     some = read_file_tool(tool_context(ws, store, budget=200))(path="three.pdf", at="1-3")
-    assert "three.pdf: pages 1-2 of 4; page 3, also asked for, did not fit." in some and 'at="3-4"' in some
+    assert "three.pdf: pages 1-2 of 4; page 3, also asked for, comes with the next read." in some and 'at="3-4"' in some
 
 
 def test_the_map_covers_the_whole_file_whatever_its_length() -> None:

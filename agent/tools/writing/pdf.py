@@ -13,6 +13,8 @@ from agent.tools.writing.markdown import Block, Run, plain
 # ---------------------------------------------------------------- pdf --
 
 _FONTS: dict[str, str] | None = None
+#: A heading starts a new page when less than this is left of the old one, so text follows it on its page.
+HEADING_ROOM_MM = 25
 
 
 def _pdf_fonts() -> dict[str, str]:
@@ -73,6 +75,8 @@ def _markup(runs: list[Run], mono: str) -> str:
             text = f"<b>{text}</b>"
         if r.italic:
             text = f"<i>{text}</i>"
+        if r.strike:
+            text = f"<strike>{text}</strike>"
         if r.link:
             text = f'<link href="{escape(r.link)}" color="blue">{text}</link>'
         out.append(text)
@@ -85,6 +89,7 @@ def _write_pdf(blocks: list[Block], path: Path, title: str | None) -> dict[str, 
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
     from reportlab.platypus import (
+        CondPageBreak,
         HRFlowable,
         ListFlowable,
         ListItem,
@@ -99,7 +104,7 @@ def _write_pdf(blocks: list[Block], path: Path, title: str | None) -> dict[str, 
     f = _pdf_fonts()
     base = getSampleStyleSheet()
     body = ParagraphStyle("body", parent=base["BodyText"], fontName=f["body"], fontSize=10.5, leading=15)
-    heads = {n: ParagraphStyle(f"h{n}", parent=base[f"Heading{min(n, 6)}"], fontName=f["bold"])
+    heads = {n: ParagraphStyle(f"h{n}", parent=base[f"Heading{min(n, 6)}"], fontName=f["bold"], keepWithNext=0)
              for n in range(1, 7)}
     quote = ParagraphStyle("quote", parent=body, leftIndent=12, textColor=colors.HexColor("#555555"))
     code = ParagraphStyle("code", parent=body, fontName=f["mono"], fontSize=9, leading=12,
@@ -139,6 +144,7 @@ def _write_pdf(blocks: list[Block], path: Path, title: str | None) -> dict[str, 
                 story.append(Paragraph(_markup(b.runs, f["mono"]), caption))
             counts["images"] += 1
         elif b.kind == "heading":
+            story.append(CondPageBreak(HEADING_ROOM_MM * mm))
             story.append(Paragraph(_markup(b.runs, f["mono"]), heads[min(b.level, 6)]))
             counts["headings"] += 1
         elif b.kind == "para":
@@ -159,7 +165,7 @@ def _write_pdf(blocks: list[Block], path: Path, title: str | None) -> dict[str, 
                     for r in b.rows]
             t = Table(data, repeatRows=1, hAlign="LEFT")
             t.setStyle(TableStyle([
-                ("PERMISSIONS", (0, 0), (-1, -1), 0.5, colors.HexColor("#bbbbbb")),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#bbbbbb")),
                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eeeeee")),
                 ("FONTNAME", (0, 0), (-1, 0), f["bold"]),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),

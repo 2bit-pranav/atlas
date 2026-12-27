@@ -107,7 +107,7 @@ def test_another_chats_folder_is_refused_even_to_read(layout, tool) -> None:
     other.write_text("another chat's file")
     asked = Asked()
     event = _run(layout.scope, tool, {"path": other.as_posix(), "query": "notes"}, asked)
-    assert event.cancel_tool and "not this chat's workspace" in event.cancel_tool and asked.calls == []
+    assert event.cancel_tool and "outside this chat's workspace" in event.cancel_tool and asked.calls == []
 
 
 def test_this_chats_own_files_still_read(layout) -> None:

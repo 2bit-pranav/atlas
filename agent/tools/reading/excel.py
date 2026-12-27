@@ -110,7 +110,7 @@ def _grid(ctx: ToolContext, path: Path, sheet: str, spec: str) -> str:
     last = r1 + len(shown) - 2
     out = f"Sheet {sheet}, rows {r1}-{last} of {total_rows}:\n" + "\n".join(shown)
     if last < (r2 if bounds else total_rows):
-        out += (f"\n[rows after {last} are NOT shown. Next: at=\"{sheet}!{column(c1)}{last + 1}:"
+        out += (f"\n[Still unread: the rows after {last}. Read on with at=\"{sheet}!{column(c1)}{last + 1}:"
                 f"{column(c2)}{last + SHEET_ROWS}\", or use sql for totals]")
     return out
 
@@ -173,7 +173,7 @@ def xlsx_rows(path: Path, sql: str, sheet: str = "", limit: int = 200) -> tuple[
         if any(isinstance(v, dict) for r in result for v in r):
             # `SELECT "Jan" AS month ... GROUP BY "Jan"`: a sheet's name in double quotes is its whole
             # row, so every row became its own group and its own "total" (2026-11-14).
-            raise QueryError('a sheet\'s name in double quotes is its whole row, not a value. To label rows '
+            raise QueryError('a sheet\'s name in double quotes means its whole row. To label rows '
                              "with it, write it in single quotes: SELECT 'Jan' AS month, \"region\", "
                              'SUM("revenue") FROM "Jan" GROUP BY "region".')
     except duckdb.Error as exc:
@@ -182,7 +182,7 @@ def xlsx_rows(path: Path, sql: str, sheet: str = "", limit: int = 200) -> tuple[
                 if "column" in msg.lower() and '"' in sql else "")
         tables = "; ".join(f'"{t}" columns: ' + ", ".join(f'"{c}"' for c in cs) for t, cs in columns.items())
         raise QueryError(f"the query failed: {msg}.{hint} Tables (sheets) and their columns: {tables}. "
-                         'Columns are named by the header row, not by letter.') from None
+                         'Name each column by its header.') from None
     finally:
         book.close()
         con.close()

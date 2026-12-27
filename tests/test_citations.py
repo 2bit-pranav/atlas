@@ -37,7 +37,7 @@ def test_a_document_ends_with_the_links_of_what_it_cites(tmp_path) -> None:
     ctx = tool_context(tmp_path, IngestStore(tmp_path / "store"))
     ctx.store.cite(ctx.chat, "https://a.org/x", "A page")
     create = document_tools(ctx)["create_file"]
-    assert "Created" in text_of(create(path="notes.md", content="A fact [1]."))
+    assert "Done: notes.md is finished" in text_of(create(path="notes.md", content="A fact [1]."))
     assert (ctx.workspace / "notes.md").read_text(encoding="utf-8").endswith("## Sources\n\n- [1] A page - https://a.org/x\n")
     create(path="data.csv", content="a,[1]")
     assert (ctx.workspace / "data.csv").read_text(encoding="utf-8") == "a,[1]"

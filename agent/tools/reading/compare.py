@@ -52,7 +52,7 @@ def compare(ctx: ToolContext, raw: str, earlier: str, at: str = "") -> Any:
     end = first + len(shown_lines) - 1
     head = f"Changes from {old.name} to {new.name}: {len(found)} in the content"
     if found and end < len(found):
-        head += (f"; showing {first}-{end}, the others are NOT shown. Next: read_file(path=\"{raw}\", "
+        head += (f"; showing {first}-{end}. The others: read_file(path=\"{raw}\", "
                  f"against=\"{earlier}\", at=\"{end + 1}-{end + MAX_CHANGES}\")")
     out = head + ".\n" + "\n".join(shown_lines)
     return out + ("\n\nProperties that differ:\n" + "\n".join(f"- {p}" for p in props) if props else "")

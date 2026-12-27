@@ -78,7 +78,7 @@ def test_a_file_a_tool_saved_by_its_full_path_counts(tmp_path) -> None:
     check = _turn(tmp_path / "ws", "Make a spreadsheet of the invoices and save it in my Reports folder as invoices.xlsx.")
     create(elsewhere / "invoices.xlsx", "| a |\n|---|\n| 1 |")
     check._after_tool(SimpleNamespace(tool_use={"name": "create_file", "input": {"path": "/c/x/Reports/invoices.xlsx"}},
-                                      result={"content": [{"text": "Created /c/x/Reports/invoices.xlsx (5 KB)."}]}))
+                                      result={"content": [{"text": "Done: /c/x/Reports/invoices.xlsx is finished."}]}))
     assert _end(check, "invoices.xlsx is ready.") is None
     check = _turn(tmp_path / "ws", "Merge them into merged.pdf")
     check._after_tool(SimpleNamespace(tool_use={"name": "run_skill", "input": {}},

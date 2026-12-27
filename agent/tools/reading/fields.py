@@ -187,7 +187,7 @@ def read_fields(ctx: ToolContext, raw: str, fields: list[str]) -> Any:
         lines += ["", "Totals added by code: " + "; ".join(f"{c} {v:,.2f}" for c, v in totals.items())
                   + ". Give the user exactly these figures."]
     if made["flagged"]:
-        lines += ["", "Not found (tell the user):", *(f"- {f}" for f in made["flagged"][:30])]
+        lines += ["", "Left empty, because the file has no such value (tell the user):", *(f"- {f}" for f in made["flagged"][:30])]
     stem = Path(target.name).stem
     lines += ["", copy_hint(target.name, f"SELECT * FROM {stem}")]
     return "\n".join(lines)

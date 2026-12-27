@@ -102,7 +102,7 @@ def test_a_page_that_cannot_be_read_says_so(tmp_path) -> None:
     _, read, _ = _exa(tmp_path, lambda p, b: (200, {"results": [], "statuses": [
         {"id": b["urls"][0], "status": "error", "error": {"tag": "CRAWL_NOT_FOUND", "httpStatusCode": 404}}]}))
     out = text_of(read(url="https://example.com/missing"))
-    assert "could not be read (404)" in out and "do not" in out
+    assert "could not be read (404)" in out and "only from pages that were read" in out
 
 
 @pytest.mark.parametrize("status, words", [(401, "key was refused"), (402, "out of credit"), (500, "answered 500")])

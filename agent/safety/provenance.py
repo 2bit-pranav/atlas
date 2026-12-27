@@ -163,10 +163,10 @@ class ProvenanceCheck(HookProvider):
             self._resumed = self._resuming = True
             listed = "; ".join(f"{w}: {', '.join(b[:8])}" for w, b in docs.items())
             self._note("send back", listed)
-            event.resume = (f"[Atlas] Not done yet: these figures are in no file, tool result or message, so they "
-                            f"were typed, not copied: {listed}. Make the document again with create_file (the "
-                            "same name replaces your draft), without them, or with rows and totals from references such as "
-                            "{{file.csv sql: SELECT ...}} or numbers from calculate, never typed.")
+            event.resume = (f"[Atlas] One correction is needed. These figures have no source in any file, tool "
+                            f"result or message: {listed}. Make the document again with create_file under the same "
+                            "name (it replaces your draft). Take each figure from a reference such as "
+                            "{{file.csv sql: SELECT ...}} or from calculate, and leave out the ones without a source.")
             return
         answer = _text_of(getattr(result, "message", None)) if self._tools else ""
         loose = {**docs, **({"the answer": bad} if (bad := unsourced(answer, sources)) else {})}

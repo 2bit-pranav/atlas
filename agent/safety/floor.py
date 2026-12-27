@@ -39,15 +39,15 @@ class AtlasFiles:
             if self.workspace is None or _inside(target, _norm(self.workspace)):
                 return None  # this chat's workspace: the agent's own place to work
             # A garbled copy of the workspace's path lands here too: say how to name it.
-            return (f"{path} is not this chat's workspace (another chat's files, or a mistyped path). "
+            return (f"{path} is outside this chat's workspace (another chat's files, or a mistyped path). "
                     "Name a file in your workspace by its name alone, e.g. path=\"report.docx\", or as "
                     "$ATLAS_WORKSPACE/report.docx.")
         if target == _norm(self.mcp_config) or _inside(target, _norm(self.data)):
-            return (f"{path} is Atlas's own data (its settings, keys or other chats). The agent may not read "
-                    "or change it, and the user cannot allow it. Continue without it.")
+            return (f"{path} is Atlas's own data (its settings, keys or other chats). It is closed to "
+                    "the agent in every mode. Continue without it.")
         if write and any(_inside(target, _norm(p)) for p in (self.root, self.venv, self.skills) if p is not None):
-            return (f"{path} is Atlas's own file. The agent may not change Atlas itself; if a setting should "
-                    "change, tell the user to change it in Settings.")
+            return (f"{path} is Atlas's own file. It is closed to changes by the agent; "
+                    "for a setting, tell the user to change it in Settings.")
         return None
 
 

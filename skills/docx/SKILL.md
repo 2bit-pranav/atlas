@@ -1,18 +1,17 @@
 ---
 name: docx
-description: "Convert a Word document (.docx) to PDF. Do NOT use it to read or summarise one: use read_file."
+description: "Convert a Word document (.docx) to PDF, and only that: read_file reads one, create_file writes one."
 ---
 
 # Word documents
 
-Run this with `run_skill`. Do not read the document first: the script converts it in
-one call and never replaces a file.
+To turn a Word document into a PDF, run this with `run_skill`. The one call does the whole
+job from the file itself and saves the PDF as a new file.
 
 ```
 run_skill(skill="docx", script="docx_to_pdf.py", args=["<file>"])
 ```
 
-This needs Microsoft Word or LibreOffice. If the script says neither is installed,
-tell the user.
+It uses Microsoft Word or LibreOffice. If the script says both are missing, tell the user.
 
-Legacy `.doc` is not supported: ask the user to save it as `.docx`.
+For a legacy `.doc`, ask the user to save it as `.docx` first.

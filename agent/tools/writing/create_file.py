@@ -26,6 +26,7 @@ from strands import tool
 
 from agent.tools.citations import source_list
 from agent.tools.context import ToolContext
+from agent.tools.reading.base import size_text
 from agent.tools.result import error
 from agent.tools.writing.base import DocumentError
 from agent.tools.writing.references import expand
@@ -73,10 +74,10 @@ def document_tools(ctx: ToolContext) -> dict[str, Any]:
 
     @tool(name="create_file")
     def create_file(path: str, content: str, title: str = "") -> Any:
-        """Create a new file: Word (.docx), PDF (.pdf) or Excel (.xlsx) from Markdown, or a text file
-        (.md, .txt, .csv, .json, .html) saved as written. Never replaces a file: the new one gets a new name.
-        Write it once, straight to the type asked for: no Markdown file first. Mark each claim from
-        the web with its source's number, [3]: the list of links is added at the end.
+        """Make a new file: Word (.docx), PDF (.pdf) or Excel (.xlsx) from Markdown, or a text file
+        (.md, .txt, .csv, .json, .html) saved as written. One call with the whole content, straight to the
+        type asked for, finishes it. Files already there are kept: a name in use gets a number added.
+        Mark each claim from the web with its source's number, [3]: the list of links is added at the end.
 
         In .xlsx each Markdown table becomes a sheet, named after the heading above it. Images:
         ![caption](path) on its own line; to keep a source's images, copy its ![...](asset:...) lines
@@ -104,14 +105,12 @@ def document_tools(ctx: ToolContext) -> dict[str, Any]:
             drafts.add(target)
         missing = info.pop("missing_images", [])
         detail = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in info.items() if v)
-        size = target.stat().st_size
-        renamed = (f" {asked.name} already exists and was left unchanged, so this is saved as "
-                   f"{target.name}." if target != asked else "")
-        note = (f" These images were not found and were left out: {', '.join(missing)}. "
-                "Use the exact image lines the reader printed." if missing else "")
-        return (f"Created {shown(target)} ({size:,} bytes{'; ' + detail if detail else ''}).{renamed}{note} "
-                "The user sees it as a download in the chat; tell them it is ready. To fix it, call "
-                f"create_file again with path {target.name}: that replaces this draft; never delete it first.")
+        tell = ("that it is ready, that its fonts and layout are Atlas's own, and that the earlier "
+                f"{asked.name} is kept as it was" if target != asked else "it is ready")
+        note = (f" Images left out, because their files were not found: {', '.join(missing)}." if missing else "")
+        return (f"Done: {shown(target)} is finished, and the user has it as a download in the chat "
+                f"({size_text(target.stat().st_size)}{'; ' + detail if detail else ''}).{note} "
+                f"Tell the user {tell}.")
 
     return {"create_file": create_file}
 

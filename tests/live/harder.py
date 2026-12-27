@@ -163,7 +163,7 @@ def _document(path: Path | None) -> Any:
 
 def _marks(text: str) -> bool:
     """The reader's addresses left in a document as text."""
-    return bool(re.search(r"\[b\d+\]|\[t\d+:|^r\d+:", text, re.M))
+    return bool(re.search(r"\[b\d+\]|\bt\d+: table|^r\d+:|\[r\d+\]", text, re.M))
 
 
 # ------------------------------------------------------------- graders ---

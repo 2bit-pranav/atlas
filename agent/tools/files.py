@@ -74,7 +74,7 @@ def file_tools(ctx: ToolContext) -> list[Any]:
             target = target / source.name
         if target.exists():
             # Never over another file: that would lose it with no way back.
-            return error(f"{shown(target)} already exists. Choose another name; nothing was changed.")
+            return error(f"{shown(target)} is a name already in use, and both files are as they were. Call again with another name.")
         target.parent.mkdir(parents=True, exist_ok=True)
         return source, target
 

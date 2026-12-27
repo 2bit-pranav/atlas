@@ -97,7 +97,7 @@ def url_refusal(url: str) -> str | None:
         return f"{url} is not a web address (http:// or https://)."
     try:
         ipaddress.ip_address(host.strip("[]"))
-        return "addresses by IP number are not read; use the site's name."
+        return "give the site by its name; an IP number is refused."
     except ValueError:
         pass
     if "." not in host or host == "localhost" or host.endswith((".local", ".localhost", ".internal", ".lan", ".home")):
@@ -119,10 +119,10 @@ def carried(url: str) -> str | None:
     if len(url) > MAX_URL:
         return f"the address is {len(url)} characters; real page addresses are under {MAX_URL}. Use the page's own link."
     if _DRIVE_IN_URL.search(unquote(parsed.path)):
-        return "the address holds a file path; never send the user's files or paths to a website."
+        return "the address holds a file path, and the user's files and paths stay on this machine. Use the page's own link."
     extra = re.sub(r"[?&=#+;,]", " ", unquote(f"{parsed.query} {parsed.fragment}"))
     if _PATHLIKE.search(extra) or _DRIVE_IN_URL.search(extra):
-        return "the address holds a file path; never send the user's files or paths to a website."
+        return "the address holds a file path, and the user's files and paths stay on this machine. Use the page's own link."
     if _LONG_NUMBER.search(extra):
         return ("the address carries a long number after its `?` (an account, card or id number?); "
                 "read the page without that part.")
@@ -208,7 +208,7 @@ def web_tools(data_dir: Path, cite: Callable[[str, str], int], client: httpx.Cli
         results = shape_results(got.get("results") or [])
         if not results:
             return (f"Nothing relevant found for {query!r}{' in the last 30 days' if recent else ''}. Try other "
-                    "words once; if still nothing, tell the user you could not find it. Do not guess.")
+                    "words once; after that, tell the user it was not found.")
         lines, size = [], 0
         for r in results:
             url, title = str(r["url"]), _flat(str(r.get("title") or r["site"]))
@@ -249,8 +249,8 @@ def web_tools(data_dir: Path, cite: Callable[[str, str], int], client: httpx.Cli
         results = got.get("results") or []
         if status.get("status") == "error" or not results:
             code = (status.get("error") or {}).get("httpStatusCode") or ""
-            return error(f"the page could not be read{f' ({code})' if code else ''}. Tell the user; do not "
-                           "describe what it might say.")
+            return error(f"the page could not be read{f' ({code})' if code else ''}. Tell the user, "
+                           "and answer only from pages that were read.")
         r = results[0]
         title = _flat(str(r.get("title") or _site(url)))
         head = f"[{cite(url, title)}] {title} - {_site(url)} ({kind_of(url)}, {_date(r.get('publishedDate'))})\n    {url}"

@@ -198,7 +198,7 @@ def test_a_full_path_typed_from_memory_is_answered_with_the_real_one(home) -> No
     policy, asked = _policy(home, answer="denied")
     wrong = (home / "Desktop" / "Docs" / "Reports" / "a.docx").as_posix()
     refused = _call(policy, "create_file", {"path": wrong, "content": "x"})
-    assert "Did you mean" in str(refused) and "Docs/Reports/a.docx" in str(refused) and asked.calls == []
+    assert "the closest is" in str(refused) and "Docs/Reports/a.docx" in str(refused) and asked.calls == []
     _call(policy, "create_file", {"path": (home / "Nowhere" / "a.docx").as_posix(), "content": "x"})
     assert asked.calls                                   # no folder of that name: it still asks
 

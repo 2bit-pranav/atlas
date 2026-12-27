@@ -8,7 +8,16 @@ from typing import Any
 
 from agent.ingest.store import PENDING
 from agent.tools.context import ToolContext
-from agent.tools.reading.base import MAP_MARK, contents, first_line, found, open_document, rows_only
+from agent.tools.reading.base import (
+    MAP_MARK,
+    contents,
+    first_line,
+    found,
+    open_document,
+    rows_only,
+    span,
+    unread,
+)
 from agent.tools.result import error
 
 #: A PDF this short is shown whole when no pages are asked for.
@@ -42,19 +51,6 @@ def parse_pages(spec: str, total: int) -> list[int]:
             continue
         out.update(range(max(1, lo), min(hi, total) + 1))
     return sorted(out)
-
-
-def span(pages: list[int]) -> str:
-    """[1, 2, 3, 7] -> "1-3, 7"."""
-    out: list[str] = []
-    for p in pages:
-        if out and "-" not in out[-1].split(", ")[-1] and int(out[-1]) == p - 1:
-            out[-1] = f"{out[-1]}-{p}"
-        elif out and "-" in out[-1] and int(out[-1].split("-")[1]) == p - 1:
-            out[-1] = f"{out[-1].split('-')[0]}-{p}"
-        else:
-            out.append(str(p))
-    return ", ".join(out)
 
 
 def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
@@ -120,7 +116,7 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
     last = read_to[-1]
     head = f"{name}: page{'s' * (len(shown) > 1)} {span(read_to)} of {total}"
     if rest:   # unsaid, a model that asked for 2-5 and got 2-4 went on from 6
-        head += f"; page{'s' * (len(rest) > 1)} {span(rest)}, also asked for, did not fit"
+        head += f"; page{'s' * (len(rest) > 1)} {span(rest)}, also asked for, comes with the next read"
     if last < total or onward:
         inside = "." in onward
         more = [f"the rest of page {last}"] if inside else []
@@ -129,12 +125,9 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "") -> Any:
         what = " and ".join(more)
         onward = onward or span(list(range(last + 1, min(total, last + 2) + 1)))
         # Search first: offered pages first, the model walked 18 pages of 40 and gave up.
-        head += (f". {what[0].upper()}{what[1:]} {'is' if more == [f'the rest of page {last}'] else 'are'} NOT shown; "
-                 "do not conclude something is absent. "
-                 f"To find something, search: read_file(path=\"{name}\", search=\"a few words\"). "
-                 f"To read on: read_file(path=\"{name}\", at=\"{onward}\")")
+        head += f". {unread(name, what, onward)}"
     ocr = any(status[p - 1] == "ocr" for p in wanted)
-    return (head + ("\nOCR text can have recognition errors; quote numbers and names as printed." if ocr else "")
+    return (head + ("\nThis text was read by OCR: quote numbers and names as printed here, and say they come from a scan." if ocr else "")
             + "\n\n" + "\n\n".join(shown))
 
 
@@ -172,4 +165,4 @@ def outline(name: str, e: dict[str, Any], blocks: list[dict[str, Any]], images: 
     return head + "\nPages: " + contents([(1, f"p{p} {first_line(t)}") for p, t in lines])
 
 
-__all__ = ["outline", "parse_pages", "read", "span"]
+__all__ = ["outline", "parse_pages", "read"]

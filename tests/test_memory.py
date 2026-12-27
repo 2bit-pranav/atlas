@@ -75,7 +75,7 @@ def test_an_update_hides_the_old_memory_only_where_the_update_is_seen(store) -> 
     sibling = _turn(store, chat, root, "running")
     assert _seen(store, chat, _turn(store, chat, updater, "running")) == ["The user's team is Risk."]
     assert _seen(store, chat, sibling) == ["The user's team is Payments."]
-    assert "no memory m999" in str(Memory(store, chat, sibling).remember("x", replaces="m999"))
+    assert "m999 is not one of your memories" in str(Memory(store, chat, sibling).remember("x", replaces="m999"))
 
 
 def test_edit_and_delete_take_the_memories_with_their_turns(store) -> None:

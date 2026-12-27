@@ -39,7 +39,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from agent.ingest import parse
+from agent.ingest import parse, word_blocks
 from agent.ingest.meaning import Meaning, fuse
 
 logger = logging.getLogger(__name__)
@@ -322,7 +322,7 @@ class IngestStore:
         if not fresh and e["status"] == "ready":
             return
         if kind == "docx":
-            blocks, outline = parse.docx_blocks(path, sha, assets)
+            blocks, outline = word_blocks.docx_blocks(path, sha, assets)
             info: dict[str, Any] = {"tables": sum(b["kind"] == "table" for b in blocks)}
         else:
             blocks, sheets = parse.xlsx_blocks(path)
