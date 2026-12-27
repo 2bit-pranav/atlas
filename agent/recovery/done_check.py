@@ -16,7 +16,7 @@ file saved in the user's folder by its full path was called missing in every run
 
 At the end of a turn the first of these that holds sends the model back once,
 saying exactly what is missing. One resume per turn, and none after the
-failure recovery already resumed it (`tool_recovery.py`).
+failure recovery already resumed it (`tool_failures.py`).
 """
 
 from __future__ import annotations

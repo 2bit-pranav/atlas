@@ -3,7 +3,7 @@
 Copying and moving never replace an existing file. `delete_file` is the one
 way the agent deletes, and always to the Recycle Bin.
 
-The permission grid (safety/grid.py) decides first: in the chat's workspace it
+The permission grid (safety/permissions.py) decides first: in the chat's workspace it
 runs, in the user's folders it asks, Atlas's own files and system folders are
 refused. Deleting with a shell command outside the workspace is refused and
 pointed here, so even an approved delete can be undone from the Recycle Bin.

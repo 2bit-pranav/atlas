@@ -4,7 +4,7 @@ A local AI agent for your own documents and folders, built for small
 models (2-7B) on a laptop GPU. No cloud: the model runs in llama.cpp on your
 machine, and nothing leaves it except web searches you allow.
 
-- **Inference:** `llama-server` (llama.cpp) runs a `.gguf` model such as Gemma E2B.
+- **Inference:** `llama-server` (llama.cpp) runs a `.gguf` model; Qwen3.5-4B is the one in use, on a 4 GB GPU.
 - **Agent:** the [Strands](https://strandsagents.com) harness owns the agent
   loop, tools, skills, MCP and history; Atlas configures it and adds a chat tree
   with versions, runs that outlive the browser, typed document tools, code-driven
@@ -14,6 +14,12 @@ machine, and nothing leaves it except web searches you allow.
 **Scope:** Atlas finds, reads and compares your files, answers from them, and makes new
 files from what it found. Web search is a supporting source. It does not change a file
 that exists, and it does not work inside the browser.
+
+**What sets it apart:** a general agent harness assumes a large model with a large window.
+Atlas is built for a 4B model with 32k tokens, so three things are its own: how it reads
+documents (a map first, then only the part needed), how it makes room (the model picks line
+numbers, code copies the lines), and its tools (few, typed, with the loops, sums and checks
+done by code).
 
 How it works: [docs/architecture.md](docs/architecture.md). Why: [docs/decisions.md](docs/decisions.md).
 Measured progress: [benchmarks/BENCHMARKS.md](benchmarks/BENCHMARKS.md).

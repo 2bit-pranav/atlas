@@ -141,7 +141,7 @@ class ToolPolicy(HookProvider):
         return None
 
     async def _grid(self, event: BeforeToolCallEvent) -> Decision | None:
-        """Each (place, action) the call has, looked up in the mode's grid (grid.py).
+        """Each (place, action) the call has, looked up in the mode's grid (permissions.py).
 
         One card for the whole call, whatever it touches; allowing it covers the
         same action in the same folder (or the same program) for the rest of the

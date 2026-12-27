@@ -79,7 +79,7 @@ def test_one_reader_one_creator_no_editor_and_no_near_twins(settings) -> None:
 def test_the_hook_events_have_the_fields_atlas_sets() -> None:
     from strands.hooks.events import AfterInvocationEvent, BeforeModelCallEvent, BeforeToolCallEvent
 
-    assert "resume" in AfterInvocationEvent.__dataclass_fields__            # done_check, tool_recovery
+    assert "resume" in AfterInvocationEvent.__dataclass_fields__            # done_check, tool_failures
     assert "cancel" in BeforeModelCallEvent.__dataclass_fields__            # limits
     assert {"cancel_tool", "selected_tool", "tool_use"} <= set(BeforeToolCallEvent.__dataclass_fields__)  # policy
 

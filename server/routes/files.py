@@ -142,7 +142,7 @@ def register(api: Any, backend: Any) -> None:
         """A workspace file, downloaded. Raster images are shown inline (attachment
         thumbnails); nothing else is, so a file the agent wrote (HTML, SVG) never
         runs as a page on Atlas's own origin. A folder (the changed copies of several
-        files, documents/tool.py) comes as one zip."""
+        files, tools/run_skill.py) comes as one zip."""
         backend.require_chat(chat_id)
         root = dirs.workspace(backend.settings, chat_id).resolve()
         folder = (root / name).resolve()

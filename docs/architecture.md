@@ -13,6 +13,22 @@ Three processes, all on 127.0.0.1, started and supervised by `atlas start`
 (`agent/cli/`): llama-server, the backend (which also serves the built web UI),
 and in `--dev` a Vite server. Everything Atlas writes goes in `.data/`.
 
+## Built for a small model and a small window
+
+The model has 4B parameters and 32,512 tokens of context, on a 4 GB laptop GPU (about 40 tokens a
+second written, 1,400 read). A general harness leaves planning, long outputs and
+bookkeeping to the model. Here the model answers narrow questions and code does the rest:
+
+| The limit | What Atlas does | Where |
+|---|---|---|
+| A long file does not fit | its map first, then only the part asked for, at most a tenth of the window a read; every result names what is unread and the call for it | `agent/tools/reading/` |
+| A long chat fills the window | older results cut to the lines that matter: the model gives numbers, code copies | `agent/harness/trim.py`, `pick.py` |
+| It picks wrong between similar tools | one tool per verb, 12 to 14 in all; tools and system prompt together are 3.3k tokens (3.6k with web search) | `agent/tools/registry.py` |
+| It retypes figures wrongly | references filled by code, sums in code, every typed figure checked for a source | `references.py`, `maths/`, `provenance.py` |
+| It loses count over many files | code loops, and asks one question a file | `agent/tools/reading/fields.py` |
+| It stops early or gives up | hooks send the turn back once with what is missing | `agent/recovery/` |
+| It takes a vague message for an error | every tool result says what happened, then one next step | `agent/AGENTS.md` |
+
 ## A turn, end to end
 
 1. **Send.** `POST /chats/{id}/turns` checks the run slot (one run at a time),
@@ -58,7 +74,7 @@ rows and snapshots, never files. The chat tree is `turns` in `.data/atlas.db`.
   request (`cache_prompt`). Atlas keeps that prefix stable: the system prompt has
   only the date (the time is appended to each user message), tools are
   registered in a fixed order, and no chat id or workspace path appears in it.
-  So only a new chat's first call reads the ~3.6k-token prefix; every later call
+  So only a new chat's first call reads the 3.3k-token prefix (3.6k with web search); every later call
   reads just what is new. Questions asked by code (below) go through the same
   slot, and llama.cpp keeps the chat's prompt cached across them.
 - **Context.** Before every model call, past 75% of the window, earlier turns'
@@ -71,6 +87,13 @@ rows and snapshots, never files. The chat tree is `turns` in `.data/atlas.db`.
   prompt and tool list count, in tokens as llama-server reported them. A tool call the
   window cut off is written again after trimming, never run half-written. Answers are never
   touched; nothing is summarised.
+
+```
+ past 75% of the window, before a model call
+ oldest result ─► lines numbered ─► model: "4, 17, 18" ─► code copies lines 4, 17, 18 ─► stub in its place
+                                                          (page or table header kept)     + the file's map
+ repeat until under 50%                                                                  + the call that reads it again
+```
 - **Limits.** 40 model calls, 15 minutes and 3 identical tool calls per message
   (`agent/safety/limits.py`); past one, the turn ends with a message.
 
@@ -82,6 +105,8 @@ to one store: a worker parses it into addressable blocks in SQLite with FTS5
 text layer is published first, scanned pages as RapidOCR finishes them (pages a
 read waits for first). A background index keeps the documents in the allowed
 folders in the store, text layer only, so `find_files` finds them by content.
+A Word file is read as Markdown (`word_blocks.py`): tables, bold, links and lists as they look,
+and a short line in larger type is a heading, because people make titles that way.
 A PDF table with drawn lines is rebuilt from them, empty cells included
 (`agent/ingest/pdf_tables.py`); one without stays text.
 
@@ -108,6 +133,18 @@ a text file as written, filling `{{file#t1}}`, `{{file!A1:C9}}` and
 `{{file sql: ...}}` references from the files themselves; every file is written
 to a temp path, reopened to prove it parses, then moved, and never over an
 existing one.
+
+The model's Markdown is often a little off, so it is completed before it is parsed, and the rules
+of Markdown that hide or join text are switched off (`agent/tools/writing/markdown.py`):
+
+```
+ report.docx ─► blocks in the store ─► Markdown with addresses ─► model ─► its Markdown ─► tidy ─► new .docx / .pdf
+                (text for search,      `| Bolt | 4 | [r3]`                (changes made)    addresses out,
+                 md for its looks)     `# Terms [b20, section 2]`                           half-made tables completed
+```
+
+Asked to edit a document, the model writes the whole text again with the changes, as a new file in
+Atlas's own fonts and layout; the original stays.
 
 **Files that exist are not changed.** Atlas reads them and writes new ones; editing is
 the user's, in their own apps (docs/decisions.md, 2026-12-19). The readers' Word and Excel
@@ -174,3 +211,13 @@ site or a browser extension; llama-server needs the per-launch key; images in an
 loaded; Exa fetches web pages, never this machine. The one check on what goes out is
 on addresses (`web.carried`, for `read_url` and PDF links): no file path, long number
 or overlong link. Searches, skill links and MCP arguments are not checked.
+
+## Known limits
+
+- **A long document typed again can come out short.** Of 36 edit requests, 34 gave one complete file;
+  both misses were the longest document. Copying unchanged parts by reference would fix it (not built).
+- **A new version of a document does not keep the original's formatting**, and the model sometimes says it does.
+- **A summary of a long PDF covers only the pages the model read.**
+- **Compaction can keep the wrong lines**, and it does not mend what was misread the first time.
+- **One run at a time**: one GPU, one slot.
+- **Small samples.** Many figures here come from a few runs of one model on one laptop.

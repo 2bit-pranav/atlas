@@ -35,6 +35,7 @@ failures are listed on the run's summary page), and so should you before a commi
 | `test_create_file.py` | `create_file`: never replaces a file, may make the turn's own draft again; what it makes of what a small model writes |
 | `test_formula_injection.py`, `test_combine_xlsx.py` | spreadsheets: `=` text stays text; the combine script |
 | `test_maths.py` | `calculate` and `dates`: results, the forms people write, what is refused |
+| `test_converter.py` (files from `messy.py`) | hand-made Word files read, copied the ways a model copies them and written again: the same words and tables |
 | `test_model_call.py`, `test_pipelines.py` | the workflow lane: Stop, limits and trace for a question asked by code; values not in their file left out, every change found |
 | `test_gguf.py` | what a model can do, from its GGUF headers |
 | `test_trim.py` | earlier tool results stubbed near the window, answers kept |
