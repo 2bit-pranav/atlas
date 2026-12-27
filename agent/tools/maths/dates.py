@@ -8,7 +8,7 @@ from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
-from agent.tools.maths.evaluator import NUMBER_FUNCTIONS, MathError, _number
+from agent.tools.maths.expression import NUMBER_FUNCTIONS, MathError, _number
 
 # ------------------------------------------------------------------ dates --
 

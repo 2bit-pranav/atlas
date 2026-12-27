@@ -1,6 +1,6 @@
 /**
  * The tab's icon says what Atlas is doing: the "A" mark, plus a dot in the
- * corner while a task works (blue, pulsing), needs the user (amber: an
+ * corner while a run works (blue, pulsing), needs the user (amber: an
  * approval auto-rejects), or finished while the tab was in the background
  * (green, until the tab is looked at).
  *

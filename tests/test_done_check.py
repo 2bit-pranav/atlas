@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from agent.recovery.done_check import DoneCheck
-from agent.tools.documents.create import create
+from agent.tools.writing.write import create
 
 
 def _turn(ws: Path, request: str, **kw) -> DoneCheck:
@@ -28,7 +28,7 @@ def test_a_broken_document_sends_the_model_back(tmp_path) -> None:
     check = _turn(ws, "Filter orders.csv to the North rows and save them as north.xlsx")
     (ws / "north.xlsx").write_text("id,region,total\n1,North,10\n")          # a script's CSV text, named .xlsx
     resume = _end(check, "Done: north.xlsx has the North rows.")
-    assert resume and "north.xlsx does not open" in resume and "create_document" in resume
+    assert resume and "north.xlsx does not open" in resume and "create_file" in resume
     assert _end(check, "Done.") is None                                       # once per turn
 
 
@@ -54,12 +54,36 @@ def test_announcing_the_next_step_and_stopping_is_not_done(tmp_path) -> None:
     assert "said what you would do next" in _end(check, "I have read all 12 invoices. Now I will create the spreadsheet.")
 
 
-def test_a_summary_must_have_read_the_document(tmp_path) -> None:
+def _read(check: DoneCheck, pages: range, total: int = 16) -> None:
+    text = "Map of review.pdf: PDF.\n\n" + "\n".join(f"--- page {p} of {total} ---\nText" for p in pages)
+    check._after_tool(SimpleNamespace(tool_use={"name": "read_file", "input": {"path": "review.pdf"}},
+                                      result={"content": [{"text": text}]}))
+
+
+def test_a_summary_must_have_read_past_the_start_of_the_document(tmp_path) -> None:
     check = _turn(tmp_path / "ws", "Write a one-page summary of review.pdf")
-    check._after_tool(SimpleNamespace(tool_use={"name": "read_pdf"}, result={"content": [{"text":
-        "review.pdf: page 1 of 16. The other 15 pages are NOT shown\n\n--- page 1 of 16 ---\nIntro"}]}))
+    _read(check, range(1, 2))
     resume = _end(check, "Here is the summary: the report is about water quality.")
-    assert resume and "read 1 of 16 pages of review.pdf" in resume and 'pages="2-16"' in resume
+    assert resume and "read only pages 1 of 16 of review.pdf" in resume and 'at="2-16"' in resume
+    # A quarter read is enough to be left alone: "every page" overflowed a 16k context (2026-12-17).
+    check = _turn(tmp_path / "ws", "Write a one-page summary of review.pdf")
+    _read(check, range(1, 5))
+    assert _end(check, "Here is the summary.") is None
+
+
+def test_a_file_a_tool_saved_by_its_full_path_counts(tmp_path) -> None:
+    """Saved in the user's Reports folder by its full path, it was called missing in every run (2026-12-17)."""
+    elsewhere = tmp_path / "Reports"
+    elsewhere.mkdir()
+    check = _turn(tmp_path / "ws", "Make a spreadsheet of the invoices and save it in my Reports folder as invoices.xlsx.")
+    create(elsewhere / "invoices.xlsx", "| a |\n|---|\n| 1 |")
+    check._after_tool(SimpleNamespace(tool_use={"name": "create_file", "input": {"path": "/c/x/Reports/invoices.xlsx"}},
+                                      result={"content": [{"text": "Done: /c/x/Reports/invoices.xlsx is finished."}]}))
+    assert _end(check, "invoices.xlsx is ready.") is None
+    check = _turn(tmp_path / "ws", "Merge them into merged.pdf")
+    check._after_tool(SimpleNamespace(tool_use={"name": "run_skill", "input": {}},
+                                      result={"content": [{"text": "created: merged.pdf\npages: 18"}]}))
+    assert _end(check, "Done.") is None
 
 
 def test_ordinary_answers_are_left_alone(tmp_path) -> None:
@@ -86,7 +110,7 @@ def test_a_resume_already_set_or_a_turn_that_did_not_end_is_left_alone(tmp_path)
 
 
 def test_a_broken_file_is_marked_on_its_chip(tmp_path) -> None:
-    from server.services.workspace import _changed, _scan
+    from server.workspace import _changed, _scan
 
     before = _scan(tmp_path)
     (tmp_path / "north.xlsx").write_text("id,region\n")

@@ -33,13 +33,9 @@ export interface ChatSummary {
   title: string
   created_at: number
   updated_at: number
-  /** `extension`: started in the browser side panel, about `page_url`. */
-  source?: "web" | "extension"
-  page_url?: string
-  page_title?: string
   /** Outside content (a web page, a fetch, an untrusted MCP server) has entered the chat. */
   tainted?: number | boolean
-  /** Its newest turn's status: the task list's dot. */
+  /** Its newest turn's status: the chat list's dot. */
   last_status?: TurnStatus | null
 }
 
@@ -49,7 +45,7 @@ export type Part =
   /** An answer the model gave before it was sent back to work after a failure. */
   | { kind: "superseded"; text: string }
   /** A guardrail's note for the user (instructions found in a source, figures with no source). */
-  | { kind: "notice"; level?: "info" | "warning"; text: string }
+  | { kind: "notice"; level?: "info" | "warning" | "error"; text: string }
   | {
       kind: "tool"
       id: string
@@ -65,12 +61,12 @@ export type Part =
       /** The agent is waiting for the user to allow or deny something. */
       kind: "approval"
       id: string
-      /** What is asked: an install, a folder outside the allowed ones, or an MCP tool marked "ask". */
-      request?: "install" | "access" | "tool" | "page"
+      /** What is asked: a file outside the allowed places, an MCP tool marked "ask", or anything after outside content. */
+      request?: "access" | "tool" | "page"
       folder?: string | null
       /** For a folder request: what Allow grants, reading only or also changing. */
       access?: "read" | "write" | null
-      /** Whether "Allow for this task" (the whole chat) is offered (never after outside content, for a delete or a command). */
+      /** Whether "Allow for this chat" (the whole chat) is offered (never after outside content, for a delete or a command). */
       chat?: boolean
       command: string
       status: "pending" | "allowed" | "allowed_chat" | "denied" | "expired"
@@ -84,7 +80,7 @@ export interface Ref {
   quote: string
 }
 
-/** A file a run made, for the home page's "Recently made" (GET /outputs). */
+/** A file a run made, for the home page's "Recently made" (GET /files/recent). */
 export interface RecentOutput {
   chat_id: string
   chat_title: string
@@ -164,19 +160,19 @@ export type RunEvent = { seq: number } & (
   | { type: "call_start" }
   | { type: "model_retry"; reason: string; attempt: number; of: number }
   | { type: "resumed"; reason: string }
+  | { type: "notice"; level: "info" | "warning" | "error"; text: string }
+  | { type: "trim"; state: "start"; before: number }
+  | { type: "trim"; state: "done"; before: number; after: number; shortened: number }
   | { type: "thinking_delta"; text: string }
   | { type: "text_delta"; text: string }
   | { type: "tool_start"; id: string; name: string; args: unknown; at?: number }
   | { type: "tool_args_delta"; id: string; name: string | null; args: unknown }
   | { type: "tool_end"; id: string; name: string; status: string; text: string; at?: number }
-  | { type: "approval_request"; id: string; kind: "install" | "access" | "tool" | "page"; command: string; folder?: string; access?: "read" | "write";
+  | { type: "approval_request"; id: string; kind: "access" | "tool" | "page"; command: string; folder?: string; access?: "read" | "write";
       chat?: boolean; timeout: number; expires_at: number }
   | { type: "approval_result"; id: string; decision: "allowed" | "allowed_chat" | "denied" | "expired" }
   | { type: "tainted" }
-  /** The backend asks the client to do something (the extension: a page operation). */
-  | { type: "client_call"; id: string; op: string; args: Record<string, unknown> }
   | ({ type: "stats" } & TurnStats)
-  | { type: "usage"; input: number; output: number; total: number; reported?: number }
   | { type: "done"; status: TurnStatus }
   | { type: "error"; status: TurnStatus; message: string | null }
 )
@@ -289,7 +285,7 @@ export interface SettingsView {
   values: Record<string, unknown>
   tiers: Record<string, Tier>
   pending_restart: Record<string, unknown>
-  tools: { available: string[]; builtin_tools: string[]; atlas_tools: string[]; interventions: boolean }
+  tools: { atlas_tools: string[] }
   skills: Skill[]
   mcp: McpServer[]
   paths: { root: string; data: string }
@@ -305,4 +301,15 @@ export interface SkillInstallResult {
   installed: { name: string; folder: string }[]
   choices: { name: string; folder: string; description: string }[]
   skills: Skill[]
+}
+
+/** Something the user asked Atlas to remember, and the chat that saved it (GET /memories). */
+export interface SavedMemory {
+  id: number
+  text: string
+  chat_id: string
+  chat_title: string
+  /** The memory this one updated, if any. */
+  replaces: number | null
+  created_at: number
 }

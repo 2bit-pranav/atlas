@@ -1,4 +1,4 @@
-"""A trace per run (agent/common/trace.py): every event, model call and policy decision, on disk as it happens."""
+"""A trace per run (agent/chats/trace.py): every event, model call and policy decision, on disk as it happens."""
 
 from __future__ import annotations
 
@@ -12,14 +12,15 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from helpers import Asked, settings_file
+from strands.types.exceptions import ContextWindowOverflowException
 
-from agent.common import trace
-from agent.model.llamacpp import AtlasLlamaCppModel
+from agent.chats import trace
+from agent.model.llamacpp import LlamaServerModel
 from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
-from server.runs import Run
-from server.state import Atlas
-from server.transcript import Transcript
+from server.backend import Backend
+from server.run.run import Run
+from server.run.transcript import Transcript
 
 
 def _run(tmp_path: Path) -> Run:
@@ -66,7 +67,7 @@ def test_policy_decisions_and_answers_are_written_down(tmp_path) -> None:
     def call(name: str, args: dict) -> None:
         event = SimpleNamespace(tool_use={"name": name, "toolUseId": "t", "input": args},
                                 selected_tool=SimpleNamespace(tool_name=name), cancel_tool=False)
-        asyncio.run(policy._before(event))
+        asyncio.run(policy._before_tool(event))
 
     call("delete_file", {"path": str(tmp_path / "elsewhere" / "x.txt")})
     steps = [(n["step"], n["verdict"]) for n in noted]
@@ -78,7 +79,7 @@ def test_policy_decisions_and_answers_are_written_down(tmp_path) -> None:
 
 def test_an_interrupted_turn_shows_what_its_trace_recorded(tmp_path) -> None:
     path = settings_file(tmp_path)
-    first = Atlas(path)
+    first = Backend(path)
     chat = first.store.create_chat()["id"]
     turn = first.store.insert_turn(chat, "summarise", parent_turn_id=None, before_snap=None)
     t = trace.open_trace(tmp_path / "data", chat, turn["id"], "run42")
@@ -88,13 +89,13 @@ def test_an_interrupted_turn_shows_what_its_trace_recorded(tmp_path) -> None:
     t.close()
     first.close()                                           # the backend dies with the turn running
 
-    second = Atlas(path)                                    # and starts again
+    second = Backend(path)                                    # and starts again
     try:
         row = second.store.get_turn(turn["id"])
         assert row["status"] == "interrupted"
-        render = json.loads(row["render_json"])
+        render = row["render"]
         assert render[0] == {"kind": "text", "text": "The report says "} and render[1]["name"] == "read_pdf"
-        assert json.loads(row["stats_json"])["run_id"] == "run42" and "retry" in row["error"]
+        assert row["stats"]["run_id"] == "run42" and "retry" in row["error"]
     finally:
         second.close()
 
@@ -129,7 +130,7 @@ def test_the_model_reports_its_exact_request_and_whole_response(monkeypatch) -> 
         return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
 
     seen: list[dict] = []
-    model = AtlasLlamaCppModel(base_url="http://llama.test", observer=seen.append)
+    model = LlamaServerModel(base_url="http://llama.test", observer=seen.append)
     model.client = httpx.AsyncClient(base_url="http://llama.test", transport=httpx.MockTransport(handler),
                                      headers=model.client.headers)
 
@@ -148,9 +149,48 @@ def test_the_model_reports_its_exact_request_and_whole_response(monkeypatch) -> 
     assert response["finish_reason"] == "tool_calls" and response["timings"]["prompt_n"] == 12
 
 
+def test_a_tool_call_cut_off_by_the_window_is_an_overflow() -> None:
+    """Its broken JSON became `{}` and the model was told `path` was missing, seven times (2026-12-20)."""
+    lines = [{"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "c", "function": {"name": "create_file", "arguments": '{"path": "a.p'}}]}}]},
+             {"choices": [{"delta": {}, "finish_reason": "length"}]}]
+    body = "".join(f"data: {json.dumps(x)}\n\n" for x in lines)
+    seen: list[dict] = []
+    model = LlamaServerModel(base_url="http://llama.test", observer=seen.append)
+    model.client = httpx.AsyncClient(base_url="http://llama.test", transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})))
+    chunks: list = []
+
+    async def go() -> None:
+        async for chunk in model.stream([{"role": "user", "content": [{"text": "write it"}]}]):
+            chunks.append(chunk)
+
+    with pytest.raises(ContextWindowOverflowException):
+        asyncio.run(go())
+    assert not any("toolUse" in str(c) for c in chunks)
+    assert [e["type"] for e in seen if e["type"] in ("model_response", "model_retry")] == ["model_response", "model_retry"]
+
+
+def test_stop_ends_a_tool_call_while_it_is_written() -> None:
+    """Tool-call arguments are held to the end: Stop waited a minute for a document to be written (2026-12-20)."""
+    line = {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "c", "function": {"name": "create_file", "arguments": "x"}}]}}]}
+    body = f"data: {json.dumps(line)}\n\n" * 50 + "data: [DONE]\n\n"
+    model = LlamaServerModel(base_url="http://llama.test")
+    model.client = httpx.AsyncClient(base_url="http://llama.test", transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})))
+    model.cancelled = lambda: True
+    chunks: list = []
+
+    async def go() -> None:
+        async for c in model.stream([{"role": "user", "content": [{"text": "x"}]}]):
+            chunks.append(c)
+
+    asyncio.run(go())
+    assert not any("messageStop" in c for c in chunks)       # Strands reads this as cancelled
+
+
 def test_a_failed_model_call_is_recorded(monkeypatch) -> None:
     seen: list[dict] = []
-    model = AtlasLlamaCppModel(base_url="http://llama.test", observer=seen.append)
+    model = LlamaServerModel(base_url="http://llama.test", observer=seen.append)
     model.client = httpx.AsyncClient(base_url="http://llama.test", transport=httpx.MockTransport(
         lambda r: httpx.Response(500, text="boom")))
 
@@ -217,13 +257,10 @@ def test_replay_sends_the_saved_request_again(tmp_path, monkeypatch) -> None:
                         lambda **kw: real(transport=httpx.MockTransport(llama), **kw))
     try:
         client = TestClient(app, base_url="http://127.0.0.1:8000")
-        r = client.post("/api/traces/abcdef/replay", params={"call": 2})
+        r = client.post("/api/runs/abcdef/replay", params={"call": 2})
         assert r.status_code == 200, r.text
         assert sent[0]["stream"] is False and sent[0]["messages"][0]["content"] == "What is 2+2?"
         assert r.json()["then"]["text"] == "It is 4." and r.json()["now"]["text"] == "It is four."
-        assert client.post("/api/traces/abcdef/replay", params={"call": 9}).status_code == 404
-        token = (tmp_path / "data" / "pairing-token").read_text(encoding="utf-8").strip()
-        ext = {"Origin": "chrome-extension://abc", "Authorization": f"Bearer {token}"}
-        assert client.post("/api/traces/abcdef/replay", headers=ext).status_code == 403   # a whole conversation
+        assert client.post("/api/runs/abcdef/replay", params={"call": 9}).status_code == 404
     finally:
-        app.state.atlas.close()
+        app.state.backend.close()

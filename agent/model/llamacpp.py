@@ -1,4 +1,4 @@
-"""`AtlasLlamaCppModel`: the stock `LlamaCppModel`, fixed for llama-server.
+"""`LlamaServerModel`: the stock `LlamaCppModel`, fixed for llama-server.
 
 1. **Thinking.** The stock model builds the request body from a whitelist of
    keys, silently dropping `chat_template_kwargs`. Without this override
@@ -15,6 +15,9 @@
    and per-turn stats, per token so the meter moves while generating.
 6. **Documents.** `document` blocks, which llama-server rejects, become a text
    note (`_sendable`).
+7. **Cut-off tool calls.** A call the window ended half-way is an overflow: Atlas
+   makes room and the model writes it again. Passed on, its broken JSON became `{}`,
+   and the model was told its arguments were missing (2026-12-20).
 """
 
 from __future__ import annotations
@@ -36,12 +39,12 @@ from strands.types.content import Messages
 from strands.types.streaming import StreamEvent
 from strands.types.tools import ToolChoice, ToolSpec
 
-from agent.model.server import auth_headers
+from agent.model.local import auth_headers
 
 logger = logging.getLogger(__name__)
 
 
-class AtlasLlamaCppModel(LlamaCppModel):
+class LlamaServerModel(LlamaCppModel):
     """A `LlamaCppModel` that handles thinking and streams reasoning_content.
 
     Args:
@@ -62,6 +65,10 @@ class AtlasLlamaCppModel(LlamaCppModel):
         observer: Callable[[dict[str, Any]], None] | None = None,
         **kwargs: Any,
     ) -> None:
+        #: Set by build_agent: tool-call deltas are held until the end, so Strands' per-chunk stop check never runs.
+        self.cancelled: Callable[[], bool] = lambda: False
+        #: The last request's size as llama-server counted it (harness/trim.py).
+        self.prompt_tokens = 0
         super().__init__(
             base_url=base_url,
             context_window_limit=context_window_limit,
@@ -180,6 +187,8 @@ class AtlasLlamaCppModel(LlamaCppModel):
         last_timings: dict[str, Any] | None = None
 
         async for line in response.aiter_lines():
+            if self.cancelled():
+                return   # no messageStop: Strands reports the run cancelled, and leaving closes the request
             if not line.strip() or not line.startswith("data: "):
                 continue
 
@@ -283,9 +292,12 @@ class AtlasLlamaCppModel(LlamaCppModel):
             if choice.get("finish_reason"):
                 finish_reason = choice.get("finish_reason")
 
+        if last_timings:
+            self.prompt_tokens = int(last_timings.get("cache_n") or 0) + int(last_timings.get("prompt_n") or 0)
+        cut_off = finish_reason == "length" and bool(tool_calls)
         yield self._format_chunk({"chunk_type": "content_stop"})
 
-        for tool_deltas in tool_calls.values():
+        for tool_deltas in () if cut_off else tool_calls.values():
             first_delta = tool_deltas[0]
             yield self._format_chunk(
                 {
@@ -341,6 +353,10 @@ class AtlasLlamaCppModel(LlamaCppModel):
             "finish_reason": finish_reason, "timings": last_timings, "usage": usage_data,
             "ms": int((time.perf_counter() - start_time) * 1000),
         })
+        if cut_off:
+            # The same event as a retried call, so the half-written attempt leaves the chat.
+            self._observe({"type": "model_retry", "reason": "ran out of room while writing", "attempt": 2, "of": 2})
+            raise ContextWindowOverflowException("the window ended while a tool call was being written")
         yield self._format_chunk({"chunk_type": "message_stop", "data": stop_reason})
 
         if usage_data:
@@ -392,4 +408,4 @@ def _sendable(block: Any) -> Any:
     return block
 
 
-__all__ = ["AtlasLlamaCppModel"]
+__all__ = ["LlamaServerModel"]

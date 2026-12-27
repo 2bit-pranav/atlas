@@ -7,7 +7,7 @@
  * are set one by one rather than only per server.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   ChevronDown, Cloud, HardDrive, Loader2, Plug, Plus, RefreshCw, Search, Trash2,
 } from "lucide-react"
@@ -56,7 +56,7 @@ export function McpPage() {
   return (
     <PageShell
       title="MCP servers"
-      description="Model Context Protocol servers add tools to the agent. Local servers run on this machine; remote ones send what the agent passes them to another computer."
+      description="Connect apps and services to give Atlas more tools."
       actions={<Button onClick={() => setDraft({ name: "", config: '{\n  "command": "npx",\n  "args": ["-y", "package-name"]\n}' })}><Plus className="h-4 w-4" />Add server</Button>}
     >
       <div className="rounded-xl border bg-card p-4">
@@ -216,7 +216,7 @@ function ModeSwitch({ value, onChange }: { value: ToolMode; onChange: (m: ToolMo
     <span className="inline-flex shrink-0 rounded-md border p-0.5 text-[11px]">
       {(["on", "ask", "off"] as const).map((m) => (
         <button key={m} type="button" onClick={() => onChange(m)} title={
-          m === "ask" ? "Ask first (Allow once, or for the task)" :m === "on" ? "Use freely" : "Hidden from the agent"}
+          m === "ask" ? "Ask first (Allow once, or for the chat)" :m === "on" ? "Use freely" : "Hidden from the agent"}
                 className={cn("rounded px-1.5 py-0.5 capitalize",
                               value === m ? "bg-accent font-medium text-foreground" : "text-muted-foreground")}>
           {m}
@@ -321,7 +321,6 @@ function Registry({ onPick }: { onPick: (server: RegistryServer, option: Registr
     }
   }
 
-  const sorted = useMemo(() => results ?? [], [results])
 
   return (
     <div className="mt-10">
@@ -347,7 +346,7 @@ function Registry({ onPick }: { onPick: (server: RegistryServer, option: Registr
       {error && <Notice tone="error">{error}</Notice>}
       {results && results.length === 0 && <p className="mt-4 text-xs text-muted-foreground">Nothing found.</p>}
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {sorted.map((server) => (
+        {(results ?? []).map((server) => (
           <div key={server.name} className="flex flex-col rounded-xl border bg-card p-3.5">
             <div className="flex items-baseline gap-2">
               <span className="truncate text-sm font-medium">{server.title}</span>

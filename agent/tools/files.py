@@ -3,7 +3,7 @@
 Copying and moving never replace an existing file. `delete_file` is the one
 way the agent deletes, and always to the Recycle Bin.
 
-The permission grid (safety/grid.py) decides first: in the chat's workspace it
+The permission grid (safety/permissions.py) decides first: in the chat's workspace it
 runs, in the user's folders it asks, Atlas's own files and system folders are
 refused. Deleting with a shell command outside the workspace is refused and
 pointed here, so even an approved delete can be undone from the Recycle Bin.
@@ -14,16 +14,14 @@ from __future__ import annotations
 import ctypes
 import shutil
 import sys
-from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any
 
 from strands import tool
 
-
-def _failed(message: str) -> dict[str, Any]:
-    return {"status": "error", "content": [{"text": f"Error: {message}"}]}
+from agent.tools.context import ToolContext
+from agent.tools.result import error
 
 
 class _SHFILEOPSTRUCTW(ctypes.Structure):
@@ -47,34 +45,36 @@ def recycle(path: Path) -> None:
         raise OSError(f"Windows could not move it to the Recycle Bin (code {code})")
 
 
-def file_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str]) -> list[Any]:
+def file_tools(ctx: ToolContext) -> list[Any]:
+    resolve, shown, target_of = ctx.scope.place, ctx.shown, ctx.scope.place_target
+
     @tool(name="delete_file")
     def delete_file(path: str) -> Any:
         """Delete a file or folder by moving it to the Recycle Bin, so it can be restored.
 
-        Deleting the user's files asks them first. Never delete with a shell command.
+        Deleting the user's files asks them first.
 
         Args:
             path: The file or folder: a name in your workspace, or its full path.
         """
         target = resolve(path)
         if not target.exists():
-            return _failed(f"no file or folder {target.name} at {shown(target)}.")
+            return error(f"no file or folder {target.name} at {shown(target)}.")
         try:
             recycle(target)
         except OSError as exc:
-            return _failed(f"could not delete {target.name}: {exc}")
+            return error(f"could not delete {target.name}: {exc}")
         return f"Moved {shown(target)} to the Recycle Bin. The user can restore it from there."
 
     def _pair(path: str, destination: str) -> tuple[Path, Path] | dict[str, Any]:
-        source, target = resolve(path), resolve(destination)
+        source, target = resolve(path), target_of(destination)
         if not source.exists():
-            return _failed(f"no file or folder {source.name} at {shown(source)}. find_files can find it.")
+            return error(f"no file or folder {source.name} at {shown(source)}. find_files can find it.")
         if target.is_dir():                       # into a folder, keeping the name
             target = target / source.name
         if target.exists():
             # Never over another file: that would lose it with no way back.
-            return _failed(f"{shown(target)} already exists. Choose another name; nothing was changed.")
+            return error(f"{shown(target)} is a name already in use, and both files are as they were. Call again with another name.")
         target.parent.mkdir(parents=True, exist_ok=True)
         return source, target
 
@@ -93,7 +93,7 @@ def file_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str]) -> 
         try:
             (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
         except OSError as exc:
-            return _failed(f"could not copy {source.name}: {exc}")
+            return error(f"could not copy {source.name}: {exc}")
         return f"Copied {shown(source)} to {shown(target)}."
 
     @tool(name="move_file")
@@ -111,7 +111,7 @@ def file_tools(resolve: Callable[[str], Path], shown: Callable[[Path], str]) -> 
         try:
             shutil.move(str(source), str(target))
         except OSError as exc:
-            return _failed(f"could not move {source.name}: {exc}")
+            return error(f"could not move {source.name}: {exc}")
         return f"Moved {shown(source)} to {shown(target)}."
 
     return [delete_file, copy_file, move_file]

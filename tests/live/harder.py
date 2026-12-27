@@ -1,7 +1,7 @@
 """The harder document tasks (tag `hard`): from the evaluation of 2026-11-12.
 
 The suite's writing tasks passed 10/10 and were small. These five failed in 13
-of 19 runs (benchmarks/2026-11-12-harder-documents). Their graders open the file
+of 19 runs. Their graders open the file
 and check its structure: the evaluation's string matching passed a handbook
 that held the reader's marks as text and no table.
 
@@ -163,7 +163,7 @@ def _document(path: Path | None) -> Any:
 
 def _marks(text: str) -> bool:
     """The reader's addresses left in a document as text."""
-    return bool(re.search(r"\[b\d+\]|\[t\d+:|^r\d+:", text, re.M))
+    return bool(re.search(r"\[b\d+\]|\bt\d+: table|^r\d+:|\[r\d+\]", text, re.M))
 
 
 # ------------------------------------------------------------- graders ---
@@ -207,7 +207,9 @@ def g_sales(run: Any) -> dict[str, bool]:
     for (key, value) in DATA["totals"].items():
         month, region = key.split("/")
         # In the row of its region (or the row of its month, if the table is the other way round).
-        facts[key] = any(any(_near(_num(c), value) for c in r) and (region in r or month in r) for r in rows)
+        # "January" counts for Jan: Qwen's correct table failed on the month's full name (2026-12-17).
+        facts[key] = any(any(_near(_num(c), value) for c in r)
+                         and (region in r or any(c[:3].lower() == month.lower() for c in r)) for r in rows)
     return facts
 
 

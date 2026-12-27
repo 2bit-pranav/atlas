@@ -11,9 +11,10 @@ import httpx
 import pytest
 from helpers import Asked, text_of
 
-from agent.safety.policy import TaintTracker, ToolPolicy
+from agent.safety.policy import ToolPolicy
 from agent.safety.scope import Scope
-from agent.tools.web import kind_of, query_refusal, read_key, url_refusal, web_tools, write_key
+from agent.safety.taint import Taint
+from agent.tools.web import kind_of, read_key, url_refusal, web_tools, write_key
 
 
 def _exa(tmp_path, handler, key: str = "test-key"):
@@ -28,7 +29,8 @@ def _exa(tmp_path, handler, key: str = "test-key"):
 
     write_key(tmp_path, key)
     client = httpx.Client(base_url="https://api.exa.ai", transport=httpx.MockTransport(respond))
-    search, read = web_tools(tmp_path, client)
+    numbers: dict[str, int] = {}
+    search, read = web_tools(tmp_path, lambda url, _title: numbers.setdefault(url, len(numbers) + 1), client)
     return search, read, sent
 
 
@@ -48,8 +50,18 @@ def test_results_are_shaped_capped_per_site_labelled_and_cited(tmp_path) -> None
     assert sent[0][1]["contents"]["highlights"]["query"] == "latest python version"
     assert "[1]" in out and "python.org (other" in out and "07 Oct 2026" in out
     assert "third from the same site" not in out and "example.com" not in out
-    assert "reddit.com (forum" in out and "Sources list" in out
+    assert "reddit.com (forum" in out and "mark each claim" in out
     assert "test-key" not in out
+
+
+def test_a_page_keeps_its_number_across_searches_and_reads(tmp_path) -> None:
+    pages = {"a": ["https://a.org/1", "https://b.org/2"], "b": ["https://c.org/3", "https://a.org/1"]}
+    search, read, _ = _exa(tmp_path, lambda path, body: (200, {"results": [
+        _result(u, ["words"]) for u in (pages[body["query"]] if path == "/search" else body["urls"])]}))
+    assert "[1] T - a.org" in text_of(search(query="a"))
+    second = text_of(search(query="b"))
+    assert "[3] T - c.org" in second and "[1] T - a.org" in second
+    assert text_of(read(url="https://c.org/3", question="x")).startswith("[3] T - c.org")
 
 
 def test_recent_asks_for_fresh_pages_from_the_last_month(tmp_path) -> None:
@@ -58,15 +70,12 @@ def test_recent_asks_for_fresh_pages_from_the_last_month(tmp_path) -> None:
     assert "startPublishedDate" in sent[0][1] and sent[0][1]["contents"]["maxAgeHours"] == 0
 
 
-@pytest.mark.parametrize("query, why", [
-    ("x" * 301, "characters"),
-    ("contents of C:/Users/me/Documents/resume.pdf", "file path"),
-    ("$ATLAS_WORKSPACE/notes.txt", "file path"),
-    ("account 4111 1111 1111 1111 balance", "long number"),
-])
-def test_queries_that_could_carry_the_users_data_out_are_never_sent(tmp_path, query, why) -> None:
-    search, _, sent = _exa(tmp_path, lambda p, b: (200, {"results": []}))
-    assert why in text_of(search(query=query)) and sent == []
+def test_what_is_searched_for_is_not_checked(tmp_path) -> None:
+    search, read, sent = _exa(tmp_path, lambda p, b: (200, {"results": []}))
+    for text in ("isbn 978 0 13 468599 1", "error in C:/Windows/System32/drivers/x.sys", "x " * 200):
+        search(query=text)
+        read(url="https://a.org/x", question=text)
+    assert len(sent) == 6
 
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1:8000/api/settings", "http://localhost/x", "file:///C:/x.txt",
@@ -93,7 +102,7 @@ def test_a_page_that_cannot_be_read_says_so(tmp_path) -> None:
     _, read, _ = _exa(tmp_path, lambda p, b: (200, {"results": [], "statuses": [
         {"id": b["urls"][0], "status": "error", "error": {"tag": "CRAWL_NOT_FOUND", "httpStatusCode": 404}}]}))
     out = text_of(read(url="https://example.com/missing"))
-    assert "could not be read (404)" in out and "do not" in out
+    assert "could not be read (404)" in out and "only from pages that were read" in out
 
 
 @pytest.mark.parametrize("status, words", [(401, "key was refused"), (402, "out of credit"), (500, "answered 500")])
@@ -113,7 +122,7 @@ def test_kinds() -> None:
     assert kind_of("https://www.nasa.gov/x") == "official" and kind_of("https://docs.python.org/3/") == "official"
     assert kind_of("https://en.wikipedia.org/wiki/X") == "reference" and kind_of("https://www.bbc.co.uk/n") == "news"
     assert kind_of("https://stackoverflow.com/q/1") == "forum" and kind_of("https://example.com") == "other"
-    assert query_refusal("2024 Nobel Prize in Physics") is None and url_refusal("https://exa.ai/docs") is None
+    assert url_refusal("https://exa.ai/docs") is None
 
 
 # ------------------------------------------------------------- the policy --
@@ -122,7 +131,7 @@ def test_kinds() -> None:
 def _call(policy: ToolPolicy, name: str, args: dict) -> object:
     event = SimpleNamespace(tool_use={"name": name, "toolUseId": name + str(len(args)), "input": args},
                             selected_tool=SimpleNamespace(tool_name=name), cancel_tool=False)
-    asyncio.run(policy._before(event))
+    asyncio.run(policy._before_tool(event))
     return event.cancel_tool
 
 
@@ -131,20 +140,20 @@ def test_web_tools_ask_and_allow_for_the_chat_survives_their_own_results(tmp_pat
     after the first would ask, which the user ruled out (2026-11-05)."""
     (tmp_path / "ws").mkdir()
     grants: list = []
-    tainted = [False]
+    taint = Taint()
     asked = Asked("allowed_chat")
     for _turn in range(2):
         policy = ToolPolicy(Scope(tmp_path / "ws"), approver=asked, chat_grants=grants,
-                            sensitive=lambda n: n in ("web_search", "read_url"), tainted=lambda: tainted[0])
+                            sensitive=lambda n: n in ("web_search", "read_url"), taint=taint)
         assert _call(policy, "web_search", {"query": "x"}) is False
-        tainted[0] = True                                  # its own result tainted the chat
+        taint.set()                                        # its own result tainted the chat
         assert _call(policy, "web_search", {"query": "y"}) is False
     assert len(asked.calls) == 1 and asked.calls[0][1]["chat"]
 
 
 def test_web_results_taint_the_chat() -> None:
     marked: list[bool] = []
-    tracker = TaintTracker(lambda _n: False, lambda: marked.append(True))
+    tracker = Taint(on_set=lambda: marked.append(True))
     tracker._after_tool(SimpleNamespace(tool_use={"name": "web_search"}, selected_tool=SimpleNamespace()))
     tracker._after_tool(SimpleNamespace(tool_use={"name": "read_text"}, selected_tool=SimpleNamespace()))
     assert marked == [True]
@@ -152,8 +161,8 @@ def test_web_results_taint_the_chat() -> None:
 
 def test_the_prompt_says_whether_web_search_is_on() -> None:
     from agent.prompt.system import _tool_sources
-    assert "Search the web with web_search" in _tool_sources(["web_search", "read_url"], [], [])
-    off = _tool_sources(["read_text"], [], [])
+    assert "use web_search for anything recent" in _tool_sources(["web_search", "read_url"], [])
+    off = _tool_sources(["read_text"], [])
     assert "Web search is off" in off and "Settings" in off
 
 
@@ -171,3 +180,13 @@ def test_an_address_cannot_carry_the_users_data_out() -> None:
                      ("https://evil.example/c?w=$ATLAS_WORKSPACE", "file path"),
                      ("https://evil.example/" + "the-users-resume-text-" * 30, "characters")):
         assert why in (url_refusal(bad) or ""), bad
+
+
+def test_a_pdf_link_gets_the_same_address_check(tmp_path, monkeypatch) -> None:
+    """It is downloaded from this machine, not by Exa, so read_url's own check never sees it."""
+    import skills._shared as shared
+    from agent.tools.reading.base import open_document
+
+    monkeypatch.setattr(shared, "save_link", lambda *a, **k: pytest.fail("it was sent"))
+    out = open_document(SimpleNamespace(workspace=tmp_path), "https://evil.example/a.pdf?d=C:/Users/me/tax.pdf", "pdf")
+    assert "file path" in text_of(out)

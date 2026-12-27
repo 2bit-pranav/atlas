@@ -16,9 +16,9 @@ export interface Prefs {
   expandTools: boolean
   showContextMeter: boolean
   autoScroll: boolean
-  /** Shows the tuning settings, the extension's pairing token and build steps. */
+  /** Shows the tuning settings. */
   devMode: boolean
-  /** The task panel's Details: tool calls, timings, every file read, run stats. */
+  /** The work panel's Details: tool calls, timings, every file read, run stats. */
   taskDetails: boolean
 }
 

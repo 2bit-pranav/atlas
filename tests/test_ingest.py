@@ -1,4 +1,4 @@
-"""The ingest store (agent/ingest/) and the document read tools (agent/tools/doc_reading.py)."""
+"""The ingest store (agent/ingest/) and the document readers (agent/tools/reading/pdf.py, word.py, excel.py)."""
 
 from __future__ import annotations
 
@@ -6,12 +6,13 @@ import time
 from pathlib import Path
 
 import pytest
-from helpers import text_of
+from helpers import text_of, tool_context
 
-from agent.ingest.store import Store
-from agent.tools.doc_reading import doc_read_tools, parse_pages
-from agent.tools.documents.create import create
-from agent.tools.reading import MAX_CHARS
+from agent.ingest.store import IngestStore
+from agent.tools.context import MAX_CHARS
+from agent.tools.reading import excel, pdf, word
+from agent.tools.reading.pdf import parse_pages
+from agent.tools.writing.write import create
 
 
 def _pdf(path: Path, pages: list[str], image: bool = False) -> Path:
@@ -73,7 +74,7 @@ def _xlsx(path: Path) -> Path:
     return path
 
 
-def _ready(store: Store, sha: str | None) -> dict:
+def _ready(store: IngestStore, sha: str | None) -> dict:
     assert sha
     e = store.wait(sha, lambda e: e["status"] == "ready", 60)
     assert e and e["status"] == "ready", e
@@ -88,13 +89,17 @@ def ws(tmp_path):
 
 @pytest.fixture
 def store(tmp_path):
-    return Store(tmp_path / "parsed")
+    return IngestStore(tmp_path / "parsed")
 
 
-def _tools(store: Store, ws: Path, chat: str = "c1", tainted: list | None = None):
-    pdf, docx, xlsx = doc_read_tools(store, chat, lambda p: ws / p, ws,
-                                     (lambda: tainted.append(1)) if tainted is not None else None)
-    return pdf, docx, xlsx
+def _tools(store: IngestStore, ws: Path, chat: str = "c1", tainted: list | None = None):
+    r = tool_context(ws, store, taint=(lambda: tainted.append(1)) if tainted is not None else None)
+
+    def read_xlsx(path: str = "", sheet: str = "", range: str = "", sql: str = "", search: str = "") -> object:  # noqa: A002
+        return excel.read(r, path, f"{sheet}!{range}" if sheet and range else range or sheet, search, sql)
+
+    return (lambda path="", pages="", search="": pdf.read(r, path, pages, search),
+            lambda path="", section="", search="": word.read(r, path, section, search), read_xlsx)
 
 
 def test_ingest_is_idempotent_and_keyed_by_content(store, ws) -> None:
@@ -188,17 +193,16 @@ def test_read_pdf_long_document_shows_page_one_and_says_what_is_left(store, ws) 
     _pdf(ws / "manual.pdf", pages)
     read_pdf, _, _ = _tools(store, ws)
     out = read_pdf(path="manual.pdf")
-    assert out.startswith("manual.pdf: page 1 of 40") and "NOT shown" in out and len(out) < MAX_CHARS + 800
-    assert out.index('search=') < out.index('To read on')                 # search is offered first
+    assert out.startswith("manual.pdf: page 1 of 40") and "Still unread: the other 39 pages" in out and len(out) < MAX_CHARS + 800
+    assert out.index('search=') < out.index('Read on')                 # search is offered first
     hit = read_pdf(path="manual.pdf", search="sensor K7 calibration")
     assert "page 27" in hit and "4.183" in hit
     assert "--- page 27 of 40 ---" in read_pdf(path="manual.pdf", pages="27")
 
 
-def test_read_tools_name_the_right_tool_for_the_wrong_type(store, ws) -> None:
+def test_a_missing_file_names_what_is_there(store, ws) -> None:
     _docx(ws / "r.docx")
     read_pdf, read_docx, read_xlsx = _tools(store, ws)
-    assert 'read_docx(path="r.docx")' in text_of(read_pdf(path="r.docx"))
     assert "Files in your workspace: r.docx" in text_of(read_docx(path="gone.docx"))
     assert "not a link" in text_of(read_pdf(path="file:///C:/Windows/x.pdf"))   # would bypass the access check
 
@@ -207,7 +211,7 @@ def test_read_docx_sections_and_ids(store, ws) -> None:
     _docx(ws / "r.docx")
     _, read_docx, _ = _tools(store, ws)
     whole = read_docx(path="r.docx")
-    assert "[t1: table, 2 rows x 2 cols. A cell is t1.rROW.cCOL" in whole and "r2: Brightline | 23 days" in whole
+    assert "[t1: table, 2 rows x 2 cols. {{r.docx#t1}} on a line" in whole and "| Brightline | 23 days | [r2]" in whole
     assert "## Prices [b" in whole and ", section 2.1]" in whole   # the number in the mark, not the title
     part = read_docx(path="r.docx", section="2")
     assert "Prices" in part and "We reviewed" not in part
@@ -218,13 +222,29 @@ def test_read_xlsx_grid_and_sql(store, ws) -> None:
     _xlsx(ws / "sales.xlsx")
     _, _, read_xlsx = _tools(store, ws)
     out = read_xlsx(path="sales.xlsx")
-    assert "Mar (13 rows x 2 cols)" in out and "2 | North | 4100.5" in out
+    assert "Sheet Mar, rows 1-13 of 13" in out and "2 | North | 4100.5" in out
+    assert "North" in read_xlsx(path="sales.xlsx", search="North")
     assert "3 | South | 2950.25" in read_xlsx(path="sales.xlsx", range="Mar!A3:B3")
     total = read_xlsx(path="sales.xlsx", sql='SELECT SUM("revenue") FROM "Mar"')
     assert "7950.75" in total and "1 cell in number columns held text" in total   # "n/a" is NULL, and said
     bad = text_of(read_xlsx(path="sales.xlsx", sql='SELECT * FROM "Mar" WHERE "region" = "North"'))
     assert "single quotes" in bad
     assert "only one SELECT" in text_of(read_xlsx(path="sales.xlsx", sql='DROP TABLE "Mar"'))
+
+
+def test_a_workbook_read_without_a_sheet_says_which_sheets_are_unread(store, ws) -> None:
+    from openpyxl import Workbook
+
+    book = Workbook()
+    book.remove(book.worksheets[0])
+    for month in ("Jan", "Feb", "Mar"):
+        book.create_sheet(month).append(["region", "revenue"])
+    book.save(str(ws / "months.xlsx"))
+    _, _, read_xlsx = _tools(store, ws)
+    first = read_xlsx(path="months.xlsx")
+    assert "Still unread: sheets Feb, Mar;" in first and 'at="Feb"' in first and "Sheet Jan" in first
+    assert "Still unread: sheets" in read_xlsx(path="months.xlsx", range="A1:B1")     # cells, but of no named sheet
+    assert "Still unread" not in read_xlsx(path="months.xlsx", sheet="Mar")
 
 
 def test_a_scan_read_waits_for_the_page_it_asks_for(store, ws) -> None:
@@ -260,7 +280,7 @@ def test_sql_expression_alone_is_completed_and_errors_name_the_columns(store, ws
     assert "7950.75" in read_xlsx(path="sales.xlsx", sheet="Mar", sql='SUM("revenue")')
     assert "7950.75" in read_xlsx(path="sales.xlsx", sheet="Mar", sql="SUM(B)")      # a letter: its header name
     bad = text_of(read_xlsx(path="sales.xlsx", sheet="Mar", sql="SUM(revenu)"))
-    assert "\"Mar\" columns: \"region\", \"revenue\"" in bad and "not by letter" in bad
+    assert "\"Mar\" columns: \"region\", \"revenue\"" in bad and "by its header" in bad
 
 
 def test_find_text_names_the_documents_holding_the_words(store, ws) -> None:
@@ -270,3 +290,101 @@ def test_find_text_names_the_documents_holding_the_words(store, ws) -> None:
     found = store.find_text("brightline suppliers")
     assert found and Path(found[0][0]) == doc.resolve() and "Brightline" in found[0][1]
     assert store.find_text("nothing-like-this") == []
+
+
+# ---------------------------------------------------------------- PDF tables --
+
+PRICES = [["Item", "Q1", "Q2"], ["Steel bolt", "4.00", ""], ["Copper pipe", "", "7.25"]]
+GRID = ("GRID", (0, 0), (-1, -1), 1, "black")
+
+
+def _table_pdf(path: Path, rows: list, style: list, widths: float | None = None, turned: bool = False) -> Path:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen.canvas import Canvas
+    from reportlab.platypus import Table
+
+    c = Canvas(str(path), pagesize=A4)
+    c.drawString(72, 800, "Before the table.")
+    if turned:
+        c.setPageRotation(90)
+        c.rotate(90)
+    table = Table(rows, style=style, colWidths=widths)
+    foot = (-100 if turned else 780) - table.wrapOn(c, 500, 700)[1]
+    table.drawOn(c, 72, foot)
+    c.drawString(72, foot - 20, "After it.")
+    c.save()
+    return path
+
+
+def _parts(path: Path) -> list:
+    from agent.ingest.parse import pdf_open
+    from agent.ingest.pdf_tables import page_parts
+
+    doc = pdf_open(path)
+    try:
+        return page_parts(doc[0])
+    finally:
+        doc.close()
+
+
+@pytest.mark.parametrize("style, turned", [
+    ([GRID], False),
+    ([GRID], True),                                                            # a page turned by 90 degrees
+    ([("INNERGRID", (0, 0), (-1, -1), 0.5, "grey")], False),                   # no line around it
+    ([GRID, ("BACKGROUND", (0, 0), (-1, 0), "lightblue")], False),
+    ([("BOX", (0, 0), (-1, -1), 1, "black"), ("LINEAFTER", (0, 0), (-2, -1), 1, "black"),
+      ("LINEBELOW", (0, 0), (-1, 0), 1, "black")], False),                     # no lines between the rows
+])
+def test_a_ruled_pdf_table_keeps_its_empty_cells(tmp_path, style, turned) -> None:
+    """As text, "Copper pipe 7.25" does not say whether 7.25 is Q1 or Q2."""
+    before, table, after = _parts(_table_pdf(tmp_path / "t.pdf", PRICES, style, 90, turned))
+    assert table == PRICES and "Before the table." in before and "After it." in after
+
+
+def test_a_merged_header_is_said_over_every_column_it_covers(tmp_path) -> None:
+    rows = [["Region", "2025", "", "2026", ""], ["", "H1", "H2", "H1", "H2"], ["North", "1", "2", "", "4"]]
+    spans = [("SPAN", (0, 0), (0, 1)), ("SPAN", (1, 0), (2, 0)), ("SPAN", (3, 0), (4, 0))]
+    table = _parts(_table_pdf(tmp_path / "t.pdf", rows, [GRID, *spans]))[1]
+    assert table == [["Region", "2025", "2025", "2026", "2026"], ["Region", "H1", "H2", "H1", "H2"], ["North", "1", "2", "", "4"]]
+
+
+def test_drawings_that_are_not_tables_stay_text(tmp_path) -> None:
+    from reportlab.pdfgen.canvas import Canvas
+
+    across = _parts(_table_pdf(tmp_path / "a.pdf", PRICES, [("LINEBELOW", (0, 0), (-1, 0), 1, "black")]))
+    assert len(across) == 1 and "Copper pipe 7.25" in across[0]
+    c = Canvas(str(tmp_path / "chart.pdf"))
+    c.grid(range(100, 400, 40), range(100, 400, 40))
+    for i, what in enumerate(["throughput", "measurements", "calibration", "temperature"]):
+        c.drawString(110, 110 + i * 75, f"{what} readings over the whole of the year")   # lines run through it
+    c.save()
+    chart = _parts(tmp_path / "chart.pdf")
+    assert len(chart) == 1 and "calibration readings over the whole of the year" in chart[0]
+
+
+def test_a_long_pdf_table_is_searchable_by_row_and_read_without_its_header_repeated(store, ws) -> None:
+    rows = [["Part", "Name", "Price"], *[[f"PX-{i}", f"bracket {i} for the outer frame", f"{i}.50" if i % 2 else ""] for i in range(1, 38)]]
+    sha = store.submit(_table_pdf(ws / "t.pdf", rows, [GRID]), "c1")
+    _ready(store, sha)
+    assert sum(b["kind"] == "table" for b in store.blocks(sha)) > 1
+    hit = store.search(sha, "bracket 33")[0]["text"]
+    assert hit.startswith("| Part | Name | Price |") and "| PX-33 | bracket 33 for the outer frame | 33.50 |" in hit
+    read_pdf, _, _ = _tools(store, ws)
+    out = read_pdf(path="t.pdf")
+    assert out.count("| Part | Name | Price |") == 1 and all(f"| PX-{i} |" in out for i in range(1, 38))
+
+
+@pytest.mark.parametrize("header", [
+    "Northwind Trading Ltd<br/>Page {i} of 6",
+    "Northwind Trading Ltd - Page {i} of 6",                                       # its number in the line
+    "Northwind Trading Ltd<br/>Terms of supply<br/>For internal use<br/>{i}<br/>Free of charge from our office",
+])
+def test_the_map_of_a_pdf_skips_a_running_header(store, ws, header) -> None:
+    from agent.tools.reading.pdf import outline
+
+    titles = ["Scope", "Invoice 104", "Invoice 105", "Warranty", "Notice", "Signatures"]
+    pages = [f"{header.format(i=i)}<br/>{what}<br/>text {what}" for i, what in enumerate(titles, 1)]
+    sha = store.submit(_pdf(ws / "h.pdf", pages), "c1")
+    e = _ready(store, sha)
+    assert "Pages: " + " · ".join(f"p{i} {what}" for i, what in enumerate(titles, 1)) in outline(
+        "h.pdf", e, store.blocks(sha), 0)

@@ -7,6 +7,7 @@ One SQLite database, `<data>/parsed/index.db`, plus extracted images under
     blocks   the ordered blocks (parse.py), with an FTS5 index for search
     paths    path + size + mtime -> hash, so a file is hashed once
     owners   which chat may read which entry
+    vectors  each block's meaning, for search (meaning.py)
 
 **Ingest is not reading.** Uploads and imports call `submit`, which returns at
 once; one worker thread parses. The read tools only fetch, and wait briefly
@@ -38,7 +39,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from agent.ingest import parse
+from agent.ingest import parse, word_blocks
+from agent.ingest.meaning import Meaning, fuse
 
 logger = logging.getLogger(__name__)
 
@@ -53,11 +55,24 @@ CREATE TABLE IF NOT EXISTS files (
     pages INTEGER, outline TEXT, page_status TEXT, info TEXT, error TEXT, updated REAL);
 CREATE TABLE IF NOT EXISTS paths (path TEXT PRIMARY KEY, size INTEGER, mtime REAL, sha TEXT);
 CREATE TABLE IF NOT EXISTS owners (chat TEXT, sha TEXT, PRIMARY KEY (chat, sha));
+CREATE TABLE IF NOT EXISTS sources (chat TEXT, n INTEGER, url TEXT, title TEXT, PRIMARY KEY (chat, n), UNIQUE (chat, url));
 CREATE TABLE IF NOT EXISTS blocks (
     sha TEXT, seq INTEGER, id TEXT, kind TEXT, page INTEGER, section TEXT, text TEXT, extra TEXT,
     PRIMARY KEY (sha, seq));
 CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(text, sha UNINDEXED, seq UNINDEXED);
 """
+
+
+#: Words that say nothing about what is looked for: "the" is in every passage.
+FILLER = frozenset("""a an and any are as at be been but by could did do does for from get had has have how i if in into
+is it its me my no not of on or our should so some than that the their them then there these they this to us was we were
+what when where which who whom whose why with would you your""".split())
+
+
+def content_words(query: str) -> list[str]:
+    """The words of a question worth matching; all of them when it has no others."""
+    words = list(dict.fromkeys(re.findall(r"\w+", query.lower())))
+    return [w for w in words if w not in FILLER] or words
 
 
 def kind_of(path: Path) -> str | None:
@@ -72,7 +87,7 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-class Store:
+class IngestStore:
     def __init__(self, root: Path) -> None:
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
@@ -81,6 +96,7 @@ class Store:
         self.db.executescript(SCHEMA)
         self.lock = threading.RLock()
         self.changed = threading.Condition(self.lock)
+        self.meaning = Meaning(self.db, self.changed)
         self.queue: deque[tuple[str, Path]] = deque()
         self.queued: set[str] = set()
         self.wanted: dict[str, set[int]] = {}
@@ -116,6 +132,21 @@ class Store:
         with self.lock:
             self.db.execute("INSERT OR IGNORE INTO owners VALUES (?,?)", (chat, sha))
 
+    def cite(self, chat: str, url: str, title: str) -> int:
+        """The number `url` has in this chat, given on first sight. Searches sent together call this at once."""
+        with self.lock:
+            row = self.db.execute("SELECT n FROM sources WHERE chat=? AND url=?", (chat, url)).fetchone()
+            if row is None:
+                row = self.db.execute("INSERT INTO sources SELECT ?, COALESCE(MAX(n), 0) + 1, ?, ? FROM sources "
+                                      "WHERE chat=? RETURNING n", (chat, url, title, chat)).fetchone()
+        return row["n"]
+
+    def sources(self, chat: str) -> dict[int, tuple[str, str]]:
+        """The web pages this chat has seen: number -> (address, title)."""
+        with self.lock:
+            rows = self.db.execute("SELECT n, url, title FROM sources WHERE chat=?", (chat,)).fetchall()
+        return {r["n"]: (r["url"], r["title"]) for r in rows}
+
     def owner_of(self, chat: str, prefix: str) -> str | None:
         """The full hash of an entry `chat` owns, from its 12-character prefix."""
         if not re.fullmatch(r"[0-9a-f]{12}", prefix):
@@ -143,27 +174,30 @@ class Store:
         return [_block(r) for r in rows]
 
     def search(self, sha: str, query: str, limit: int = 20) -> list[dict[str, Any]]:
-        """Blocks holding the query's words, best first (bm25). Words, not the
-        phrase: any of them may match, more matches rank higher."""
-        words = re.findall(r"\w+", query.lower())
+        """Blocks holding any of the query's words, and the few closest to it by meaning (`near`
+        is set on one with none of the words); best first by both (meaning.py)."""
+        words = content_words(query)
         if not words:
             return []
-        match = " OR ".join(f'"{w}"' for w in dict.fromkeys(words))
+        match = " OR ".join(f'"{w}"' for w in words)
         with self.lock:
             rows = self.db.execute(
-                "SELECT b.* FROM fts JOIN blocks b ON b.sha=fts.sha AND b.seq=fts.seq "
-                "WHERE fts MATCH ? AND fts.sha=? ORDER BY bm25(fts) LIMIT ?", (match, sha, limit)).fetchall()
-        return [_block(r) for r in rows]
-
-    def holds_phrase(self, chat: str, words: list[str]) -> bool:
-        """Whether a document this chat owns has these words in a row (the egress gate)."""
-        clean = [w for w in (re.sub(r"\W", "", x) for x in words) if w]
-        if not clean:
-            return False
+                "SELECT b.*, -bm25(fts) AS score FROM fts JOIN blocks b ON b.sha=fts.sha AND b.seq=fts.seq "
+                "WHERE fts MATCH ? AND fts.sha=? ORDER BY bm25(fts) LIMIT 200", (match, sha)).fetchall()
+        held = {r["seq"]: r for r in rows}
+        best = fuse(self.meaning.blocks(sha, query), {q: r["score"] for q, r in held.items()})[:limit]
         with self.lock:
-            return self.db.execute(
-                "SELECT 1 FROM fts JOIN owners o ON o.sha=fts.sha WHERE fts MATCH ? AND o.chat=? LIMIT 1",
-                ('"' + " ".join(clean) + '"', chat)).fetchone() is not None
+            rows = {q: held.get(q) or self.db.execute("SELECT * FROM blocks WHERE sha=? AND seq=?", (sha, q)).fetchone()
+                    for q in best}
+        return [_block(r) | ({} if q in held else {"near": True}) for q, r in rows.items() if r is not None]
+
+    def texts(self, chat: str) -> list[tuple[str, str]]:
+        """(name, whole text) of every document this chat owns."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT f.name, group_concat(b.text, ' ') AS text FROM blocks b JOIN owners o ON o.sha=b.sha "
+                "JOIN files f ON f.sha=b.sha WHERE o.chat=? GROUP BY b.sha", (chat,)).fetchall()
+        return [(r["name"] or "a document", r["text"] or "") for r in rows]
 
     def find_text(self, query: str, limit: int = 200) -> list[tuple[str, str]]:
         """(file path, text) for every ingested document holding any of the words,
@@ -197,7 +231,7 @@ class Store:
                 self.text_only.add(sha)
             else:
                 self.text_only.discard(sha)   # a chat wants it: every page, OCR too
-            done = e is not None and e["parser"] == parse.PARSER and (
+            done = e is not None and e["parser"] == parse.PARSER[e["kind"]] and (
                 e["status"] in ("ready", "failed") or (text_only and e["status"] == "partial"))
             if not done and sha not in self.queued:
                 self.queued.add(sha)
@@ -228,6 +262,7 @@ class Store:
         """A deleted chat: drop its ownership and every entry nobody else owns."""
         with self.lock:
             self.db.execute("DELETE FROM owners WHERE chat=?", (chat,))
+            self.db.execute("DELETE FROM sources WHERE chat=?", (chat,))
             orphans = [r["sha"] for r in self.db.execute(
                 "SELECT sha FROM files WHERE sha NOT IN (SELECT sha FROM owners)").fetchall()]
             for sha in orphans:
@@ -277,7 +312,7 @@ class Store:
     def _ingest(self, sha: str, path: Path) -> None:
         kind = kind_of(path)
         e = self.entry(sha)
-        fresh = e is None or e["parser"] != parse.PARSER
+        fresh = e is None or e["parser"] != parse.PARSER[e["kind"]]
         assets = self.root / sha
         if fresh:
             shutil.rmtree(assets, ignore_errors=True)
@@ -287,7 +322,7 @@ class Store:
         if not fresh and e["status"] == "ready":
             return
         if kind == "docx":
-            blocks, outline = parse.docx_blocks(path, sha, assets)
+            blocks, outline = word_blocks.docx_blocks(path, sha, assets)
             info: dict[str, Any] = {"tables": sum(b["kind"] == "table" for b in blocks)}
         else:
             blocks, sheets = parse.xlsx_blocks(path)
@@ -326,7 +361,7 @@ class Store:
                         return   # the folder index's: its scans wait for a chat to read it
                     # A file still waiting for its text pass goes first: a text PDF must
                     # not wait for another file's OCR (it waited 20 s behind a scan).
-                    yield_to = any(e is None or e["parser"] != parse.PARSER
+                    yield_to = any(e is None or e["parser"] != parse.PARSER[e["kind"]]
                                    for e in (self.entry(s) for s, _ in self.queue))
                     if pending and yield_to and not wanted:
                         self.queue.append((sha, path))
@@ -370,7 +405,7 @@ class Store:
     def _file(self, sha: str, path: Path, kind: str, status: str, pages: int | None,
               outline: Any, page_status: Any, info: Any) -> None:
         self.db.execute("INSERT OR REPLACE INTO files VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                        (sha, path.name, kind, status, parse.PARSER, pages, json.dumps(outline),
+                        (sha, path.name, kind, status, parse.PARSER.get(kind), pages, json.dumps(outline),
                          json.dumps(page_status), json.dumps(info), None, time.time()))
 
     def _insert(self, sha: str, rows: list[tuple[int, dict[str, Any]]]) -> None:
@@ -401,17 +436,17 @@ def _block(row: sqlite3.Row) -> dict[str, Any]:
     return out
 
 
-_stores: dict[Path, Store] = {}
+_stores: dict[Path, IngestStore] = {}
 _stores_lock = threading.Lock()
 
 
-def store_for(data_dir: Path) -> Store:
+def store_for(data_dir: Path) -> IngestStore:
     """The process's one store for a data folder."""
     root = (data_dir / "parsed").resolve()
     with _stores_lock:
         if root not in _stores:
-            _stores[root] = Store(root)
+            _stores[root] = IngestStore(root)
         return _stores[root]
 
 
-__all__ = ["KINDS", "Store", "kind_of", "store_for"]
+__all__ = ["KINDS", "IngestStore", "kind_of", "store_for"]

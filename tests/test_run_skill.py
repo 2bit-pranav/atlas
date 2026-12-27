@@ -1,4 +1,4 @@
-"""run_skill (agent/tools/skills_run.py): a skill's script as a typed call, no shell."""
+"""run_skill (agent/tools/run_skill.py): a skill's script as a typed call, no shell."""
 
 from __future__ import annotations
 
@@ -8,8 +8,9 @@ import time
 from pathlib import Path
 
 import pytest
+from helpers import tool_context
 
-from agent.tools.skills_run import path_args, run, skill_effects, skill_run_tools
+from agent.tools.run_skill import path_args, run, skill_effects, skill_run_tools
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 
@@ -27,7 +28,7 @@ def _pdf(path: Path, pages: int) -> None:
 def run_skill(tmp_path):
     ws = tmp_path / "ws"
     ws.mkdir()
-    (tool,) = skill_run_tools(SKILLS, lambda: {"pdf", "xlsx"}, ws, lambda p: ws / p, lambda: False)
+    (tool,) = skill_run_tools(tool_context(ws), SKILLS, lambda: {"pdf", "xlsx"})
     return ws, tool
 
 
@@ -41,11 +42,54 @@ def test_a_script_runs_and_never_replaces_a_file(run_skill) -> None:
     assert "merged.pdf" in out and (ws / "a.pdf").read_bytes() == before   # an existing first name is an input, never replaced
 
 
+def test_rotate_turns_the_pages_asked_into_a_new_file(run_skill) -> None:
+    import pypdfium2 as pdfium
+
+    ws, tool = run_skill
+    _pdf(ws / "scan.pdf", 3)
+    before = (ws / "scan.pdf").read_bytes()
+    assert "scan_rotated.pdf" in str(tool(skill="pdf", script="rotate_pdf.py", args=["scan.pdf", "-90", "--pages", "2-3"]))
+    assert [p.get_rotation() for p in pdfium.PdfDocument(str(ws / "scan_rotated.pdf"))] == [0, 270, 270]
+    assert (ws / "scan.pdf").read_bytes() == before
+    assert "multiple of 90" in str(tool(skill="pdf", script="rotate_pdf.py", args=["scan.pdf", "45"]))
+
+
 def test_only_an_enabled_skills_own_scripts_run(run_skill) -> None:
     _, tool = run_skill
-    assert "no enabled skill" in str(tool(skill="docx", script="docx_to_pdf.py", args=["x.docx"]))
-    for script in ("../../agent/cli/main.py", "merge_pdf", "x.py"):
+    assert "not an enabled skill" in str(tool(skill="docx", script="docx_to_pdf.py", args=["x.docx"]))
+    for script in ("../../agent/cli/main.py", "pdf_merge.py", "x.py", "../merge_pdf.py"):
         assert "has no script" in str(tool(skill="pdf", script=script, args=[])), script
+
+
+def test_a_near_script_name_runs_the_one_it_means(run_skill) -> None:
+    from agent.tools.run_skill import near
+
+    scripts = ["merge_pdf.py", "pdf_to_docx.py", "split_pdf.py"]
+    assert near("merge_pdfs.py", scripts) == "merge_pdf.py" and near("split.py", scripts) == "split_pdf.py"
+    assert near("combine_excel.py", ["combine_xlsx.py", "xlsx_to_csv.py"]) == "combine_xlsx.py"
+    assert near("pdf_merge.py", scripts) is None and near("convert.py", scripts) is None
+    ws, tool = run_skill
+    _pdf(ws / "a.pdf", 1)
+    _pdf(ws / "b.pdf", 2)
+    out = str(tool(skill="pdf", script="merge_pdfs.py", args=["both.pdf", "a.pdf", "b.pdf"]))
+    assert "Ran merge_pdf.py" in out and (ws / "both.pdf").is_file()
+
+
+def test_the_output_may_come_last(run_skill) -> None:
+    """The model wrote ["oct.xlsx", "nov.xlsx", "combined_sales.xlsx"]: the last one was read as an input."""
+    from openpyxl import Workbook, load_workbook
+
+    ws, tool = run_skill
+    for name in ("oct.xlsx", "nov.xlsx"):
+        wb = Workbook()
+        wb.active.append(["a", 1])
+        wb.save(ws / name)
+    assert "created" in str(tool(skill="xlsx", script="combine_xlsx.py", args=["oct.xlsx", "nov.xlsx", "both.xlsx"]))
+    assert load_workbook(ws / "both.xlsx").sheetnames == ["oct", "nov"]
+    _pdf(ws / "a.pdf", 1)
+    _pdf(ws / "b.pdf", 2)
+    assert "pages: 3" in str(tool(skill="pdf", script="merge_pdf.py", args=["a.pdf", "b.pdf", "ab.pdf"]))
+    assert (ws / "ab.pdf").is_file() and not (ws / "merged.pdf").exists()
 
 
 def test_arguments_are_never_a_shell(run_skill) -> None:
@@ -79,23 +123,34 @@ def test_a_skill_script_reading_atlas_data_is_refused(tmp_path, monkeypatch) -> 
     import asyncio
     from types import SimpleNamespace
 
-    from agent.safety import rules
+    from agent.safety.floor import AtlasFiles
     from agent.safety.policy import ToolPolicy
-    from agent.safety.protected import Protected
     from agent.safety.scope import Scope
 
-    rules.load.cache_clear()
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     ws = tmp_path / ".data" / "chats" / "c1"
     ws.mkdir(parents=True)
     (tmp_path / ".data" / "atlas.db").write_text("x")
-    scope = Scope(ws, folders=[], protected=Protected(root=tmp_path / "atlas", data=tmp_path / ".data",
+    scope = Scope(ws, folders=[], protected=AtlasFiles(root=tmp_path / "atlas", data=tmp_path / ".data",
                                                       mcp_config=tmp_path / "atlas" / "mcp.json",
                                                       venv=tmp_path / "atlas" / ".venv",
                                                       skills=tmp_path / "atlas" / "skills", workspace=ws))
     event = SimpleNamespace(tool_use={"name": "run_skill", "toolUseId": "t", "input": {
         "skill": "xlsx", "script": "xlsx_to_csv.py", "args": ["../../atlas.db.xlsx"]}},
         selected_tool=SimpleNamespace(tool_name="run_skill"), cancel_tool=False)
-    asyncio.run(ToolPolicy(scope)._before(event))
-    rules.load.cache_clear()
+    asyncio.run(ToolPolicy(scope)._before_tool(event))
     assert event.cancel_tool and "Atlas" in event.cancel_tool
+
+
+def test_a_script_gets_no_secrets_and_the_venv_python_first(monkeypatch, tmp_path) -> None:
+    import os
+    import sys
+
+    from agent.tools.run_skill import script_env
+
+    monkeypatch.setenv("ATLAS_LLAMA_KEY", "k")
+    monkeypatch.setenv("MY_API_TOKEN", "t")
+    env = script_env(tmp_path)
+    assert "ATLAS_LLAMA_KEY" not in env and "MY_API_TOKEN" not in env
+    assert env["ATLAS_WORKSPACE"] == str(tmp_path)
+    assert env["PATH"].split(os.pathsep)[0] == str(Path(sys.executable).resolve().parent)

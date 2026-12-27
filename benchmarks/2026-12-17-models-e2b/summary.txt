@@ -1,0 +1,11 @@
+all           A  passed 27/36  complete  90%  errors/run 0.00  avg  23.9s
+docs          A  passed 14/22  complete  89%  errors/run 0.00  avg  31.5s
+edit          A  passed 4/6  complete  93%  errors/run 0.00  avg   9.2s
+files         A  passed 7/8  complete  94%  errors/run 0.00  avg  15.1s
+find          A  passed 4/4  complete 100%  errors/run 0.00  avg  12.5s
+hard          A  passed 5/10  complete  82%  errors/run 0.00  avg  48.9s
+multi         A  passed 5/6  complete  98%  errors/run 0.00  avg  25.0s
+search        A  passed 8/8  complete 100%  errors/run 0.00  avg   6.7s
+web           A  passed 2/2  complete 100%  errors/run 0.00  avg  14.8s
+write         A  passed 8/14  complete  87%  errors/run 0.00  avg  41.3s
+xlsx          A  passed 5/8  complete  94%  errors/run 0.00  avg  22.3s

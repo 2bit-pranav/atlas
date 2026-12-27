@@ -3,25 +3,23 @@
 A skill is a folder with a `SKILL.md`. The model sees every enabled skill's
 `name` and `description` in its prompt, calls the `skills` tool to load the
 body when one applies, and then runs the skill's scripts with `run_skill(skill, script, args)`
-(agent/tools/skills_run.py): no shell, an argument list, the workspace as the folder.
+(agent/tools/run_skill.py): no shell, an argument list, the workspace as the folder.
 An output never replaces a file (`_shared.output_path` picks a free name).
 
 ```
 skills/
   _shared.py           friendly import errors, input and output paths, and the one
                        document-link resolver (`open_link`, `save_link`)
-  pdf/   SKILL.md  scripts/merge_pdf.py, split_pdf.py, pdf_to_docx.py
+  pdf/   SKILL.md  scripts/merge_pdf.py, split_pdf.py, rotate_pdf.py, pdf_to_docx.py
   docx/  SKILL.md  scripts/docx_to_pdf.py   (needs Word or LibreOffice)
   xlsx/  SKILL.md  scripts/combine_xlsx.py, xlsx_to_csv.py
   <installed>/  ...  .atlas-source.json                  (where it came from)
 ```
 
-Documents are *read* with Atlas's own tools (`read_pdf`, `read_docx`,
-`read_xlsx`), from what was parsed at upload; no skill is loaded to read.
-The bundled skills are for what reading is not: merging, splitting,
-converting and writing. Loading one adds its writing tools: `create_document`
-(Markdown in), `edit_docx` (a paragraph or cell by id), `set_cell`, and the pipelines
-`extract_table`, `write_summary`, `compare_documents` and `fill_template` (agent/tools/pipelines.py).
+Documents are *read* with Atlas's own `read_file`, from what was parsed at upload, and
+made with `create_file`; no skill is loaded for either. The bundled skills are for
+what those are not: merging, splitting, rotating and converting, each a script that
+writes a new file. Atlas does not change a document that exists (decisions.md, 2026-12-19).
 What a skill needs is listed on the Skills page with an install button.
 
 ## Writing one for a 2B model
@@ -39,7 +37,7 @@ What a skill needs is listed on the Skills page with an install button.
 - **Fail in one sentence.** `_shared.require()` turns a missing library into a
   short message. A traceback is what provokes the model to `pip install`.
 - **Take links with `_shared.save_link`.** `file://` and `http(s)://` are opened
-  by `open_link` for every caller, `read_pdf` and the backend's PDF import and
+  by `open_link` for every caller, `read_file` and the backend's PDF import and
   viewer included: checked for the file type and 100 MB, and refused when a link
   returns a web page instead.
 - **Resolve inputs with `_shared.resolve`, name outputs with `output_path` or
@@ -90,7 +88,8 @@ Switch a skill off instead of deleting it to keep it around; the switch is
 - **Stop ends the whole process tree** (and so does the 300 s timeout): a script
   must not rely on finishing its cleanup after a kill.
 - **Option names starting with `--out` are treated as written folders** by the
-  policy (`skills_run.path_args`). Name an output-folder option that way, or the
+  policy (`run_skill.path_args`). Name an output-folder option that way, or the
   policy will check it as a read.
-- `pdf2docx` brings in PyMuPDF, which is AGPL-3.0: replace it before Atlas is
-  distributed.
+- PyMuPDF is AGPL-3.0. `pdf2docx` brings it in, and `read_file` opens PDFs with it
+  (`agent/tools/reading/`): before Atlas is distributed as anything but
+  AGPL-compatible source, it needs a commercial licence or another PDF engine.

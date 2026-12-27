@@ -55,3 +55,38 @@ def test_a_hostile_header_is_refused_not_read(tmp_path: Path) -> None:
     (tmp_path / "not.gguf").write_bytes(b"PK\x03\x04")
     with pytest.raises(GGUFError):
         header(tmp_path / "not.gguf")
+
+
+def test_the_context_is_capped_at_the_setting_and_left_to_llama_cpp_to_fit(tmp_path: Path) -> None:
+    from agent.cli.launcher.services import context_args
+
+    model = _gguf(tmp_path / "q.gguf", {"general.architecture": "qwen35", "qwen35.context_length": 262144})
+    args = context_args(model, 32768)
+    assert "-c" not in args            # given -c, llama.cpp never shrinks it and the rest spills to shared memory
+    assert args[args.index("--override-kv") + 1] == "qwen35.context_length=int:32768"
+    assert args[args.index("--yarn-orig-ctx") + 1] == "262144"
+    # More than the model was trained on, or no header: exactly as asked.
+    assert context_args(_gguf(tmp_path / "s.gguf", {"general.architecture": "x", "x.context_length": 4096}),
+                        32768) == ["-c", "32768"]
+    assert context_args(tmp_path / "missing.gguf", 16384) == ["-c", "16384"]
+
+
+def test_images_go_to_the_cpu_when_the_projector_does_not_fit(tmp_path: Path) -> None:
+    from agent.cli.launcher.services import build_llamacpp_args, out_of_gpu_memory
+    from agent.config.settings import Settings
+
+    folder = tmp_path / "qwen"
+    folder.mkdir()
+    _gguf(folder / "Qwen.gguf", {"general.architecture": "qwen35", "qwen35.context_length": 262144})
+    _gguf(folder / "mmproj-F16.gguf", {"clip.has_vision_encoder": True})
+    s = Settings.model_validate({"model": {"dir": str(tmp_path), "name": "qwen"}})
+    on_gpu, on_cpu = build_llamacpp_args(s), build_llamacpp_args(s, projector_on_gpu=False)
+    assert "--mmproj" in on_gpu and "--no-mmproj-offload" not in on_gpu
+    assert "--no-mmproj-offload" in on_cpu
+    assert on_gpu[on_gpu.index("-ctk") + 1] == on_gpu[on_gpu.index("-ctv") + 1] == "q8_0"
+    s.model.flash_attention = False
+    assert "-ctv" not in build_llamacpp_args(s)       # llama.cpp refuses 8-bit values without it
+    # What llama.cpp b13360 printed when Qwen3.5-4B's projector did not fit (2026-12-18).
+    assert out_of_gpu_memory(["ggml_vulkan: Device memory allocation of size 672405504 failed.",
+                              "ggml_vulkan: vk::Device::allocateMemory: ErrorOutOfDeviceMemory"])
+    assert not out_of_gpu_memory(["load_model: loading model 'q.gguf'", "error: invalid argument: -fitt"])

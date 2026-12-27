@@ -1,11 +1,11 @@
-"""The chat tree (agent/store/chats.py): send, retry, edit, version switching
-and crash recovery."""
+"""The chat tree (agent/chats/store.py) and the chat operations on it (chats.py): send, retry,
+edit, version switching, delete, and crash recovery."""
 
 from __future__ import annotations
 
 import pytest
 
-from agent.store.chats import ChatStore, TreeError
+from agent.chats.store import ChatStore, TreeError
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def test_a_retry_is_a_sibling_and_becomes_selected(store) -> None:
     a = _turn(store, chat, "a", None)
     b1 = _turn(store, chat, "b", a)
     b2 = _turn(store, chat, "b-retry", a)
-    assert [t["id"] for t in store.siblings_of(b1)] == [b1, b2]
+    assert [t["id"] for t in store.versions_of(b1)] == [b1, b2]
     assert _texts(store, chat) == ["a", "b-retry"]
     store.select(b1)                                   # the "<" button
     assert _texts(store, chat) == ["a", "b"]
@@ -143,3 +143,41 @@ def test_a_file_read_then_edited_is_listed_as_made(store) -> None:
                       render=[{"kind": "tool", "name": "read_text", "args": {"path": "system.xml"}, "status": "success", "text": ""}],
                       stats={"files": [{"name": "system.xml", "size": 9, "change": "modified"}]})
     assert [f["name"] for f in store.recent_files()] == ["system.xml"]
+
+
+def test_an_imported_chat_keeps_its_taint(store) -> None:
+    chat = store.create_chat("from the web")["id"]
+    _turn(store, chat, "a", None)
+    store.mark_tainted(chat)
+    rows = store.export_rows(chat)
+    copy = store.import_rows(rows["chat"], rows["turns"])
+    assert store.is_tainted(copy) and _texts(store, copy) == ["a"]
+
+
+def test_chat_operations_say_why_they_cannot_be_done(tmp_path, store) -> None:
+    """Chats (agent/chats/chats.py): the server maps each kind to its status code."""
+    import asyncio
+
+    from helpers import settings_file
+
+    from agent.chats.chats import ChatError, Chats
+    from agent.config.settings import load_settings
+
+    chats = Chats(load_settings(settings_file(tmp_path)), store)
+    chat = store.create_chat()["id"]
+    first = chats.send(chat, "hello there", [], [])
+    assert store.get_chat(chat)["title"] == "hello there"
+    for call, kind in ((lambda: chats.send(chat, "again", [], []), "conflict"),             # the last did not finish
+                       (lambda: asyncio.run(chats.import_({"format": "zip"})), "invalid"),
+                       (lambda: chats.attachments(chat, [{"path": str(tmp_path / "settings.json")}], []), "invalid")):
+        with pytest.raises(ChatError) as caught:
+            call()
+        assert caught.value.kind == kind
+    store.finish_turn(first["id"], "completed", after_snap=None)
+    chats.send(chat, "next", [], [])
+    with pytest.raises(ChatError, match="only the last answer"):
+        chats.retry(store.get_turn(first["id"]))
+    workspace = chats.workspace(chat)
+    (workspace / "made.txt").write_text("x")
+    asyncio.run(chats.delete(chat))
+    assert store.get_chat(chat) is None and not workspace.exists()

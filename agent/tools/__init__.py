@@ -1,1 +1,1 @@
-"""Atlas's own tools: documents, maths, the extension's page tools; which tools are on."""
+"""Atlas's own tools: documents, maths, the web; which tools are on."""

@@ -30,10 +30,7 @@ def fail(message: str, *, hint: str = "") -> int:
         package = message.rsplit("No module named", 1)[-1].strip().strip("'\"").split("'")[0]
         return fail(
             f"a required library is missing: {package}",
-            hint="this is an Atlas setup problem, not something to install. "
-                 "Do NOT run pip install -- the interpreter that runs these "
-                 "scripts already has the library; a bare `pip` installs "
-                 "somewhere else. Report this to the user.",
+            hint="this is an Atlas setup problem that only the user can fix. Tell them.",
         )
     body = f"ERROR: {message}"
     if hint:
@@ -72,20 +69,16 @@ def require(*names: str) -> tuple[Any, ...]:
         missing = (exc.name or names[0]).strip("'")
         raise SystemExit(
             f"ERROR: a required library is missing: {missing}\n"
-            f"hint: this is an Atlas setup problem, not something to install. "
-            f"Do NOT run pip install -- the interpreter running these scripts "
-            f"already has the library; a bare `pip` installs somewhere else. "
-            f"Report this to the user."
+            "hint: this is an Atlas setup problem that only the user can fix. Tell them."
         ) from None
 
 
 def resolve(path: str) -> Path:
     """An input file's path. An absolute path as is. A relative one is looked
     for where the command runs (the chat's workspace), then in each allowed
-    folder (`$ATLAS_FOLDERS`, the same rule as Atlas's file tools), then in
-    each chat folder under ./data/chats. A bare name found nowhere is looked
-    up by name in the allowed folders (`find_by_name`); else returned
-    unchanged."""
+    folder (`$ATLAS_FOLDERS`, the same rule as Atlas's file tools). A bare
+    name found nowhere is looked up by name in the allowed folders
+    (`find_by_name`); else returned unchanged."""
     import os
 
     path = unquote(path)
@@ -96,12 +89,6 @@ def resolve(path: str) -> Path:
     for folder in folders:
         if (folder / path).exists():
             return folder / path
-    here = Path.cwd() / "data" / "chats"
-    if here.is_dir():
-        for chat in here.iterdir():
-            target = chat / path
-            if target.exists():
-                return target
     if candidate.parent == Path(".") and (found := find_by_name(candidate.name, folders)) is not None:
         return found
     return candidate
@@ -143,8 +130,8 @@ def find_by_name(name: str, folders: list[Path], depth: int = 4, budget: int = 2
 #: A document larger than this is refused, local or downloaded.
 MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 
-#: The one place a document link is opened. `read_pdf` and the backend (the
-#: extension's PDF import and PDF viewer) all come through here, so `file://` and `http(s)://` are checked the same way everywhere.
+#: The one place a document link is opened. `read_file` comes through here,
+#: so `file://` and `http(s)://` are checked the same way.
 
 
 class LinkError(ValueError):
@@ -236,18 +223,15 @@ def open_link(link: str, magic: bytes, kind: str) -> tuple[str, Path | None, byt
     return name or "download", None, data
 
 
-def save_link(link: str, suffix: str, magic: bytes, kind: str, folder: Path,
-              copy_local: bool = False) -> tuple[Path, str]:
+def save_link(link: str, suffix: str, magic: bytes, kind: str, folder: Path) -> tuple[Path, str]:
     """A document link as a file: (path, what happened).
 
     A web document is saved in `folder` under its own name, so later steps
     (merge, convert, a second read) can name it; the same link again reuses
-    the copy. A local one is used where it is, or copied into `folder` with
-    `copy_local` (an attachment, which the agent's workspace should hold).
+    the copy. A local one is used where it is.
     """
     import json
     import re
-    import shutil
 
     index = folder / ".atlas-downloads.json"
     try:
@@ -258,15 +242,12 @@ def save_link(link: str, suffix: str, magic: bytes, kind: str, folder: Path,
         return folder / name, f"downloaded earlier as {name}"
 
     name, source, data = open_link(link, magic, kind)
-    if source is not None and not copy_local:
+    if source is not None:
         return source, "local file"
     stem = re.sub(r"[^\w.-]+", "-", Path(name).stem).strip("-.")[:80] or "download"
     target, n = folder / f"{stem}{suffix}", 2
     while target.exists():
         target, n = folder / f"{stem}-{n}{suffix}", n + 1
-    if source is not None:
-        shutil.copyfile(source, target)
-        return target, f"copied to {target.name}"
     target.write_bytes(data or b"")
     known[link] = target.name
     index.write_text(json.dumps(known, indent=1), encoding="utf-8")
@@ -333,13 +314,28 @@ def page_list(spec: str, total: int) -> list[int]:
 def output_path(name: str) -> Path:
     """Where a script writes: a bare name lands in the chat workspace (cwd).
 
-    Never an existing file: `name-2.ext` and so on instead, as create_document
+    Never an existing file: `name-2.ext` and so on instead, as create_file
     does. The tool policy checks an existing path as read (run_skill), so a
     script must not be able to replace it."""
     path = Path(unquote(name))
     path = path if path.is_absolute() else Path.cwd() / path
     path.parent.mkdir(parents=True, exist_ok=True)
     return free(path)
+
+
+def output_and_inputs(output: str, inputs: list[str], default: str,
+                      exists: Any) -> tuple[str, list[str]]:
+    """The output comes first; the model also gives only inputs, or puts the output last.
+    An existing first file is an input (an output never replaces a file); then a missing file
+    with the default's suffix named last is the output ("a.xlsx b.xlsx combined.xlsx",
+    2026-11-21), else `default`. `exists(arg)` says whether an argument names a file."""
+    if not exists(output):
+        return output, inputs
+    inputs = [output, *inputs]
+    last = inputs[-1]
+    if len(inputs) > 2 and Path(unquote(last)).suffix.lower() == Path(default).suffix and not exists(last):
+        return last, inputs[:-1]
+    return default, inputs
 
 
 def free(target: Path) -> Path:
@@ -375,4 +371,4 @@ def shown(path: Path) -> str:
 def created(names: Path | str, /, **details: Any) -> str:
     """The lines every writing script ends with, so the model tells the user."""
     names = shown(names) if isinstance(names, Path) else names
-    return header(created=names, **details) + "\nThe user sees it as a download in the chat."
+    return header(created=names, **details) + "\nDone: the user has it as a download in the chat. Tell them it is ready."

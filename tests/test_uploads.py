@@ -19,7 +19,7 @@ def client(tmp_path):
     c.chat = c.post("/api/chats", json={"title": ""}).json()["id"]
     c.workspace = tmp_path / "data" / "chats" / c.chat
     yield c
-    app.state.atlas.close()
+    app.state.backend.close()
 
 
 def _upload(client, name: str, data: bytes = b"x"):
@@ -105,8 +105,8 @@ def test_a_message_can_only_attach_files_of_its_own_chat(client, tmp_path) -> No
     secret.write_bytes(b"not yours")
     other = client.post("/api/chats", json={"title": ""}).json()["id"]
     theirs = client.post(f"/api/chats/{other}/files", files={"file": ("theirs.txt", b"x")}).json()
-    url = f"/api/chats/{client.chat}/messages"
-    for path in (str(secret), "../../pairing-token", theirs["path"], "missing.txt"):
+    url = f"/api/chats/{client.chat}/turns"
+    for path in (str(secret), "../../atlas.db", theirs["path"], "missing.txt"):
         r = client.post(url, json={"text": "look", "files": [{"name": "private.png", "path": path}]})
         assert r.status_code == 422 and "not a file of this chat" in r.text, path
     assert client.get(f"/api/chats/{client.chat}").json()["turns"] == []      # nothing was sent
@@ -120,25 +120,50 @@ def test_a_message_can_only_attach_files_of_its_own_chat(client, tmp_path) -> No
     assert turn["files"][0]["path"] == mine["path"] and "path" not in turn["refs"][0]
 
 
-def test_bytes_from_the_side_panel_mark_the_chat_as_outside_content(client, tmp_path) -> None:
-    def tainted() -> bool:
-        return bool(client.get(f"/api/chats/{client.chat}").json().get("tainted"))
+def test_a_folder_downloads_as_one_zip_and_never_one_outside_the_chat(client) -> None:
+    """Several files a run made in one folder: one chip, one zip."""
+    import io
+    import zipfile
 
-    _upload(client, "mine.txt")
-    assert not tainted()                                    # a file picked in the web UI is the user's own
-    token = (tmp_path / "data" / "pairing-token").read_text(encoding="utf-8").strip()
-    panel = {"Origin": "chrome-extension://abc", "Authorization": f"Bearer {token}"}
-    r = client.post(f"/api/chats/{client.chat}/files", files={"file": ("shot.jpg", b"x")}, headers=panel)
-    assert r.status_code == 200 and tainted()
+    folder = client.workspace / "edited"
+    folder.mkdir(parents=True)
+    (folder / "a.pdf").write_bytes(b"%PDF-a")
+    (folder / "b.pdf").write_bytes(b"%PDF-b")
+    (folder / ".atlas-tmp.pdf").write_bytes(b"half-written")
+    r = client.get(f"/api/chats/{client.chat}/files/edited?download=1")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert 'filename="edited.zip"' in r.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert sorted(z.namelist()) == ["edited/a.pdf", "edited/b.pdf"] and z.read("edited/a.pdf") == b"%PDF-a"
+    assert client.get(f"/api/chats/{client.chat}/files/..%2F..?download=1").status_code in (400, 404)
+    assert client.get(f"/api/chats/{client.chat}/files/nothing?download=1").status_code == 404
 
 
-def test_importing_atlas_own_data_as_a_pdf_is_refused(client, tmp_path) -> None:
-    data = tmp_path / "data"
-    (data / "leak.pdf").write_bytes(b"%PDF-1.4 pretend")
-    r = client.post(f"/api/chats/{client.chat}/files/import", json={"url": (data / "leak.pdf").as_uri()})
-    assert r.status_code == 422 and "Atlas's own data" in r.text
-    mine = tmp_path / "paper.pdf"
-    mine.write_bytes(b"%PDF-1.4 mine")
-    r = client.post(f"/api/chats/{client.chat}/files/import", json={"url": mine.as_uri()})
-    assert r.status_code == 200 and r.json()["name"] == "paper.pdf"
-    assert not client.get(f"/api/chats/{client.chat}").json().get("tainted")   # a local file is not outside content
+def test_a_turns_new_and_changed_files_get_chips_and_there_is_no_undo(client) -> None:
+    """Files a run made or changed are listed for download; Atlas does not edit files, so there is no Undo
+    (decisions.md, 2026-12-19)."""
+    from server.workspace import _changed, _scan
+
+    client.workspace.mkdir(parents=True, exist_ok=True)
+    notes = client.workspace / "notes.md"
+    notes.write_text("before the turn")
+    before = _scan(client.workspace)
+    notes.write_text("changed by a script, longer")
+    (client.workspace / "made.txt").write_text("new")
+    files = _changed(before, _scan(client.workspace), client.workspace)
+    assert {f["name"]: f["change"] for f in files} == {"notes.md": "modified", "made.txt": "created"}
+    assert all("undo" not in f for f in files)
+    assert client.post(f"/api/chats/{client.chat}/undo", json={"name": "notes.md", "turn": "t1"}).status_code in (404, 405)
+
+
+def test_each_turn_gets_the_context_llama_server_actually_gave(client, monkeypatch) -> None:
+    """The launcher lets llama.cpp fit the context down to the GPU (launcher/services.py): a window
+    larger than what it holds would send requests it refuses."""
+    state = client.app.state.backend
+    asked = state.settings.model.context_size
+    monkeypatch.setattr(state, "_served", lambda: {"default_generation_settings": {"n_ctx": 15872}, "modalities": {}})
+    served = state.served_settings()
+    assert served.model.context_size == 15872 and served.context.window == min(state.settings.context.window, 15872)
+    assert state.settings.model.context_size == asked                     # never saved, never changed in place
+    monkeypatch.setattr(state, "_served", lambda: {})                     # still loading: as configured
+    assert state.served_settings() is state.settings

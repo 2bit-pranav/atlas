@@ -1,4 +1,4 @@
-"""A question asked by code (agent/runtime/model_call.py): Stop, the limits and the trace hold for it too."""
+"""A question asked by code (agent/model/call.py): Stop, the limits and the trace hold for it too."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pytest
 
 from agent.config.settings import LimitsSettings
-from agent.runtime import model_call
-from agent.runtime.model_call import ModelCall, ModelCallError, Stopped
+from agent.model import call as model_call
+from agent.model.call import ModelCall, ModelCallError, Stopped
 from agent.safety.limits import RunLimits
 
 SETTINGS = SimpleNamespace(model=SimpleNamespace(name="m"), ports=SimpleNamespace(llama=1))

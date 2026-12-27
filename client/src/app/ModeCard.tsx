@@ -1,6 +1,6 @@
 /**
  * The sidebar's footer: the running model and the access mode. Mode is
- * global and read when each message starts, so a switch never changes a task
+ * global and read when each message starts, so a switch never changes a run
  * already running. Raising it to Work asks first; lowering never does.
  */
 

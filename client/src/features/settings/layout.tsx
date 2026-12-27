@@ -1,14 +1,5 @@
 import { cn } from "@/lib/cn"
 
-export function SectionHead({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="mb-2 mt-2">
-      <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-    </div>
-  )
-}
-
 export function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-6">

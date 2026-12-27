@@ -16,9 +16,9 @@ import pytest
 from helpers import settings_file
 from strands.models import Model
 
+from agent.chats.snapshots import Snapshots
 from agent.config.settings import load_settings
-from agent.runtime.factory import build_agent
-from agent.store.snapshots import SessionManager
+from agent.harness.build import build_agent
 
 
 class ScriptedModel(Model):
@@ -64,13 +64,22 @@ def _agent(settings, chat: str = "c1", **kw):
 def test_the_four_switches_keep_memory_and_its_tools_out(settings) -> None:
     names = set(_agent(settings).tool_names)
     assert not names & {"retrieve_context", "strands_manage_background_task", "todo_write", "memory"}
-    assert "run_skill" in names and "shell" not in names        # the shell is off by default
+    assert "run_skill" in names and "shell" not in names        # no harness built-in tools
+
+
+def test_one_reader_one_creator_no_editor_and_no_near_twins(settings) -> None:
+    """Five readers, two writers and four editors were near-twins to choose between (2026-11-26, 2026-12-17);
+    files that exist are not changed (2026-12-19)."""
+    names = set(_agent(settings).tool_names)
+    assert {"read_file", "create_file"} <= names
+    assert not names & {"read", "write", "edit", "edit_file", "read_text", "read_image", "read_pdf", "read_docx", "read_xlsx",
+                        "create_document", "edit_text", "edit_docx", "edit_xlsx", "replace_in_doc"}
 
 
 def test_the_hook_events_have_the_fields_atlas_sets() -> None:
     from strands.hooks.events import AfterInvocationEvent, BeforeModelCallEvent, BeforeToolCallEvent
 
-    assert "resume" in AfterInvocationEvent.__dataclass_fields__            # done_check, tool_recovery
+    assert "resume" in AfterInvocationEvent.__dataclass_fields__            # done_check, tool_failures
     assert "cancel" in BeforeModelCallEvent.__dataclass_fields__            # limits
     assert {"cancel_tool", "selected_tool", "tool_use"} <= set(BeforeToolCallEvent.__dataclass_fields__)  # policy
 
@@ -93,7 +102,7 @@ def test_the_cancel_signal_is_a_threading_event_cleared_after_a_turn(settings) -
 
 
 def test_no_latest_snapshot_and_the_prompt_is_set_again_after_a_restore(settings, tmp_path) -> None:
-    session = SessionManager(settings, "c1")
+    session = Snapshots(settings, "c1")
     manager = session.manager()
     agent = _agent(settings, session_manager=manager)
     agent("hi")

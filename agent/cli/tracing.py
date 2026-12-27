@@ -1,4 +1,4 @@
-"""`atlas trace` and `atlas replay`: what a run did, from its trace (agent/common/trace.py)."""
+"""`atlas trace` and `atlas replay`: what a run did, from its trace (agent/chats/trace.py)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from agent.common import trace
+from agent.chats import trace
 
 
 def _brief(value: Any, limit: int = 120) -> str:
@@ -33,8 +33,6 @@ def summary(records: list[dict[str, Any]]) -> list[str]:
     status = end["status"] if end else "no end recorded (still running, or the backend stopped)"
     out.append(f"run {start.get('run', '?')} · {when} · {start.get('model', '?')} · thinking "
                f"{'on' if start.get('thinking') else 'off'} · {start.get('mode', '?')} mode · {status}{took}")
-    if start.get("page"):
-        out.append(f"  page    {start['page']}")
     for r in records:
         kind = r.get("type")
         if kind == "model_request":

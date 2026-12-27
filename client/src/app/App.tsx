@@ -9,8 +9,8 @@ import { Sidebar } from "@/app/Sidebar"
 import { SettingsPage } from "@/features/settings/SettingsPage"
 import { SkillsPage } from "@/features/skills/SkillsPage"
 import { McpPage } from "@/features/mcp/McpPage"
-import { ExtensionPage } from "@/features/extension-page/ExtensionPage"
 import { ChatRoute } from "@/app/ChatRoute"
+import { CompactionToast } from "@/features/chat/CompactionToast"
 import { DeleteDialog } from "@/app/DeleteChatDialog"
 import { useFavicon } from "@/app/favicon"
 
@@ -147,13 +147,13 @@ export function App() {
               <Route path="/settings/:section" element={<SettingsPage />} />
               <Route path="/skills" element={<SkillsPage />} />
               <Route path="/mcp" element={<McpPage />} />
-              <Route path="/extension" element={<ExtensionPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
         )}
       </main>
 
+      <CompactionToast />
       <DeleteDialog chat={deleting} onClose={() => setDeleting(null)} onConfirm={async (chat) => {
         setDeleting(null)
         await atlas.deleteChat(chat.id)

@@ -58,7 +58,7 @@ def main() -> int:
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         converter.convert(str(out), pages=pages)
     converter.close()
-    print(created(out, pages=len(pages), note="layout is rebuilt, so check complex pages"))
+    print(created(out, pages=len(pages), note="the layout is rebuilt; complex pages can look different"))
     return 0
 
 

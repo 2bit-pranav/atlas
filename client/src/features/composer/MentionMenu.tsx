@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { FileText, Plug, Sparkles, Wrench } from "lucide-react"
 
 import * as api from "@/api/client"
-import { useAtlas } from "@/state/store"
+import { atlas, useAtlas } from "@/state/store"
 import type { ChatFile, WorkspaceFile } from "@/api/types"
 import { cn } from "@/lib/cn"
 
@@ -35,8 +35,10 @@ export function useMentionables(chatId: string | null, active: boolean): Mention
   const settings = useAtlas((s) => s.settings)
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   useEffect(() => {
-    if (!active || !chatId) return
-    api.listWorkspace(chatId).then(setFiles).catch(() => setFiles([]))
+    if (!active) return
+    // Skills and MCP servers change on their own pages; read them fresh each time the menu opens.
+    void atlas.refreshSettings()
+    if (chatId) api.listChatFiles(chatId).then(setFiles).catch(() => setFiles([]))
   }, [active, chatId])
 
   return useMemo(() => {
@@ -44,7 +46,7 @@ export function useMentionables(chatId: string | null, active: boolean): Mention
     for (const f of files)
       out.push({ kind: "file", name: f.name,
                  file: { name: f.name, path: (f as WorkspaceFile & { path: string }).path, size: f.size, type: f.type } })
-    for (const t of [...(settings?.tools.builtin_tools ?? []), ...(settings?.tools.atlas_tools ?? [])])
+    for (const t of settings?.tools.atlas_tools ?? [])
       out.push({ kind: "tool", name: t, detail: "built in" })
     for (const s of settings?.skills ?? [])
       if (s.enabled) out.push({ kind: "skill", name: s.folder, detail: s.description })

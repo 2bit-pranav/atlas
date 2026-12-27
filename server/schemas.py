@@ -10,23 +10,6 @@ from pydantic import BaseModel, Field
 
 class CreateChat(BaseModel):
     title: str = ""
-    #: `web`, or `extension` for a chat started in the browser side panel.
-    source: str = "web"
-    page_url: str = ""
-    page_title: str = ""
-
-
-class Page(BaseModel):
-    """The tab a side-panel message is about. Its presence turns on the page tools.
-
-    `content` is the page itself, read in the browser (a Google file's text, an
-    article, or the accessibility tree), sent so the model needs no tool call to
-    read it; `kind` says which (`agent/prompt/page.py`)."""
-
-    url: str = ""
-    title: str = ""
-    content: str = Field(default="", max_length=600_000)
-    kind: str = Field(default="", max_length=40)
 
 
 class RenameChat(BaseModel):
@@ -39,12 +22,10 @@ class SendMessage(BaseModel):
     #: Quoted passages {"file", "path", "quote"}: the former preview panel made them; older turns keep them.
     refs: list[dict[str, Any]] = Field(default_factory=list)
     thinking: bool | None = None
-    page: Page | None = None
 
 
 class RetryTurn(BaseModel):
     thinking: bool | None = None
-    page: Page | None = None
 
 
 class EditTurn(BaseModel):
@@ -52,7 +33,6 @@ class EditTurn(BaseModel):
     files: list[dict[str, Any]] | None = None
     refs: list[dict[str, Any]] | None = None
     thinking: bool | None = None
-    page: Page | None = None
 
 
 class SelectTurn(BaseModel):
@@ -64,38 +44,4 @@ class Answer(BaseModel):
     scope: Literal["once", "chat"] = "once"
 
 
-class ProfileBody(BaseModel):
-    text: str
-
-
-class MomentsBody(BaseModel):
-    #: The video as the panel read it (`youtube.ts`): description and transcript in `content`.
-    page: Page
-
-
-class FillBody(BaseModel):
-    #: [{id, label, type, options?, required?}]; never the fields' contents.
-    fields: list[dict[str, Any]]
-    title: str = ""
-
-
-class ImportFile(BaseModel):
-    url: str
-
-
-class TableBody(BaseModel):
-    rows: list[list[str]]
-    title: str = ""
-    url: str = ""
-    format: str = "xlsx"
-    #: Where to save; the extension's setting. Default: Downloads/Atlas.
-    folder: str = ""
-
-
-class CallResult(BaseModel):
-    """What the client did for a client call: anything, or `error`."""
-
-    model_config = {"extra": "allow"}
-
-
-__all__ = ["Answer", "CallResult", "CreateChat", "EditTurn", "FillBody", "ImportFile", "Page", "ProfileBody", "RenameChat", "RetryTurn", "SelectTurn", "SendMessage", "TableBody"]
+__all__ = ["Answer", "CreateChat", "EditTurn", "RenameChat", "RetryTurn", "SelectTurn", "SendMessage"]

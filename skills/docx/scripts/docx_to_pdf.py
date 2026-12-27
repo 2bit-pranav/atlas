@@ -76,7 +76,7 @@ def main() -> int:
             return 0
         errors.append(error)
     return fail("; ".join(errors),
-                hint=f'read it with read_docx.py "{src.name}", then call create_document with path '
+                hint=f'read it with read_file(path="{src.name}"), then call create_file with path '
                      f'"{out.name}" and that Markdown (keeps text, tables and images, not the exact layout). '
                      "Tell the user an exact conversion needs Word or LibreOffice.")
 

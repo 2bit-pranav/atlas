@@ -1,28 +1,28 @@
-"""A file into ordered blocks: what the read tools fetch and the edit tools address.
+"""A file into ordered blocks: what the read tools fetch, by ids a tool that writes can use.
 
 A block is a dict: `id`, `kind` (heading, para, table, image, rows), `text`,
 `page` (PDFs), `section` (the numbered outline path, docx). Ids per format:
 
-    pdf    p27.3          page 27, block 3 (PDFs are rebuilt, never edited in place)
-    docx   b12, t1        body paragraph 12, table 1 (a cell is t1.r3.c3)
+    pdf    p27.3          page 27, block 3 of what was read; nothing in the file itself
+    docx   b12, t1        the file's 12th body paragraph, 1st table (a cell is t1.r3.c3)
     xlsx   Mar!A1:C51     a run of rows, the header repeated in each block
 
 Images are saved under the entry's folder and printed as
-`![caption](asset:<sha12>/<file>)`, which `create_document` resolves for a
+`![caption](asset:<sha12>/<file>)`, which `create_file` resolves for a
 chat that owns the file (store.py), so nothing is written beside the user's
 file and no `.data` path is shown to the model.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from agent.ingest import ocr
+from agent.ingest.pdf_tables import page_parts
 
-#: Bumped when blocks change shape, so stored entries are parsed again.
-PARSER = 1
+#: Bumped for a type when its blocks change shape, so its stored entries are parsed again.
+PARSER = {"pdf": 2, "docx": 2, "xlsx": 1}
 #: A paragraph longer than this is split at line ends.
 MAX_BLOCK = 1200
 #: Images smaller than this on both sides are icons and rules, not figures.
@@ -48,6 +48,17 @@ def _split(text: str) -> list[str]:
         if para:
             out.append(para)
     return out
+
+
+def _table_blocks(rows: list[list[str]]) -> list[str]:
+    """A table as blocks a search can show: a long one by rows, each piece under the header."""
+    out, start, size = [], 1, 0
+    for i, row in enumerate(rows[1:], 1):
+        size += sum(len(c) + 3 for c in row)
+        if size > MAX_BLOCK and i > start:
+            out.append(table_markdown([rows[0], *rows[start:i]]))
+            start, size = i, sum(len(c) + 3 for c in row)
+    return [*out, table_markdown([rows[0], *rows[start:]])]
 
 
 def image_line(sha: str, name: str, caption: str) -> str:
@@ -85,8 +96,11 @@ def pdf_page(doc: Any, index: int, sha: str, assets: Path, budget: list[int]) ->
     n = index + 1
     if ocr.is_scanned(page, text):
         return "scan", []
-    blocks = [{"id": f"p{n}.{i}", "kind": "para", "text": t, "page": n}
-              for i, t in enumerate(_split(text), 1)]
+    blocks: list[Block] = []
+    for part in page_parts(page):
+        found = ([{"kind": "para", "text": t} for t in _split(part)] if isinstance(part, str)
+                 else [{"kind": "table", "text": t, "more": k > 0} for k, t in enumerate(_table_blocks(part))])
+        blocks += [{"id": f"p{n}.{i}", "page": n, **b} for i, b in enumerate(found, len(blocks) + 1)]
     blocks += _pdf_images(page, n, sha, assets, budget, len(blocks))
     big = any(share >= ocr.PICTURE_MIN_AREA for _, _, share in ocr.pictures(page))
     if not blocks:
@@ -133,91 +147,12 @@ def _pdf_images(page: Any, n: int, sha: str, assets: Path, budget: list[int], st
     return out
 
 
-# ------------------------------------------------------------------- docx --
-
-
-BLIP = "{http://schemas.openxmlformats.org/drawingml/2006/main}blip"
-EMBED = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
-
-
-def _body(document: Any) -> Iterator[tuple[str, Any]]:
-    """Paragraphs and tables in document order (python-docx lists them apart)."""
-    from docx.table import Table
-    from docx.text.paragraph import Paragraph
-
-    for child in document.element.body.iterchildren():
-        if child.tag.endswith("}p"):
-            yield "p", Paragraph(child, document)
-        elif child.tag.endswith("}tbl"):
-            yield "t", Table(child, document)
-
-
-def _level(paragraph: Any) -> int:
-    """A heading's level (Heading 2 is 2), or 0. A Title is the document's name, not a section."""
-    name = (paragraph.style.name or "") if paragraph.style is not None else ""
-    if name.startswith("Heading "):
-        try:
-            return max(1, int(name.split()[1]))
-        except ValueError:
-            return 0
-    return 0
-
-
 def table_markdown(rows: list[list[str]]) -> str:
     width = max((len(r) for r in rows), default=0)
     rows = [r + [""] * (width - len(r)) for r in rows]
     head, *rest = rows
     lines = ["| " + " | ".join(head) + " |", "|" + "|".join(["---"] * width) + "|"]
     return "\n".join(lines + ["| " + " | ".join(r) + " |" for r in rest])
-
-
-def docx_blocks(path: Path, sha: str, assets: Path) -> tuple[list[Block], list[dict[str, Any]]]:
-    """(blocks, outline). Paragraph ids count every body paragraph, empty ones
-    too, so `b12` is the 12th `w:p` in the body: what an in-place edit finds."""
-    import docx
-
-    document = docx.Document(str(path))
-    blocks: list[Block] = []
-    outline: list[dict[str, Any]] = []
-    counters: list[int] = []
-    section = ""
-    p_no = t_no = images = 0
-    for kind, item in _body(document):
-        if kind == "t":
-            t_no += 1
-            rows = [[c.text.strip().replace("\n", " ") for c in row.cells] for row in item.rows]
-            if rows:
-                blocks.append({"id": f"t{t_no}", "kind": "table", "section": section,
-                               "text": table_markdown(rows), "rows": len(rows), "cols": max(map(len, rows))})
-            continue
-        p_no += 1
-        text = item.text.strip()
-        level = _level(item) if text else 0
-        if text and item.style is not None and item.style.name == "Title":
-            blocks.append({"id": f"b{p_no}", "kind": "heading", "level": 1, "section": "", "text": text})
-        elif level:
-            counters = (counters + [0] * level)[:level]
-            counters[-1] += 1
-            section = ".".join(map(str, counters))
-            outline.append({"section": section, "title": text, "block": f"b{p_no}"})
-            blocks.append({"id": f"b{p_no}", "kind": "heading", "level": level, "section": section, "text": text})
-        elif text:
-            blocks.append({"id": f"b{p_no}", "kind": "para", "section": section, "text": text})
-        for blip in item._p.iter(BLIP):
-            if images >= MAX_IMAGES:
-                break
-            rid = blip.get(EMBED)
-            part = document.part.related_parts.get(rid) if rid else None
-            ext = Path(getattr(part, "partname", "x.png")).suffix.lower() if part is not None else ""
-            if part is None or ext not in (".png", ".jpg", ".jpeg", ".gif", ".bmp") or not part.blob:
-                continue  # EMF/WMF: a rewritten document may not draw them
-            images += 1
-            name = f"image{images}{ext}"
-            assets.mkdir(parents=True, exist_ok=True)
-            (assets / name).write_bytes(part.blob)
-            blocks.append({"id": f"b{p_no}.img{images}", "kind": "image", "section": section,
-                           "text": image_line(sha, name, f"image {images}")})
-    return blocks, outline
 
 
 # ------------------------------------------------------------------- xlsx --

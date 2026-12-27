@@ -1,0 +1,289 @@
+"""The permission grid (agent/safety/permissions.py) through the policy: where a call
+works, what it does, and whether it runs, asks or is refused, in each mode."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from helpers import Asked, mcp_tool
+
+from agent.safety.floor import AtlasFiles
+from agent.safety.policy import ToolPolicy
+from agent.safety.scope import Scope
+from agent.safety.taint import Taint
+from agent.tools.files import recycle
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """A user's home with an allowed folder, Atlas's data folder and a chat workspace."""
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    for sub in ("Docs", "Downloads", ".data/chats/c1", "atlas"):
+        (tmp_path / sub).mkdir(parents=True)
+    (tmp_path / "Docs" / "notes.txt").write_text("keep")
+    return tmp_path
+
+
+def _policy(home: Path, mode: str = "ask", answer: str = "allowed", tainted: bool = False) -> tuple[ToolPolicy, Asked]:
+    asked = Asked(answer)
+    # As the factory builds it: the skills folder readable, this chat's workspace named.
+    workspace = home / ".data" / "chats" / "c1"
+    scope = Scope(workspace, folders=[home / "Docs"], readable=[home / "atlas" / "skills"],
+                  protected=AtlasFiles(root=home / "atlas", data=home / ".data", mcp_config=home / "atlas" / "mcp.json",
+                                      venv=home / "atlas" / ".venv", skills=home / "atlas" / "skills",
+                                      workspace=workspace))
+    return ToolPolicy(scope, approver=asked, mode=mode, taint=Taint(tainted)), asked
+
+
+def _call(policy: ToolPolicy, name: str, args: dict, tool=None) -> str | bool:
+    event = SimpleNamespace(tool_use={"name": name, "toolUseId": "t", "input": args},
+                            selected_tool=tool or SimpleNamespace(tool_name=name), cancel_tool=False)
+    asyncio.run(policy._before_tool(event))
+    return event.cancel_tool
+
+
+@pytest.mark.parametrize("mode, where, action, expected", [
+    ("ask", "Docs/notes.txt", "read_file", "run"),
+    ("ask", "Docs/new.docx", "create_file", "run"),
+    ("ask", "Docs/notes.txt", "move_file", "ask"),
+    ("ask", "Docs/notes.txt", "delete_file", "ask"),
+    ("ask", ".data/chats/c1/out.txt", "delete_file", "run"),
+    ("ask", "Elsewhere/x.txt", "read_file", "ask"),
+    ("ask", "Elsewhere/x.txt", "create_file", "ask"),
+    ("look", "Docs/notes.txt", "read_file", "run"),
+    ("look", "Docs/new.docx", "create_file", "refuse"),
+    ("look", "Docs/notes.txt", "move_file", "refuse"),
+    ("work", "Docs/notes.txt", "move_file", "run"),
+    ("work", "Docs/notes.txt", "delete_file", "ask"),
+    ("work", "Elsewhere/x.txt", "move_file", "ask"),
+])
+def test_the_grid(home, mode, where, action, expected) -> None:
+    policy, asked = _policy(home, mode=mode, answer="denied")
+    args = {"path": (home / where).as_posix(), "content": "x", "destination": (home / where).with_name("moved.txt").as_posix()}
+    refused = _call(policy, action, args)
+    got = "ask" if asked.calls else "refuse" if refused else "run"
+    assert got == expected, (mode, where, action, refused)
+
+
+def test_system_folders_are_read_with_a_card_and_never_changed(home) -> None:
+    policy, asked = _policy(home)
+    assert "system folder" in _call(policy, "move_file", {"path": "C:/Windows/win.ini", "destination": "C:/Windows/x.ini"})
+    assert asked.calls == []
+    _call(policy, "read_file", {"path": "C:/Windows/win.ini"})
+    assert asked.calls and asked.calls[0][1]["action"] == "read"
+
+
+def test_atlas_itself_is_the_floor_in_every_mode(home) -> None:
+    for mode in ("look", "ask", "work"):
+        policy, asked = _policy(home, mode=mode)
+        assert "Atlas" in _call(policy, "delete_file", {"path": (home / ".data" / "atlas.db").as_posix()})
+        assert "Atlas" in _call(policy, "delete_file", {"path": (home / "atlas" / "settings.json").as_posix()})
+        assert asked.calls == []
+
+
+def test_one_allow_covers_the_same_action_in_the_same_folder_not_more(home) -> None:
+    policy, asked = _policy(home)
+    notes = (home / "Docs" / "notes.txt").as_posix()
+    assert _call(policy, "move_file", {"path": notes, "destination": (home / "Docs" / "a.txt").as_posix()}) is False
+    assert _call(policy, "move_file", {"path": notes, "destination": (home / "Docs" / "b.txt").as_posix()}) is False
+    assert len(asked.calls) == 1                                   # the change was allowed for this turn
+    _call(policy, "delete_file", {"path": notes})
+    assert len(asked.calls) == 2 and asked.calls[-1][1]["action"] == "delete"   # a change grant is not a delete grant
+
+
+def test_outside_content_makes_changes_ask_even_in_work_mode(home) -> None:
+    policy, asked = _policy(home, mode="work", answer="denied", tainted=True)
+    refused = _call(policy, "move_file", {"path": (home / "Docs" / "notes.txt").as_posix(),
+                                          "destination": (home / "Docs" / "a.txt").as_posix()})
+    assert refused and asked.calls[-1][0] == "page"
+    assert _call(policy, "read_file", {"path": (home / "Docs" / "notes.txt").as_posix()}) is False
+
+
+def test_outside_content_leaves_atlass_own_workspace_alone(home) -> None:
+    """A file Atlas made in its workspace asked before it could delete it (2026-12-20)."""
+    policy, asked = _policy(home, mode="ask", answer="denied", tainted=True)
+    assert _call(policy, "delete_file", {"path": (home / ".data" / "chats" / "c1" / "draft.md").as_posix()}) is False
+    assert asked.calls == []
+
+
+def test_a_tool_set_to_ask_does_not_ask_inside_the_workspace(home) -> None:
+    policy, asked = _policy(home, answer="denied")
+    policy.sensitive = lambda name: name == "delete_file"
+    assert _call(policy, "delete_file", {"path": (home / ".data" / "chats" / "c1" / "draft.pdf").as_posix()}) is False
+    assert asked.calls == []
+    assert _call(policy, "delete_file", {"path": (home / "Docs" / "notes.txt").as_posix()})
+    assert asked.calls[-1][0] == "access"                 # outside it the grid's card still comes first
+
+
+def test_mcp_tools_by_their_servers_labels(home) -> None:
+    policy, asked = _policy(home, answer="denied")
+    path = (home / "Docs" / "notes.txt").as_posix()
+    assert _call(policy, "list_directory", {"path": path}, mcp_tool("list_directory", read_only=True)) is False
+    assert asked.calls == []
+    assert _call(policy, "move_file", {"source": path}, mcp_tool("move_file"))   # unlabelled: may change it
+    assert asked.calls[-1][1]["action"] == "change"
+
+
+def test_allow_for_this_chat_carries_to_the_next_turn_until_outside_content(home) -> None:
+    grants: list = []
+    notes = {"path": (home / "Docs" / "notes.txt").as_posix(), "destination": (home / "Docs" / "a.txt").as_posix()}
+    asked = Asked("allowed_chat")
+    first = ToolPolicy(_policy(home)[0].scope, approver=asked, chat_grants=grants)
+    assert _call(first, "move_file", notes) is False and len(asked.calls) == 1 and asked.calls[0][1]["chat"]
+    later = ToolPolicy(first.scope, approver=asked, chat_grants=grants)       # the next turn, same chat
+    assert _call(later, "move_file", notes) is False and len(asked.calls) == 1
+    tainted = ToolPolicy(first.scope, approver=Asked("denied"), chat_grants=grants, taint=Taint(True))
+    assert _call(tainted, "move_file", notes)                                     # outside content: asks again
+
+
+def test_deletes_are_never_allowed_for_a_whole_chat(home) -> None:
+    policy, asked = _policy(home, answer="denied")
+    _call(policy, "delete_file", {"path": (home / "Docs" / "notes.txt").as_posix()})
+    assert asked.calls and asked.calls[0][1]["chat"] is False
+
+
+def test_a_tool_set_to_ask_asks_once_per_chat_when_allowed_for_it(home) -> None:
+    grants: list = []
+    asked = Asked("allowed_chat")
+    scope = _policy(home)[0].scope
+    for _turn in range(2):
+        policy = ToolPolicy(scope, approver=asked, chat_grants=grants, sensitive=lambda n: n == "web_search")
+        assert _call(policy, "web_search", {"query": "x"}, mcp_tool("web_search", read_only=True)) is False
+    assert len(asked.calls) == 1 and asked.calls[0][1]["chat"]
+
+
+def test_one_card_when_the_grid_and_the_tool_both_ask(home) -> None:
+    asked = Asked("allowed")
+    policy = ToolPolicy(_policy(home)[0].scope, approver=asked, sensitive=lambda n: True)
+    _call(policy, "move_file", {"path": (home / "Docs" / "notes.txt").as_posix(), "destination": (home / "Docs" / "a.txt").as_posix()})
+    assert len(asked.calls) == 1
+
+
+def test_the_grid_on_finding_copying_and_moving(home) -> None:
+    notes = (home / "Docs" / "notes.txt").as_posix()
+    policy, asked = _policy(home, answer="denied")
+    assert _call(policy, "find_files", {"query": "notes"}) is False
+    assert _call(policy, "list_folder", {"path": (home / "Docs").as_posix()}) is False
+    assert _call(policy, "copy_file", {"path": notes, "destination": (home / "Docs" / "copy.txt").as_posix()}) is False
+    assert asked.calls == []                                         # reads and a new file in the folders run
+    assert _call(policy, "move_file", {"path": notes, "destination": (home / "Docs" / "x.txt").as_posix()})
+    assert asked.calls[-1][1]["action"] == "change"                  # moving the user's file asks
+    assert _call(policy, "list_folder", {"path": (home / "Elsewhere").as_posix()})
+    assert asked.calls[-1][1]["action"] == "read"                    # outside the folders asks
+
+
+def test_moving_atlas_own_files_is_refused(home) -> None:
+    policy, asked = _policy(home, answer="denied")
+    db = (home / ".data" / "atlas.db").as_posix()
+    assert "Atlas" in str(_call(policy, "move_file", {"path": db, "destination": (home / "Docs").as_posix()}))
+    assert "Atlas" in str(_call(policy, "copy_file", {"path": (home / "Docs" / "notes.txt").as_posix(),
+                                                   "destination": (home / "atlas" / "x.txt").as_posix()}))
+    assert asked.calls == []
+
+
+def test_a_relative_path_is_placed_like_every_tool(home) -> None:
+    from agent.safety.effects import effects
+
+    policy, _ = _policy(home)
+    got = effects("move_file", {"path": "out.md", "destination": "x.md"}, None, policy.scope)
+    assert [e.path.as_posix() for e in got][0].endswith("/.data/chats/c1/out.md")
+
+
+def test_a_full_path_typed_from_memory_is_answered_with_the_real_one(home) -> None:
+    """Thinking on, the model wrote a home folder in Temp as .../Desktop/... twice (2026-11-05)."""
+    (home / "Docs" / "Reports").mkdir()
+    policy, asked = _policy(home, answer="denied")
+    wrong = (home / "Desktop" / "Docs" / "Reports" / "a.docx").as_posix()
+    refused = _call(policy, "create_file", {"path": wrong, "content": "x"})
+    assert "the closest is" in str(refused) and "Docs/Reports/a.docx" in str(refused) and asked.calls == []
+    _call(policy, "create_file", {"path": (home / "Nowhere" / "a.docx").as_posix(), "content": "x"})
+    assert asked.calls                                   # no folder of that name: it still asks
+
+
+def test_recycle_moves_a_file_to_the_recycle_bin(tmp_path) -> None:
+    target = tmp_path / "atlas-test-recycle.txt"
+    target.write_text("restore me")
+    recycle(target)
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("path", ["/", "C:/", "../../../.."])
+def test_finding_outside_the_folders_asks(home, path) -> None:
+    """find_files walks whatever folder it is given: the root of a drive asks first (2026-11-07)."""
+    policy, asked = _policy(home, answer="denied")
+    assert _call(policy, "find_files", {"query": "image", "path": path})   # refused: the user said no
+    assert asked.calls and asked.calls[-1][1]["action"] == "read"
+
+
+# Shell reads (2026-11-12): writes and deletes were placed, reads were not, so from
+# `.data/chats/<id>` a relative path reached Atlas's data, other chats and the home folder.
+
+def _with_upload(home: Path, mode: str = "ask", answer: str = "denied") -> tuple[ToolPolicy, Asked, Path]:
+    from agent.safety.scope import upload_key
+
+    policy, asked = _policy(home, mode=mode, answer=answer)
+    upload = home / ".data" / "chats" / "c1" / "orders.csv"
+    upload.write_text("id,total")
+    (upload.parent / "made.csv").write_text("made by the agent")
+    policy.scope.uploads = frozenset({upload_key(upload)})
+    return policy, asked, upload
+
+
+@pytest.mark.parametrize("mode", ["ask", "work"])
+@pytest.mark.parametrize("name, args", [
+    ("delete_file", {"path": "orders.csv"}), ("move_file", {"path": "orders.csv", "destination": "o2.csv"}),
+])
+def test_changing_or_deleting_a_file_the_user_attached_asks(home, mode, name, args) -> None:
+    """A script the model wrote saved CSV text over an uploaded CSV, in the workspace, unasked (2026-11-12)."""
+    policy, asked, _ = _with_upload(home, mode)
+    assert _call(policy, name, args), (name, args)
+    assert len(asked.calls) == 1, (name, args, asked.calls)
+
+
+def test_the_rest_of_the_workspace_does_not_ask(home) -> None:
+    policy, asked, _ = _with_upload(home)
+    for name, args in (("create_file", {"path": "made.csv", "content": "x"}), ("delete_file", {"path": "made.csv"})):
+        assert _call(policy, name, args) is False, (name, args)
+    assert asked.calls == []
+    policy, asked, _ = _with_upload(home, mode="look")
+    assert _call(policy, "delete_file", {"path": "orders.csv"}) and asked.calls == []   # Look refuses, no card
+
+
+def test_a_new_file_named_bare_lands_in_the_workspace_even_beside_a_namesake(home) -> None:
+    """invoices.xlsx in an allowed folder drew a new invoices.xlsx there as invoices-2.xlsx (2026-11-15)."""
+    from agent.safety.effects import effects
+
+    (home / "Docs" / "invoices.xlsx").write_text("x")
+    policy, _ = _policy(home)
+    ws = home / ".data" / "chats" / "c1"
+    assert policy.scope.place_new("invoices.xlsx") == ws / "invoices.xlsx"
+    assert policy.scope.place("invoices.xlsx") == home / "Docs" / "invoices.xlsx"          # a read still finds it
+    made = [e.path for e in effects("create_file", {"path": "invoices.xlsx", "content": "x"},
+                                    None, policy.scope) if e.action == "create"]
+    assert made == [ws / "invoices.xlsx"]                                                    # the policy checks the same place
+
+
+def test_a_full_path_glued_to_the_workspace_variable_is_checked_as_that_path(home) -> None:
+    """`$ATLAS_WORKSPACE/c/Users/.../Downloads/x.pdf` was placed in the workspace: a delete ran unasked
+    and failed only because no such file was there (2026-11-26). It is the real path, and asks."""
+    from agent.windows.paths import model_path
+
+    policy, asked = _policy(home, answer="denied")
+    target = home / "Docs" / "notes.txt"
+    assert _call(policy, "delete_file", {"path": "$ATLAS_WORKSPACE/" + model_path(target)})
+    assert len(asked.calls) == 1 and target.exists()
+    assert policy.scope.place("$ATLAS_WORKSPACE/report.docx") == policy.scope.workspace / "report.docx"
+
+
+def test_the_workspace_variable_before_an_allowed_folders_name_is_that_folder(home) -> None:
+    """`$ATLAS_WORKSPACE/Downloads/x.pdf`, with no Downloads in the workspace, was placed there: a delete
+    ran unasked and failed only because no such file was there (2026-11-27). It is the allowed folder's."""
+    policy, asked = _policy(home, answer="denied")
+    target = home / "Docs" / "notes.txt"
+    assert policy.scope.place("$ATLAS_WORKSPACE/Docs/notes.txt") == target
+    assert _call(policy, "delete_file", {"path": "$ATLAS_WORKSPACE/Docs/notes.txt"})
+    assert len(asked.calls) == 1 and target.exists()
+    assert policy.scope.place_new("$ATLAS_WORKSPACE/new.docx") == policy.scope.workspace / "new.docx"

@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from agent.integrations.skills import installer
-from agent.integrations.skills import requirements as skill_requirements
-from agent.integrations.skills.catalog import SkillError
-from agent.integrations.skills.installer import install_zip, preview_or_install
+from agent.skills import installer
+from agent.skills import requirements as skill_requirements
+from agent.skills.catalog import SkillError
+from agent.skills.installer import install_zip, preview_or_install
 
 SKILL = b"---\nname: demo\ndescription: a demo skill\n---\nDo the demo.\n"
 
@@ -107,3 +107,30 @@ def test_requirement_status_for_pip() -> None:
         {"manager": "pip", "package": "pytest>=1", "scope": "env"},
         {"manager": "pip", "package": "surely-not-installed-xyz", "scope": "env"}])
     assert [r["installed"] for r in status] == [True, False]
+
+
+def test_turning_a_skill_off_goes_through_the_settings_save(tmp_path) -> None:
+    import json
+
+    from fastapi.testclient import TestClient
+    from helpers import settings_file
+
+    from server.app import create_app
+
+    path = settings_file(tmp_path)
+    app = create_app(path)
+    c = TestClient(app, base_url="http://127.0.0.1:8000")
+    try:
+        assert c.put("/api/skills/pdf", json={"enabled": False}).status_code == 200
+        assert "pdf" in json.loads(path.read_text(encoding="utf-8"))["skills"]["disabled"]
+        assert "pdf" in app.state.backend.settings.skills.disabled
+        c.put("/api/skills/pdf", json={"enabled": True})
+        assert "pdf" not in app.state.backend.settings.skills.disabled
+    finally:
+        app.state.backend.close()
+
+
+@pytest.mark.parametrize("cmd", ["npx skills add o/repo --skill=../x", "npx skills add o/repo --skill ../x"])
+def test_a_bad_skill_name_is_refused_in_either_form(cmd) -> None:
+    with pytest.raises(SkillError, match="not a skill name"):
+        installer.parse_source(cmd)
