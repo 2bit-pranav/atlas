@@ -29,6 +29,9 @@ RENDER_WIDTH_PX = 1800
 #: An image covering this much of a page is the page itself: a scan.
 PAGE_SIZED = 0.85
 
+#: Of its own accord it takes every core: 3.4 s a page and a hot laptop, against 5.1 s on two.
+THREADS = 2
+
 _engine: Any = None
 _lock = threading.Lock()
 
@@ -41,7 +44,9 @@ def engine() -> Any:
             logging.getLogger("RapidOCR").setLevel(logging.ERROR)
             from rapidocr import RapidOCR
 
-            _engine = RapidOCR(params={"Global.log_level": "error"})
+            _engine = RapidOCR(params={"Global.log_level": "error",
+                                       "EngineConfig.onnxruntime.intra_op_num_threads": THREADS,
+                                       "EngineConfig.onnxruntime.inter_op_num_threads": 1})
     return _engine
 
 

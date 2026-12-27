@@ -97,6 +97,8 @@ def run() -> int:
         copied.parent.mkdir(parents=True)
         shutil.copy(key, copied)
         settings["paths"]["data_dir"] = str(own / "data")
+        # The suite sets its own folder; until then the user's would be indexed from nothing on every run.
+        settings.setdefault("access", {})["folders"] = []
         settings.setdefault("mcp", {})["config"] = str(own / "mcp.json")
         (own / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
         with open(own / "atlas.log", "w", encoding="utf-8") as log:

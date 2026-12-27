@@ -232,6 +232,21 @@ def test_read_xlsx_grid_and_sql(store, ws) -> None:
     assert "only one SELECT" in text_of(read_xlsx(path="sales.xlsx", sql='DROP TABLE "Mar"'))
 
 
+def test_a_workbook_read_without_a_sheet_says_which_sheets_are_unread(store, ws) -> None:
+    from openpyxl import Workbook
+
+    book = Workbook()
+    book.remove(book.worksheets[0])
+    for month in ("Jan", "Feb", "Mar"):
+        book.create_sheet(month).append(["region", "revenue"])
+    book.save(str(ws / "months.xlsx"))
+    _, _, read_xlsx = _tools(store, ws)
+    first = read_xlsx(path="months.xlsx")
+    assert "Still unread: sheets Feb, Mar;" in first and 'at="Feb"' in first and "Sheet Jan" in first
+    assert "Still unread: sheets" in read_xlsx(path="months.xlsx", range="A1:B1")     # cells, but of no named sheet
+    assert "Still unread" not in read_xlsx(path="months.xlsx", sheet="Mar")
+
+
 def test_a_scan_read_waits_for_the_page_it_asks_for(store, ws) -> None:
     _scan(ws / "s.pdf", "Delivery note DN-4471")
     read_pdf, _, _ = _tools(store, ws)

@@ -15,6 +15,7 @@ from agent.tools.reading.base import (
     found,
     listing,
     open_document,
+    unread,
 )
 from agent.tools.result import error
 
@@ -56,7 +57,11 @@ def read(ctx: ToolContext, path: str, at: str = "", search: str = "", sql: str =
                      f"at=\"{names[0] if names else ''}\")")
     if cells.strip() and _cells(cells) is None:
         return error(f"{cells!r} is not a range like A1:D20.")
-    return (f"{name}: " + _grid(ctx, target, target_sheet, cells) + "\n\n"
+    # No sheet was named: the model added up the first one and called it March.
+    others = [] if sheet else [n for n in names if n != target_sheet]
+    left = (f"the first of {len(names)} sheets. "
+            + unread(name, f"sheet{'s' * (len(others) != 1)} {listing(others, 300, ', ')}", others[0]) + "\n") if others else ""
+    return (f"{name}: " + left + _grid(ctx, target, target_sheet, cells) + "\n\n"
             + copy_hint(name, f'SELECT <column>, SUM(<number column>) FROM "{target_sheet}" GROUP BY <column>'))
 
 

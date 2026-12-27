@@ -1018,3 +1018,26 @@ written out. All of these come from typing a whole document again, and no messag
 unchanged parts by reference, as tables already can be, would remove them. It still says at times that the
 formatting was kept. The question about a long table: 1 of 3 wrong and up to 10 calls before the search
 change, 3 of 3 right in 4 or 5 calls after.
+
+## The run before the merge: a workbook's other sheets, and a hot laptop (2026-12-27)
+
+**A read of a workbook says which sheets it left out.** Asked for March's revenue, the model read
+`sales.xlsx` without naming a sheet, got January's rows, added them up and called it March: wrong in 5 of 6
+runs, thinking off. The map did list all three sheets, but only the PDF, Word and text readers said "Still
+unread"; the workbook reader did not. It now uses the same line whenever no sheet was named: 5 of 6 right,
+and the miss says it used January. The gap is older than this week: the one earlier run of the task
+(2026-12-20) passed because the model happened to ask with SQL.
+
+**OCR uses two cores.** With no limit it took every core. CPU of the whole laptop (6 cores, 12 threads):
+
+| | before | after |
+|---|---|---|
+| idle, in the live suite | 7% | 1% |
+| reading a scan | 57% | 22% |
+
+A test page takes 5.1 s instead of 3.4 (7.6 s on one core), with the same lines found. The user saw 92 C
+during a live run; the temperature after the change was not measured.
+
+**The live suite no longer indexes the user's folders.** It starts on an empty data folder, so the documents
+in the allowed folders were indexed from nothing on every run and thrown away. It now starts with no
+folders; the suite sets its own. In normal use the index is kept, and only new or changed files cost anything.

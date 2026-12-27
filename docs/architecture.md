@@ -102,7 +102,7 @@ rows and snapshots, never files. The chat tree is `turns` in `.data/atlas.db`.
 **Ingest** (`agent/ingest/`). An upload, an import or a read submits the file
 to one store: a worker parses it into addressable blocks in SQLite with FTS5
 (`.data/parsed/index.db`), keyed by content hash and owned per chat. A PDF's
-text layer is published first, scanned pages as RapidOCR finishes them (pages a
+text layer is published first, scanned pages as RapidOCR finishes them, on two cores (pages a
 read waits for first). A background index keeps the documents in the allowed
 folders in the store, text layer only, so `find_files` finds them by content.
 A Word file is read as Markdown (`word_blocks.py`): tables, bold, links and lists as they look,
