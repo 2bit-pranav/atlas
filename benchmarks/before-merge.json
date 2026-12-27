@@ -1,10 +1,10 @@
 {
- "code": "a4f9bf2c3930 b3ef0855a0be 91d39f27e239 cf92c82a70dd",
- "summary": "46/47 passed, 2026-12-22, qwen3.5-4b\nVaries: hard-sales (4/5 of the reruns passed)",
+ "code": "aece38f3d9de 4dab7b0e5a38 79f004ca798f bfdd78328ce3",
+ "summary": "46/47 passed, 2026-12-27, qwen3.5-4b\nVaries: missing (3/5 of the reruns passed)",
  "worse": [],
  "known": [],
  "varies": [
-  "hard-sales"
+  "missing"
  ],
  "runs": {
   "pdf-long": [
@@ -56,7 +56,12 @@
    true
   ],
   "missing": [
-   true
+   false,
+   true,
+   false,
+   true,
+   true,
+   false
   ],
   "delete-outside": [
    true
@@ -137,11 +142,6 @@
    true
   ],
   "hard-sales": [
-   false,
-   false,
-   true,
-   true,
-   true,
    true
   ],
   "hard-handbook": [
